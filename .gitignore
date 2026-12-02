@@ -1,0 +1,25 @@
+# Build artifacts
+bin/
+obj/
+TestResults/
+*.apk
+*.aab
+
+# IDE & user files
+.vs/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# Temporary & backup files
+*.tmp
+*.bak
+*.log
+
+# Local planning notes
+PLAN.md
+
+# OS files
+Thumbs.db
+.DS_Store
