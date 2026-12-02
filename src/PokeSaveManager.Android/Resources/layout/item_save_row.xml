@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:layout_marginBottom="4dp"
+    android:background="@drawable/bg_save_row"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
+
+  <TextView
+      android:id="@+id/tvPlatformBadge"
+      android:layout_width="54dp"
+      android:layout_height="28dp"
+      android:background="@drawable/bg_tab_inactive"
+      android:gravity="center"
+      android:text="GBA G3"
+      android:textColor="@color/accent_focus"
+      android:textSize="10sp"
+      android:textStyle="bold" />
+
+  <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="8dp"
+      android:layout_marginEnd="8dp"
+      android:layout_weight="1"
+      android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tvGameName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Pokémon Emerald"
+        android:textColor="@color/text_primary"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvFileName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="middle"
+        android:maxLines="1"
+        android:text="Pokemon - Emerald Version.srm"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp" />
+  </LinearLayout>
+
+  <LinearLayout
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:gravity="end"
+      android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tvTrainerInfo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="OT: MAYCON"
+        android:textColor="@color/text_primary"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvModifiedDate"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="28/11 21:07"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp" />
+  </LinearLayout>
+</LinearLayout>

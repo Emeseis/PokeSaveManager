@@ -1,0 +1,55 @@
+using PokeSaveManager.Core.Editing;
+using PokeSaveManager.Core.Saves;
+
+namespace PokeSaveManager.Android.Infrastructure;
+
+public static class AppSessionHolder
+{
+    public static SaveDiscoveryService DiscoveryService { get; } = new();
+    public static SaveBackupService BackupService { get; } = new();
+
+    public static SaveSession? CurrentSession { get; private set; }
+    public static global::Android.Net.Uri? CurrentSafUri { get; private set; }
+    public static int CurrentBoxIndex { get; set; }
+    public static PokemonSlotRef? SelectedSlot { get; set; }
+    public static IReadOnlyList<DiscoveredSave> LastDiscoveredSaves { get; set; } = [];
+
+    public static PokemonEditorModel? ActiveEditor { get; private set; }
+    public static PokemonSlotRef? ActiveEditorSlot { get; private set; }
+    public static bool IsBusyMutatingSession { get; set; }
+
+    public static event Action? SessionStateChanged;
+    public static event Action? EditorPokemonChanged;
+
+    public static void SetSession(SaveSession session, global::Android.Net.Uri? safUri = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        session.ApplyParseSettings();
+        CurrentSession = session;
+        CurrentSafUri = safUri;
+        CurrentBoxIndex = 0;
+        SelectedSlot = session.PartyCount > 0
+            ? PokemonSlotRef.Party(0)
+            : PokemonSlotRef.Box(0, 0);
+
+        NotifySessionStateChanged();
+    }
+
+    public static void BeginEdit(SaveSession session, PokemonSlotRef slot)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ActiveEditor = new PokemonEditorModel(session.SaveFile, session.GetSlot(slot));
+        ActiveEditorSlot = slot;
+    }
+
+    public static void EndEdit()
+    {
+        ActiveEditor = null;
+        ActiveEditorSlot = null;
+    }
+
+    public static void NotifySessionStateChanged() => SessionStateChanged?.Invoke();
+
+    public static void NotifyEditorPokemonChanged() => EditorPokemonChanged?.Invoke();
+}

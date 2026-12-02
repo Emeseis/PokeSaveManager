@@ -1,0 +1,647 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_primary"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    android:padding="6dp">
+
+  <!-- Coluna Esquerda: Controles RNG / Filtros -->
+  <ScrollView
+      android:layout_width="0dp"
+      android:layout_height="match_parent"
+      android:layout_marginEnd="6dp"
+      android:layout_weight="1.0"
+      android:fillViewport="true"
+      android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+      <!-- Card Método / Preset -->
+      <LinearLayout
+          android:id="@+id/llPidMethodSection"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:background="@drawable/bg_card"
+          android:orientation="vertical"
+          android:padding="6dp">
+
+        <TextView
+            android:id="@+id/tvPidMethodTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Método RNG"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <!-- Gen 3/4: M1 / M2 / M4 -->
+        <LinearLayout
+            android:id="@+id/llPidMethodButtons"
+            android:layout_width="match_parent"
+            android:layout_height="30dp"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+          <TextView
+              android:id="@+id/btnPidMethod1"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_marginEnd="3dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_pill_selected"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="M1"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnPidMethod2"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_marginEnd="3dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="M2"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnPidMethod4"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="M4"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Gen 1/2: Presets de DVs -->
+        <LinearLayout
+            android:id="@+id/llPidGen12Presets"
+            android:layout_width="match_parent"
+            android:layout_height="30dp"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+          <TextView
+              android:id="@+id/btnPidDvNormal"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_marginEnd="3dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_pill_selected"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Normal"
+              android:textColor="@color/text_primary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnPidDvShiny"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_marginEnd="3dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Shiny G2"
+              android:textColor="@color/text_primary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnPidDvMax"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Max DVs"
+              android:textColor="@color/text_primary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Gen 5 Info -->
+        <TextView
+            android:id="@+id/tvPidGen5Info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Gen 5: gera PID sem alterar IVs."
+            android:textColor="@color/accent_focus"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvPidMethodHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Sugestão: Method 1"
+            android:textColor="@color/accent_focus"
+            android:textSize="10sp" />
+      </LinearLayout>
+
+      <!-- Card Restrições -->
+      <LinearLayout
+          android:id="@+id/llPidConstraintsSection"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="5dp"
+          android:background="@drawable/bg_card"
+          android:orientation="vertical"
+          android:padding="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Manter Atributos"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+          <CheckBox
+              android:id="@+id/cbPidKeepNature"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:checked="true"
+              android:focusable="true"
+              android:text="Nature"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+
+          <CheckBox
+              android:id="@+id/cbPidKeepGender"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:checked="true"
+              android:focusable="true"
+              android:text="Gênero"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+          <CheckBox
+              android:id="@+id/cbPidKeepAbility"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:checked="true"
+              android:focusable="true"
+              android:text="Ability"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+
+          <CheckBox
+              android:id="@+id/cbPidKeepIvs"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:checked="false"
+              android:focusable="true"
+              android:text="Manter IVs"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+        </LinearLayout>
+      </LinearLayout>
+
+      <!-- Card Shiny Mode -->
+      <LinearLayout
+          android:id="@+id/llPidShinySection"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="5dp"
+          android:background="@drawable/bg_card"
+          android:orientation="vertical"
+          android:padding="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Modo Shiny"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+          <TextView
+              android:id="@+id/btnPidShinyAvoid"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_marginEnd="3dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_pill_selected"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Evitar"
+              android:textColor="@color/text_primary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnPidShinyAny"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_marginEnd="3dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Qualquer"
+              android:textColor="@color/text_primary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnPidShinyForce"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Forçar ★"
+              android:textColor="@color/text_primary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+        </LinearLayout>
+      </LinearLayout>
+
+      <!-- Card Filtros de IV Mínimo (Gen 3/4) -->
+      <LinearLayout
+          android:id="@+id/llPidIvFiltersSection"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="5dp"
+          android:background="@drawable/bg_card"
+          android:orientation="vertical"
+          android:padding="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Filtros Opcionais de IV"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+          <TextView
+              android:layout_width="52dp"
+              android:layout_height="wrap_content"
+              android:text="IV mín:"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+
+          <TextView
+              android:id="@+id/btnPidMinIvMinus"
+              android:layout_width="28dp"
+              android:layout_height="match_parent"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="-"
+              android:textColor="@color/text_primary"
+              android:textSize="13sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/tvPidMinIvValue"
+              android:layout_width="40dp"
+              android:layout_height="match_parent"
+              android:layout_marginStart="3dp"
+              android:layout_marginEnd="3dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="0"
+              android:textColor="@color/accent_focus"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnPidMinIvPlus"
+              android:layout_width="28dp"
+              android:layout_height="match_parent"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="+"
+              android:textColor="@color/text_primary"
+              android:textSize="13sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_marginStart="8dp"
+              android:text="Tot:"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+
+          <TextView
+              android:id="@+id/btnPidMinTotalMinus"
+              android:layout_width="26dp"
+              android:layout_height="match_parent"
+              android:layout_marginStart="4dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="-"
+              android:textColor="@color/text_primary"
+              android:textSize="13sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/tvPidMinTotalValue"
+              android:layout_width="40dp"
+              android:layout_height="match_parent"
+              android:layout_marginStart="2dp"
+              android:layout_marginEnd="2dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="0"
+              android:textColor="@color/accent_focus"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnPidMinTotalPlus"
+              android:layout_width="26dp"
+              android:layout_height="match_parent"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="+"
+              android:textColor="@color/text_primary"
+              android:textSize="13sp"
+              android:textStyle="bold" />
+        </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </ScrollView>
+
+  <!-- Coluna Direita: Preview Ao Vivo + Ações -->
+  <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="match_parent"
+      android:layout_weight="1.15"
+      android:orientation="vertical">
+
+    <!-- Resumo PID / Traits / Legalidade -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="7dp">
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvPidHex"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="monospace"
+            android:text="PID: 00000000"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvPidLegalityBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="8dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="2dp"
+            android:text="● Legal"
+            android:textColor="@color/status_legal"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+      </LinearLayout>
+
+      <TextView
+          android:id="@+id/tvPidTraits"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="2dp"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:text="Nature • Gênero • Ability"
+          android:textColor="@color/accent_focus"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/tvPidStatusMessage"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="2dp"
+          android:ellipsize="end"
+          android:maxLines="2"
+          android:text="Pronto para gerar PID + IVs."
+          android:textColor="@color/text_secondary"
+          android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- Tabela Ao Vivo de IVs e Stats Recalculados -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="5dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="6dp">
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="18dp"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="58dp"
+            android:layout_height="wrap_content"
+            android:text="Stat"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvPidIvColHeader"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="IV"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:text="Stat Atual"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="52dp"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:text="Δ"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+      </LinearLayout>
+
+      <LinearLayout
+          android:id="@+id/llPidStatRows"
+          android:layout_width="match_parent"
+          android:layout_height="0dp"
+          android:layout_weight="1"
+          android:orientation="vertical" />
+
+      <TextView
+          android:id="@+id/tvPidTotalsHp"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="3dp"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:text="Total IVs: 0/186 • HP: —"
+          android:textColor="@color/text_primary"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Botões de Ação -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="5dp"
+        android:orientation="horizontal">
+
+      <TextView
+          android:id="@+id/btnPidGenerate"
+          android:layout_width="0dp"
+          android:layout_height="match_parent"
+          android:layout_marginEnd="4dp"
+          android:layout_weight="1.45"
+          android:background="@drawable/bg_button_primary"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:text="Gerar PID + IVs (X)"
+          android:textColor="@color/accent_focus"
+          android:textSize="12sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/btnPidUndo"
+          android:layout_width="0dp"
+          android:layout_height="match_parent"
+          android:layout_marginEnd="4dp"
+          android:layout_weight="0.95"
+          android:background="@drawable/bg_button_secondary"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:text="← Desfazer"
+          android:textColor="@color/text_primary"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/btnPidApply"
+          android:layout_width="0dp"
+          android:layout_height="match_parent"
+          android:layout_weight="0.7"
+          android:background="@drawable/bg_button_secondary"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:text="Aplicar"
+          android:textColor="@color/status_legal"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+    </LinearLayout>
+  </LinearLayout>
+</LinearLayout>

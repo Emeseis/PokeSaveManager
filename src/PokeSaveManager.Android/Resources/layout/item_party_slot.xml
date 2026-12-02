@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_margin="2dp"
+    android:background="@drawable/bg_slot_normal"
+    android:clickable="true"
+    android:focusable="true"
+    android:padding="2dp">
+
+  <ImageView
+      android:id="@+id/ivSlotSprite"
+      android:layout_width="36dp"
+      android:layout_height="36dp"
+      android:layout_gravity="center"
+      android:contentDescription="Pokemon"
+      android:scaleType="fitCenter" />
+
+  <View
+      android:id="@+id/vLegalityDot"
+      android:layout_width="6dp"
+      android:layout_height="6dp"
+      android:layout_gravity="top|start"
+      android:layout_margin="2dp"
+      android:background="@drawable/dot_legal"
+      android:visibility="gone" />
+
+  <TextView
+      android:id="@+id/tvSlotShiny"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="top|end"
+      android:text="★"
+      android:textColor="@color/status_fishy"
+      android:textSize="9sp"
+      android:visibility="gone" />
+
+  <TextView
+      android:id="@+id/tvSlotLevel"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="bottom|end"
+      android:text="Lv.50"
+      android:textColor="@color/text_secondary"
+      android:textSize="9sp"
+      android:textStyle="bold" />
+</FrameLayout>

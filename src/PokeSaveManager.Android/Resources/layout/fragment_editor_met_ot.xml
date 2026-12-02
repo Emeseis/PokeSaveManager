@@ -1,0 +1,369 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_primary"
+    android:padding="8dp">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="horizontal">
+
+    <!-- Coluna Met / Egg -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="Origin Game"
+          android:textColor="@color/text_secondary"
+          android:textSize="10sp" />
+
+      <TextView
+          android:id="@+id/btnMetOriginGame"
+          android:layout_width="match_parent"
+          android:layout_height="32dp"
+          android:layout_marginTop="2dp"
+          android:layout_marginBottom="6dp"
+          android:background="@drawable/bg_button_secondary"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center_vertical"
+          android:paddingStart="8dp"
+          android:paddingEnd="8dp"
+          android:text="Emerald"
+          android:textColor="@color/text_primary"
+          android:textSize="11sp" />
+
+      <LinearLayout
+          android:id="@+id/llMetLocationSection"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Met Location"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btnMetLocation"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="Route 101"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:orientation="horizontal">
+
+          <LinearLayout
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_marginEnd="6dp"
+              android:layout_weight="1"
+              android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Met Level"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/btnMetLevel"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="5"
+                android:textColor="@color/text_primary"
+                android:textSize="11sp" />
+          </LinearLayout>
+
+          <LinearLayout
+              android:id="@+id/llMetDateCol"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1.5"
+              android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Met Date"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/btnMetDate"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="2026-11-28"
+                android:textColor="@color/text_primary"
+                android:textSize="11sp" />
+          </LinearLayout>
+        </LinearLayout>
+      </LinearLayout>
+
+      <LinearLayout
+          android:id="@+id/llMetEggSection"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="6dp"
+          android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Egg Location / Date"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+          <TextView
+              android:id="@+id/btnMetEggLocation"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_marginEnd="4dp"
+              android:layout_weight="1.4"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:ellipsize="end"
+              android:focusable="true"
+              android:gravity="center_vertical"
+              android:maxLines="1"
+              android:paddingStart="6dp"
+              android:paddingEnd="6dp"
+              android:text="(Nenhum)"
+              android:textColor="@color/text_primary"
+              android:textSize="10sp" />
+
+          <TextView
+              android:id="@+id/btnMetEggDate"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="—"
+              android:textColor="@color/text_primary"
+              android:textSize="10sp" />
+        </LinearLayout>
+      </LinearLayout>
+
+      <CheckBox
+          android:id="@+id/cbMetFateful"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="6dp"
+          android:text="Fateful Encounter"
+          android:textColor="@color/text_primary"
+          android:textSize="11sp" />
+
+      <TextView
+          android:id="@+id/btnMetSuggest"
+          android:layout_width="match_parent"
+          android:layout_height="32dp"
+          android:background="@drawable/bg_button_primary"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:text="Sugerir Met Location"
+          android:textColor="@color/accent_focus"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Coluna OT / Trainer -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="OT Name"
+          android:textColor="@color/text_secondary"
+          android:textSize="10sp" />
+
+      <TextView
+          android:id="@+id/btnOtName"
+          android:layout_width="match_parent"
+          android:layout_height="32dp"
+          android:layout_marginTop="2dp"
+          android:layout_marginBottom="6dp"
+          android:background="@drawable/bg_button_secondary"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center_vertical"
+          android:paddingStart="8dp"
+          android:paddingEnd="8dp"
+          android:text="MAYCON"
+          android:textColor="@color/text_primary"
+          android:textSize="12sp"
+          android:textStyle="bold" />
+
+      <LinearLayout
+          android:id="@+id/llOtGenderRow"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="6dp"
+          android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="OT Gender"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btnOtGender"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="♂ Masculino"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp" />
+      </LinearLayout>
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="6dp"
+          android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+          <TextView
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:text="TID (0–65535)"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp" />
+
+          <TextView
+              android:id="@+id/btnOtTid"
+              android:layout_width="match_parent"
+              android:layout_height="32dp"
+              android:layout_marginTop="2dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="12345"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/llOtSidCol"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+          <TextView
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:text="SID (0–65535)"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp" />
+
+          <TextView
+              android:id="@+id/btnOtSid"
+              android:layout_width="match_parent"
+              android:layout_height="32dp"
+              android:layout_marginTop="2dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="00000"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+        </LinearLayout>
+      </LinearLayout>
+
+      <LinearLayout
+          android:id="@+id/llOtLanguageRow"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Language"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btnOtLanguage"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="ENG"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp" />
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+</ScrollView>

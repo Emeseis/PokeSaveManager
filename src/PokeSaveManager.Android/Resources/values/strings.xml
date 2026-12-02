@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">PokéSaveManager</string>
+  <string name="tab_saves">Saves</string>
+  <string name="tab_party_box">Party / Box</string>
+  <string name="tab_legality">Legality</string>
+  <string name="action_save">Salvar</string>
+</resources>

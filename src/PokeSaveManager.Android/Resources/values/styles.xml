@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.PokeSaveManager" parent="Theme.AppCompat.NoActionBar">
+    <item name="android:windowBackground">@color/bg_primary</item>
+    <item name="android:colorBackground">@color/bg_primary</item>
+    <item name="android:windowFullscreen">true</item>
+    <item name="android:statusBarColor">@color/bg_surface</item>
+    <item name="android:navigationBarColor">@color/bg_primary</item>
+    <item name="android:textColorPrimary">@color/text_primary</item>
+    <item name="android:textColorSecondary">@color/text_secondary</item>
+    <item name="colorAccent">@color/accent_focus</item>
+    <item name="colorControlNormal">@color/text_secondary</item>
+    <item name="colorControlActivated">@color/accent_focus</item>
+    <item name="colorControlHighlight">#334FC3F7</item>
+    <item name="android:listSelector">@drawable/bg_list_selector</item>
+    <item name="listChoiceBackgroundIndicator">@drawable/bg_list_selector</item>
+    <item name="alertDialogTheme">@style/Theme.PokeSaveManager.Dialog</item>
+    <item name="android:alertDialogTheme">@style/Theme.PokeSaveManager.Dialog</item>
+  </style>
+
+  <style name="Theme.PokeSaveManager.Dialog" parent="Theme.AppCompat.Dialog.Alert">
+    <item name="android:windowBackground">@drawable/bg_dialog_surface</item>
+    <item name="android:colorBackground">@color/bg_surface</item>
+    <item name="android:backgroundDimAmount">0.72</item>
+    <item name="android:textColorPrimary">@color/text_primary</item>
+    <item name="android:textColorSecondary">@color/text_secondary</item>
+    <item name="colorPrimary">@color/accent_focus</item>
+    <item name="colorAccent">@color/accent_focus</item>
+    <item name="colorControlNormal">@color/text_secondary</item>
+    <item name="colorControlActivated">@color/accent_focus</item>
+    <item name="colorControlHighlight">#334FC3F7</item>
+    <item name="android:listSelector">@drawable/bg_list_selector</item>
+    <item name="listChoiceBackgroundIndicator">@drawable/bg_list_selector</item>
+    <item name="buttonBarPositiveButtonStyle">@style/Widget.PokeSaveManager.DialogButton</item>
+    <item name="buttonBarNegativeButtonStyle">@style/Widget.PokeSaveManager.DialogButton</item>
+    <item name="buttonBarNeutralButtonStyle">@style/Widget.PokeSaveManager.DialogButton</item>
+  </style>
+
+  <style name="Widget.PokeSaveManager.DialogButton" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+    <item name="android:background">@drawable/bg_button_primary</item>
+    <item name="android:textColor">@color/accent_focus</item>
+    <item name="android:minHeight">34dp</item>
+    <item name="android:paddingStart">12dp</item>
+    <item name="android:paddingEnd">12dp</item>
+  </style>
+</resources>

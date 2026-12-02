@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_primary"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+  <!-- Barra superior: Scan + Filtros + Auto-Legalize Todos -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="38dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/btnLegalityScan"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/bg_button_primary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="Escanear"
+        android:textColor="@color/accent_focus"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnFilterAll"
+        android:layout_width="0dp"
+        android:layout_height="32dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_pill_selected"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Todos (0)"
+        android:textColor="@color/accent_focus"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnFilterIllegal"
+        android:layout_width="0dp"
+        android:layout_height="32dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="✖ 0"
+        android:textColor="@color/status_illegal"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnFilterFishy"
+        android:layout_width="0dp"
+        android:layout_height="32dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="▲ 0"
+        android:textColor="@color/status_fishy"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnFilterLegal"
+        android:layout_width="0dp"
+        android:layout_height="32dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="● 0"
+        android:textColor="@color/status_legal"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnLegalityAutoAll"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
+        android:background="@drawable/bg_button_primary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="Auto-Legalize"
+        android:textColor="@color/accent_focus"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+  </LinearLayout>
+
+  <!-- Faixa de progresso e resumo -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="26dp"
+      android:layout_marginTop="4dp"
+      android:background="@drawable/bg_card"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="8dp"
+      android:paddingEnd="6dp">
+
+    <TextView
+        android:id="@+id/tvLegalityStatus"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Toque em Escanear para auditar Party e Boxes."
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp" />
+
+    <ProgressBar
+        android:id="@+id/pbLegalityProgress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="96dp"
+        android:layout_height="6dp"
+        android:layout_marginStart="6dp"
+        android:max="100"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/btnLegalityBatchDiff"
+        android:layout_width="wrap_content"
+        android:layout_height="22dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="Ver Diff"
+        android:textColor="@color/accent_focus"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+  </LinearLayout>
+
+  <!-- Estado vazio / Sem save -->
+  <LinearLayout
+      android:id="@+id/llLegalityEmptyState"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_marginTop="4dp"
+      android:layout_weight="1"
+      android:background="@drawable/bg_card"
+      android:gravity="center"
+      android:orientation="vertical"
+      android:padding="16dp"
+      android:visibility="gone">
+
+    <TextView
+        android:id="@+id/tvLegalityEmpty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="Abra um save na aba Saves para auditar a legalidade."
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/btnLegalityGoToSaves"
+        android:layout_width="140dp"
+        android:layout_height="34dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_button_primary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Ir para Saves"
+        android:textColor="@color/accent_focus"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+  </LinearLayout>
+
+  <!-- Lista de resultados -->
+  <androidx.recyclerview.widget.RecyclerView
+      android:id="@+id/rvLegalityEntries"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_marginTop="4dp"
+      android:layout_weight="1"
+      android:clipToPadding="false"
+      android:scrollbars="vertical" />
+</LinearLayout>

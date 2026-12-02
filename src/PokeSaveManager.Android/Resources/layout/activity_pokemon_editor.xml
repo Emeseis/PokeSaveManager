@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_primary"
+    android:orientation="vertical">
+
+  <!-- Cabeçalho do Editor (42dp) -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="42dp"
+      android:background="@color/bg_surface"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="8dp"
+      android:paddingEnd="8dp">
+
+    <ImageView
+        android:id="@+id/ivEditorSprite"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:contentDescription="Pokemon"
+        android:scaleType="fitCenter" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="6dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+      <TextView
+          android:id="@+id/tvEditorTitle"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:text="Pikachu Lv.50"
+          android:textColor="@color/text_primary"
+          android:textSize="13sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/tvEditorSubtitle"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:text="Party 1"
+          android:textColor="@color/text_secondary"
+          android:textSize="10sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvEditorLegalityBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="28dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="● Legal"
+        android:textColor="@color/status_legal"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnEditorApply"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/bg_button_primary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:text="Aplicar"
+        android:textColor="@color/accent_focus"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnEditorCancel"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="Cancelar"
+        android:textColor="@color/text_primary"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+  </LinearLayout>
+
+  <!-- Barra de Sub-abas (34dp) -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="34dp"
+      android:background="@color/bg_surface"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="6dp"
+      android:paddingEnd="6dp"
+      android:paddingBottom="4dp">
+
+    <TextView
+        android:id="@+id/tabEditorMain"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_tab_active"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Main"
+        android:textColor="@color/accent_focus"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tabEditorStats"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_tab_inactive"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Stats"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tabEditorPidIv"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_tab_inactive"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="PID+IV"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tabEditorMoves"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_tab_inactive"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Moves"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tabEditorMetOt"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_tab_inactive"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Met/OT"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tabEditorLegal"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_tab_inactive"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Legal"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+  </LinearLayout>
+
+  <View
+      android:layout_width="match_parent"
+      android:layout_height="1dp"
+      android:background="@color/border_default" />
+
+  <FrameLayout
+      android:id="@+id/editorFragmentContainer"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1" />
+</LinearLayout>

@@ -1,0 +1,92 @@
+using Android.Views;
+using Android.Widget;
+using AndroidX.RecyclerView.Widget;
+using PokeSaveManager.Core.Saves;
+
+namespace PokeSaveManager.Android.UI.Saves;
+
+public sealed class SavesAdapter : RecyclerView.Adapter
+{
+    private readonly List<DiscoveredSave> _items = [];
+    private readonly Action<DiscoveredSave> _onItemClick;
+
+    public SavesAdapter(Action<DiscoveredSave> onItemClick)
+    {
+        _onItemClick = onItemClick;
+    }
+
+    public override int ItemCount => _items.Count;
+
+    public void SubmitList(IReadOnlyList<DiscoveredSave> items)
+    {
+        _items.Clear();
+        _items.AddRange(items);
+        NotifyDataSetChanged();
+    }
+
+    public override RecyclerView.ViewHolder OnCreateViewHolder(ViewGroup parent, int viewType)
+    {
+        var view = LayoutInflater.From(parent.Context)!
+            .Inflate(Resource.Layout.item_save_row, parent, false)!;
+        return new SaveViewHolder(view, position =>
+        {
+            if ((uint)position < (uint)_items.Count)
+            {
+                _onItemClick(_items[position]);
+            }
+        });
+    }
+
+    public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position)
+    {
+        if (holder is SaveViewHolder vh && (uint)position < (uint)_items.Count)
+        {
+            vh.Bind(_items[position]);
+        }
+    }
+
+    private sealed class SaveViewHolder : RecyclerView.ViewHolder
+    {
+        private readonly TextView _tvPlatformBadge;
+        private readonly TextView _tvGameName;
+        private readonly TextView _tvFileName;
+        private readonly TextView _tvTrainerInfo;
+        private readonly TextView _tvModifiedDate;
+
+        public SaveViewHolder(View itemView, Action<int> onClick) : base(itemView)
+        {
+            _tvPlatformBadge = itemView.FindViewById<TextView>(Resource.Id.tvPlatformBadge)!;
+            _tvGameName = itemView.FindViewById<TextView>(Resource.Id.tvGameName)!;
+            _tvFileName = itemView.FindViewById<TextView>(Resource.Id.tvFileName)!;
+            _tvTrainerInfo = itemView.FindViewById<TextView>(Resource.Id.tvTrainerInfo)!;
+            _tvModifiedDate = itemView.FindViewById<TextView>(Resource.Id.tvModifiedDate)!;
+
+            itemView.Click += (_, _) =>
+            {
+                var pos = BindingAdapterPosition;
+                if (pos != RecyclerView.NoPosition)
+                {
+                    onClick(pos);
+                }
+            };
+        }
+
+        public void Bind(DiscoveredSave item)
+        {
+            var platformText = item.Platform switch
+            {
+                SavePlatform.Gb => "GB",
+                SavePlatform.Gbc => "GBC",
+                SavePlatform.Gba => "GBA",
+                SavePlatform.Nds => "NDS",
+                _ => "SAV",
+            };
+
+            _tvPlatformBadge.Text = $"{platformText} G{item.Generation}";
+            _tvGameName.Text = item.GameDisplayName;
+            _tvFileName.Text = item.FileName;
+            _tvTrainerInfo.Text = $"OT: {item.TrainerName}";
+            _tvModifiedDate.Text = item.LastModifiedUtc.ToLocalTime().ToString("dd/MM HH:mm");
+        }
+    }
+}

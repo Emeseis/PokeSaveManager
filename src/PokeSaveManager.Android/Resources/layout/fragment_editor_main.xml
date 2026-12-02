@@ -1,0 +1,478 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_primary"
+    android:padding="8dp">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="horizontal">
+
+    <!-- Coluna Esquerda -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="Espécie"
+          android:textColor="@color/text_secondary"
+          android:textSize="10sp" />
+
+      <TextView
+          android:id="@+id/btnMainSpecies"
+          android:layout_width="match_parent"
+          android:layout_height="32dp"
+          android:layout_marginTop="2dp"
+          android:layout_marginBottom="6dp"
+          android:background="@drawable/bg_button_secondary"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center_vertical"
+          android:paddingStart="8dp"
+          android:paddingEnd="8dp"
+          android:text="#025 Pikachu"
+          android:textColor="@color/text_primary"
+          android:textSize="12sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="Apelido (Nickname)"
+          android:textColor="@color/text_secondary"
+          android:textSize="10sp" />
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="34dp"
+          android:layout_marginTop="2dp"
+          android:layout_marginBottom="6dp"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnMainNickname"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="Pikachu"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <CheckBox
+            android:id="@+id/cbMainNicknamed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Nick"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp" />
+      </LinearLayout>
+
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="Level / EXP"
+          android:textColor="@color/text_secondary"
+          android:textSize="10sp" />
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="32dp"
+          android:layout_marginTop="2dp"
+          android:layout_marginBottom="6dp"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnMainLevelMinus"
+            android:layout_width="32dp"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="-"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnMainLevelValue"
+            android:layout_width="56dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="Lv.50"
+            android:textColor="@color/accent_focus"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnMainLevelPlus"
+            android:layout_width="32dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnMainLevel100"
+            android:layout_width="40dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="100"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnMainExp"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="EXP: 125000"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+      </LinearLayout>
+
+      <LinearLayout
+          android:id="@+id/llMainNatureRow"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="6dp"
+          android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Nature"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btnMainNature"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="Adamant (+Atk/-SpA)"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp" />
+      </LinearLayout>
+
+      <LinearLayout
+          android:id="@+id/llMainAbilityRow"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Ability"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btnMainAbility"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="[1] Static"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp" />
+      </LinearLayout>
+    </LinearLayout>
+
+    <!-- Coluna Direita -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+      <LinearLayout
+          android:id="@+id/llMainHeldItemRow"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="6dp"
+          android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Held Item"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btnMainHeldItem"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="(Sem item)"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp" />
+      </LinearLayout>
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="6dp"
+          android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/llMainGenderCol"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+          <TextView
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:text="Gender"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp" />
+
+          <TextView
+              android:id="@+id/btnMainGender"
+              android:layout_width="match_parent"
+              android:layout_height="32dp"
+              android:layout_marginTop="2dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="♂ Macho"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/llMainBallCol"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.5"
+            android:orientation="vertical">
+
+          <TextView
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:text="Poké Ball"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp" />
+
+          <TextView
+              android:id="@+id/btnMainBall"
+              android:layout_width="match_parent"
+              android:layout_height="32dp"
+              android:layout_marginTop="2dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:ellipsize="end"
+              android:focusable="true"
+              android:gravity="center_vertical"
+              android:maxLines="1"
+              android:paddingStart="8dp"
+              android:paddingEnd="8dp"
+              android:text="Poké Ball"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+        </LinearLayout>
+      </LinearLayout>
+
+      <LinearLayout
+          android:id="@+id/llMainFormRow"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="6dp"
+          android:orientation="vertical"
+          android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Forma"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btnMainForm"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="Normal"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp" />
+      </LinearLayout>
+
+      <LinearLayout
+          android:id="@+id/llMainFriendshipPokerusRow"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="6dp"
+          android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+          <TextView
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:text="Friendship"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp" />
+
+          <TextView
+              android:id="@+id/btnMainFriendship"
+              android:layout_width="match_parent"
+              android:layout_height="32dp"
+              android:layout_marginTop="2dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="70"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.3"
+            android:orientation="vertical">
+
+          <TextView
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:text="Pokérus"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp" />
+
+          <TextView
+              android:id="@+id/btnMainPokerus"
+              android:layout_width="match_parent"
+              android:layout_height="32dp"
+              android:layout_marginTop="2dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Nenhum"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+        </LinearLayout>
+      </LinearLayout>
+
+      <LinearLayout
+          android:id="@+id/llMainFlagsRow"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="8dp"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+
+        <CheckBox
+            android:id="@+id/cbMainShiny"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:text="★ Shiny"
+            android:textColor="@color/status_fishy"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <CheckBox
+            android:id="@+id/cbMainEgg"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Ovo (Egg)"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+      </LinearLayout>
+
+      <TextView
+          android:id="@+id/btnMainOpenPidIv"
+          android:layout_width="match_parent"
+          android:layout_height="32dp"
+          android:background="@drawable/bg_button_primary"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:text="Abrir PID + IVs"
+          android:textColor="@color/accent_focus"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+    </LinearLayout>
+  </LinearLayout>
+</ScrollView>
