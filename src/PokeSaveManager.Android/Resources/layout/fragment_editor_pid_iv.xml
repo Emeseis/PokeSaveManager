@@ -34,7 +34,7 @@
             android:id="@+id/tvPidMethodTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Método RNG"
+            android:text="RNG Method"
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:textStyle="bold" />
@@ -152,7 +152,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Gen 5: gera PID sem alterar IVs."
+            android:text="Gen 5: generates PID without changing IVs."
             android:textColor="@color/accent_focus"
             android:textSize="11sp"
             android:visibility="gone" />
@@ -164,7 +164,7 @@
             android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Sugestão: Method 1"
+            android:text="Suggested: Method 1"
             android:textColor="@color/accent_focus"
             android:textSize="10sp" />
       </LinearLayout>
@@ -182,7 +182,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Manter Atributos"
+            android:text="Keep Attributes"
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:textStyle="bold" />
@@ -212,7 +212,7 @@
               android:layout_weight="1"
               android:checked="true"
               android:focusable="true"
-              android:text="Gênero"
+              android:text="Gender"
               android:textColor="@color/text_primary"
               android:textSize="11sp" />
         </LinearLayout>
@@ -241,7 +241,7 @@
               android:layout_weight="1"
               android:checked="false"
               android:focusable="true"
-              android:text="Manter IVs"
+              android:text="Keep IVs"
               android:textColor="@color/text_primary"
               android:textSize="11sp" />
         </LinearLayout>
@@ -260,7 +260,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Modo Shiny"
+            android:text="Shiny Mode"
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:textStyle="bold" />
@@ -281,7 +281,7 @@
               android:clickable="true"
               android:focusable="true"
               android:gravity="center"
-              android:text="Evitar"
+              android:text="Avoid"
               android:textColor="@color/text_primary"
               android:textSize="10sp"
               android:textStyle="bold" />
@@ -296,7 +296,7 @@
               android:clickable="true"
               android:focusable="true"
               android:gravity="center"
-              android:text="Qualquer"
+              android:text="Any"
               android:textColor="@color/text_primary"
               android:textSize="10sp"
               android:textStyle="bold" />
@@ -310,7 +310,7 @@
               android:clickable="true"
               android:focusable="true"
               android:gravity="center"
-              android:text="Forçar ★"
+              android:text="Force ★"
               android:textColor="@color/text_primary"
               android:textSize="10sp"
               android:textStyle="bold" />
@@ -330,7 +330,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Filtros Opcionais de IV"
+            android:text="Optional IV Filters"
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:textStyle="bold" />
@@ -345,7 +345,7 @@
           <TextView
               android:layout_width="52dp"
               android:layout_height="wrap_content"
-              android:text="IV mín:"
+              android:text="Min IV:"
               android:textColor="@color/text_primary"
               android:textSize="11sp" />
 
@@ -500,7 +500,7 @@
           android:layout_marginTop="2dp"
           android:ellipsize="end"
           android:maxLines="1"
-          android:text="Nature • Gênero • Ability"
+          android:text="Nature • Gender • Ability"
           android:textColor="@color/accent_focus"
           android:textSize="11sp"
           android:textStyle="bold" />
@@ -512,7 +512,7 @@
           android:layout_marginTop="2dp"
           android:ellipsize="end"
           android:maxLines="2"
-          android:text="Pronto para gerar PID + IVs."
+          android:text="Ready to generate PID + IVs."
           android:textColor="@color/text_secondary"
           android:textSize="10sp" />
     </LinearLayout>
@@ -557,7 +557,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="end"
-            android:text="Stat Atual"
+            android:text="Current Stat"
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:textStyle="bold" />
@@ -609,7 +609,7 @@
           android:clickable="true"
           android:focusable="true"
           android:gravity="center"
-          android:text="Gerar PID + IVs (X)"
+          android:text="Generate PID + IVs (X)"
           android:textColor="@color/accent_focus"
           android:textSize="12sp"
           android:textStyle="bold" />
@@ -624,7 +624,7 @@
           android:clickable="true"
           android:focusable="true"
           android:gravity="center"
-          android:text="← Desfazer"
+          android:text="← Undo"
           android:textColor="@color/text_primary"
           android:textSize="11sp"
           android:textStyle="bold" />
@@ -638,7 +638,7 @@
           android:clickable="true"
           android:focusable="true"
           android:gravity="center"
-          android:text="Aplicar"
+          android:text="Apply"
           android:textColor="@color/status_legal"
           android:textSize="11sp"
           android:textStyle="bold" />

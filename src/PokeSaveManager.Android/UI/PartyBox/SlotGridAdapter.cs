@@ -239,7 +239,7 @@ public sealed class SlotGridAdapter : RecyclerView.Adapter
                     relPath);
                 _ivSprite.SetImageDrawable(drawable);
                 _tvShiny.Visibility = pkm.IsShiny ? ViewStates.Visible : ViewStates.Gone;
-                _tvLevel.Text = pkm.IsEgg ? "Ovo" : $"Lv.{pkm.CurrentLevel}";
+                _tvLevel.Text = pkm.IsEgg ? "Egg" : $"Lv.{pkm.CurrentLevel}";
             }
             else
             {

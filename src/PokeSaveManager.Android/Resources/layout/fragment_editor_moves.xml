@@ -30,7 +30,7 @@
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
-        android:text="Sugerir Moves Legais"
+        android:text="Suggest Legal Moves"
         android:textColor="@color/accent_focus"
         android:textSize="12sp"
         android:textStyle="bold" />
@@ -44,7 +44,7 @@
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
-        android:text="Curar PP"
+        android:text="Heal PP"
         android:textColor="@color/text_primary"
         android:textSize="12sp"
         android:textStyle="bold" />

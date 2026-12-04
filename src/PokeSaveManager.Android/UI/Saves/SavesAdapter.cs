@@ -86,7 +86,7 @@ public sealed class SavesAdapter : RecyclerView.Adapter
             _tvGameName.Text = item.GameDisplayName;
             _tvFileName.Text = item.FileName;
             _tvTrainerInfo.Text = $"OT: {item.TrainerName}";
-            _tvModifiedDate.Text = item.LastModifiedUtc.ToLocalTime().ToString("dd/MM HH:mm");
+            _tvModifiedDate.Text = item.LastModifiedUtc.ToLocalTime().ToString("MM/dd HH:mm");
         }
     }
 }

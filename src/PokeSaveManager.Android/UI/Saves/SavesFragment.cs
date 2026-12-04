@@ -161,7 +161,7 @@ public sealed class SavesFragment : Fragment
         _isLoading = true;
         if (_tvSavesHeader is not null)
         {
-            _tvSavesHeader.Text = "Escaneando saves...";
+            _tvSavesHeader.Text = "Scanning saves...";
         }
 
         try
@@ -177,7 +177,7 @@ public sealed class SavesFragment : Fragment
 
             if (_tvSavesHeader is not null)
             {
-                _tvSavesHeader.Text = $"Saves encontrados ({discovered.Count})";
+                _tvSavesHeader.Text = $"Saves found ({discovered.Count})";
             }
 
             if (_tvEmptySaves is not null)
@@ -210,10 +210,10 @@ public sealed class SavesFragment : Fragment
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Erro ao escanear saves: {ex}");
+            Log.Error(LogTag, $"Failed to scan saves: {ex}");
             if (IsAdded && _tvSavesHeader is not null)
             {
-                _tvSavesHeader.Text = "Falha ao escanear saves";
+                _tvSavesHeader.Text = "Failed to scan saves";
             }
         }
         finally
@@ -240,7 +240,7 @@ public sealed class SavesFragment : Fragment
 
         _isOpeningSave = true;
         var mainActivity = Activity as MainActivity;
-        mainActivity?.SetLoadingOverlay(true, $"Carregando {item.GameDisplayName}...");
+        mainActivity?.SetLoadingOverlay(true, $"Loading {item.GameDisplayName}...");
 
         try
         {
@@ -262,15 +262,15 @@ public sealed class SavesFragment : Fragment
             }
 
             AppSessionHolder.SetSession(session);
-            Log.Info(LogTag, $"Save aberto: {item.FilePath} ({session.GetShortSaveBadge()})");
+            Log.Info(LogTag, $"Save opened: {item.FilePath} ({session.GetShortSaveBadge()})");
             mainActivity?.ShowTab(1);
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Erro ao abrir save {item.FilePath}: {ex}");
+            Log.Error(LogTag, $"Failed to open save {item.FilePath}: {ex}");
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, $"Erro ao abrir save: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, $"Failed to open save: {ex.Message}", ToastLength.Long)?.Show();
             }
         }
         finally
@@ -296,7 +296,7 @@ public sealed class SavesFragment : Fragment
         {
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, $"Erro ao listar backups: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, $"Failed to list backups: {ex.Message}", ToastLength.Long)?.Show();
             }
             return;
         }
@@ -310,18 +310,18 @@ public sealed class SavesFragment : Fragment
         {
             var emptyDlg = new AlertDialog.Builder(Context);
             emptyDlg.SetTitle("Backups");
-            emptyDlg.SetMessage($"Nenhum backup encontrado em:\n{AppSessionHolder.BackupService.BackupDirectory}");
+            emptyDlg.SetMessage($"No backups found in:\n{AppSessionHolder.BackupService.BackupDirectory}");
             emptyDlg.SetPositiveButton("OK", (_, _) => { });
             emptyDlg.Show();
             return;
         }
 
         var labels = backups
-            .Select(b => $"{b.OriginalFileName}\n{b.CreatedUtc.ToLocalTime():dd/MM/yyyy HH:mm:ss} ({b.FileSizeBytes / 1024} KB)")
+            .Select(b => $"{b.OriginalFileName}\n{b.CreatedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} ({b.FileSizeBytes / 1024} KB)")
             .ToArray();
 
         var listDlg = new AlertDialog.Builder(Context);
-        listDlg.SetTitle($"Backups ({backups.Count}) — Toque para restaurar");
+        listDlg.SetTitle($"Backups ({backups.Count}) — Tap to restore");
         listDlg.SetItems(labels, (_, args) =>
         {
             if ((uint)args.Which < (uint)backups.Count)
@@ -329,7 +329,7 @@ public sealed class SavesFragment : Fragment
                 ConfirmRestoreBackup(backups[args.Which]);
             }
         });
-        listDlg.SetNegativeButton("Fechar", (_, _) => { });
+        listDlg.SetNegativeButton("Close", (_, _) => { });
         if (listDlg.Show() is { } shownListDialog)
         {
             UiHelpers.AttachGamepadDialogHandlers(shownListDialog);
@@ -347,8 +347,8 @@ public sealed class SavesFragment : Fragment
         if (targetPath is null)
         {
             var notFoundDlg = new AlertDialog.Builder(Context);
-            notFoundDlg.SetTitle("Destino não localizado");
-            notFoundDlg.SetMessage($"Não foi encontrado o caminho original para '{backup.OriginalFileName}'. Abra o save desejado antes de restaurar.");
+            notFoundDlg.SetTitle("Destination not found");
+            notFoundDlg.SetMessage($"Original path for '{backup.OriginalFileName}' was not found. Open the target save before restoring.");
             notFoundDlg.SetPositiveButton("OK", (_, _) => { });
             if (notFoundDlg.Show() is { } notFoundDialog)
             {
@@ -359,10 +359,10 @@ public sealed class SavesFragment : Fragment
 
         UiHelpers.ShowConfirmationDialog(
             Context,
-            "Restaurar backup?",
-            $"Restaurar:\n{backup.BackupFileName}\n\nPara:\n{targetPath}\n\n(Será criado um backup de segurança do arquivo atual.)",
-            "Restaurar",
-            "Cancelar",
+            "Restore backup?",
+            $"Restore:\n{backup.BackupFileName}\n\nTo:\n{targetPath}\n\n(A safety backup of the current file will be created.)",
+            "Restore",
+            "Cancel",
             () => _ = RestoreBackupAsync(backup, targetPath));
     }
 
@@ -400,16 +400,16 @@ public sealed class SavesFragment : Fragment
 
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, "Backup restaurado com sucesso!", ToastLength.Short)?.Show();
+                Toast.MakeText(Context, "Backup restored successfully!", ToastLength.Short)?.Show();
                 _ = LoadSavesAsync();
             }
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Erro ao restaurar backup: {ex}");
+            Log.Error(LogTag, $"Failed to restore backup: {ex}");
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, $"Erro ao restaurar: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, $"Failed to restore: {ex.Message}", ToastLength.Long)?.Show();
             }
         }
     }

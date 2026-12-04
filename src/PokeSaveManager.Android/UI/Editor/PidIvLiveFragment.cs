@@ -143,9 +143,9 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
             }
             _lastStatusMessage = editor.Format switch
             {
-                <= 2 => "Pronto para sortear DVs.",
-                5 => "Pronto para gerar PID (IVs mantidos).",
-                _ => "Aperte Gerar PID + IVs (ou X) para rolar ao vivo.",
+                <= 2 => "Ready to roll DVs.",
+                5 => "Ready to generate PID (IVs kept).",
+                _ => "Press Generate PID + IVs (or X) to roll live.",
             };
         }
 
@@ -193,7 +193,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
         if (GamepadInputHelper.IsCancel(keyCode) && _rollCts is not null)
         {
             CancelActiveRoll();
-            _lastStatusMessage = "Busca cancelada.";
+            _lastStatusMessage = "Search cancelled.";
             _lastStatusIsError = false;
             UpdateControlsAppearance();
             UpdateGenerationStateUi(isGenerating: false);
@@ -355,7 +355,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
         if (Context is null || _rollCts is not null || (_cbKeepIvs?.Checked ?? false)) return;
         SearchablePickerDialog.ShowNumericInput(
             Context,
-            "IV mínimo por stat",
+            "Min IV per stat",
             _minSingleIv,
             0,
             PokemonEditorModel.MaxIvGen3To5,
@@ -371,7 +371,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
         if (Context is null || _rollCts is not null || (_cbKeepIvs?.Checked ?? false)) return;
         SearchablePickerDialog.ShowNumericInput(
             Context,
-            "Soma mínima de IVs",
+            "Min IV total",
             _minTotalIv,
             0,
             PokemonEditorModel.MaxIvGen3To5 * 6,
@@ -405,7 +405,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
         if (_rollCts is not null)
         {
             CancelActiveRoll();
-            _lastStatusMessage = "Busca cancelada.";
+            _lastStatusMessage = "Search cancelled.";
             _lastStatusIsError = false;
             UpdateControlsAppearance();
             UpdateGenerationStateUi(isGenerating: false);
@@ -425,7 +425,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
             Activity?.RunOnUiThread(() =>
             {
                 if (!IsAdded || _tvStatusMessage is null || _rollCts != cts) return;
-                _tvStatusMessage.Text = $"Buscando... {p.Attempts:N0} seeds • {p.EncounterChecks} checagens";
+                _tvStatusMessage.Text = $"Searching... {p.Attempts:N0} seeds • {p.EncounterChecks} checks";
                 _tvStatusMessage.SetTextColor(GetThemeColor(Resource.Color.accent_focus));
             });
         });
@@ -459,7 +459,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
             {
                 _rollCts = null;
             }
-            _lastStatusMessage = "Busca cancelada.";
+            _lastStatusMessage = "Search cancelled.";
             _lastStatusIsError = false;
             if (IsAdded)
             {
@@ -472,8 +472,8 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
             {
                 _rollCts = null;
             }
-            Log.Error(LogTag, $"Erro ao gerar PID/IV: {ex}");
-            _lastStatusMessage = $"Erro ao gerar PID/IV: {ex.Message}";
+            Log.Error(LogTag, $"Failed to generate PID/IV: {ex}");
+            _lastStatusMessage = $"Failed to generate PID/IV: {ex.Message}";
             _lastStatusIsError = true;
             if (IsAdded)
             {
@@ -505,7 +505,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
         if (_session.Undo())
         {
             _previousStats = beforeSnapshot.CalculatedStats;
-            _lastStatusMessage = _session.LastResult?.Message ?? "Roll anterior restaurado.";
+            _lastStatusMessage = _session.LastResult?.Message ?? "Previous roll restored.";
             _lastStatusIsError = false;
             AppSessionHolder.NotifyEditorPokemonChanged();
         }
@@ -659,10 +659,10 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
         if (_tvMethodTitle is not null)
         {
             _tvMethodTitle.Text = isGen12
-                ? "Preset de DVs"
+                ? "DV Preset"
                 : isGen5
-                    ? "Modo Gen 5"
-                    : "Método RNG (Gen 3/4)";
+                    ? "Gen 5 Mode"
+                    : "RNG Method (Gen 3/4)";
         }
 
         if (_llMethodButtons is not null)
@@ -723,12 +723,12 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
         if (_btnGenerate is not null)
         {
             _btnGenerate.Text = isGenerating
-                ? "Cancelar Busca"
+                ? "Cancel Search"
                 : format <= 2
-                    ? "Gerar DVs (X)"
+                    ? "Generate DVs (X)"
                     : format >= 5
-                        ? "Gerar PID (X)"
-                        : "Gerar PID + IVs (X)";
+                        ? "Generate PID (X)"
+                        : "Generate PID + IVs (X)";
         }
 
         var undoCount = _session?.UndoCount ?? 0;
@@ -737,7 +737,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
         {
             _btnUndo.Enabled = canUndo;
             _btnUndo.Alpha = canUndo ? 1.0f : 0.45f;
-            _btnUndo.Text = undoCount > 0 ? $"← Desfazer ({undoCount})" : "← Desfazer";
+            _btnUndo.Text = undoCount > 0 ? $"← Undo ({undoCount})" : "← Undo";
         }
     }
 

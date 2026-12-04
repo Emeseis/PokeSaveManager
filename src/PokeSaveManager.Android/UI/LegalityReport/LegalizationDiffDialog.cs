@@ -21,7 +21,7 @@ public static class LegalizationDiffDialog
         var sb = new StringBuilder();
         if (changes.IsEmpty)
         {
-            sb.Append("Nenhum campo alterado.");
+            sb.Append("No fields changed.");
         }
         else
         {
@@ -51,16 +51,16 @@ public static class LegalizationDiffDialog
         var sb = new StringBuilder();
         sb.AppendLine(
             result.WasCancelled
-                ? $"Execução cancelada ({result.ProcessedCount}/{result.TargetCount} processados)."
-                : $"Processados: {result.TargetCount} Pokémon.");
-        sb.AppendLine($"● Agora Legal: {result.LegalizedCount}");
+                ? $"Execution cancelled ({result.ProcessedCount}/{result.TargetCount} processed)."
+                : $"Processed: {result.TargetCount} Pokémon.");
+        sb.AppendLine($"● Now Legal: {result.LegalizedCount}");
         if (result.StillFishyCount > 0)
         {
-            sb.AppendLine($"▲ Fishy (válidos com aviso): {result.StillFishyCount}");
+            sb.AppendLine($"▲ Fishy (valid with warning): {result.StillFishyCount}");
         }
         if (result.FailedCount > 0)
         {
-            sb.AppendLine($"✖ Sem correção automática: {result.FailedCount}");
+            sb.AppendLine($"✖ Could not auto-fix: {result.FailedCount}");
         }
 
         if (result.ChangesBySlot.Count > 0)
@@ -86,10 +86,10 @@ public static class LegalizationDiffDialog
         else
         {
             sb.AppendLine();
-            sb.Append("Nenhuma alteração registrada nos slots.");
+            sb.Append("No changes recorded in slots.");
         }
 
-        ShowScrollableDialog(context, "Resumo do Auto-Legalize em Lote", sb.ToString().TrimEnd(), onUndo: null);
+        ShowScrollableDialog(context, "Batch Auto-Legalize Summary", sb.ToString().TrimEnd(), onUndo: null);
     }
 
     private static void ShowScrollableDialog(Context context, string title, string body, Action? onUndo)
@@ -111,10 +111,10 @@ public static class LegalizationDiffDialog
         var dlg = new AlertDialog.Builder(context);
         dlg.SetTitle(title);
         dlg.SetView(scroll);
-        dlg.SetPositiveButton("Fechar", (_, _) => { });
+        dlg.SetPositiveButton("Close", (_, _) => { });
         if (onUndo is not null)
         {
-            dlg.SetNegativeButton("Desfazer", (_, _) => onUndo());
+            dlg.SetNegativeButton("Undo", (_, _) => onUndo());
         }
         var dialog = dlg.Create()!;
         UiHelpers.AttachGamepadDialogHandlers(dialog);
@@ -127,12 +127,12 @@ public static class LegalizationDiffDialog
 
     private static string FormatCategory(LegalizationChangeCategory category) => category switch
     {
-        LegalizationChangeCategory.Identity => "Identidade",
-        LegalizationChangeCategory.Origin => "Origem",
-        LegalizationChangeCategory.Battle => "Batalha",
+        LegalizationChangeCategory.Identity => "Identity",
+        LegalizationChangeCategory.Origin => "Origin",
+        LegalizationChangeCategory.Battle => "Battle",
         LegalizationChangeCategory.Stats => "Stats",
-        LegalizationChangeCategory.Cosmetic => "Cosmético",
-        LegalizationChangeCategory.Internal => "Interno",
+        LegalizationChangeCategory.Cosmetic => "Cosmetic",
+        LegalizationChangeCategory.Internal => "Internal",
         _ => category.ToString(),
     };
 }

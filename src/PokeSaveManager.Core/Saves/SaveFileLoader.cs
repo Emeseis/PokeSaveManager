@@ -75,7 +75,7 @@ public static class SaveFileLoader
         {
             return SaveLoadResult.Fail(
                 SaveLoadFailureReason.EmptyData,
-                "O arquivo de save está vazio.");
+                "The save file is empty.");
         }
 
         SaveUtil.TryGetSaveFile(data, out var saveFile, filePathOrName);
@@ -104,7 +104,7 @@ public static class SaveFileLoader
         {
             return SaveLoadResult.Fail(
                 SaveLoadFailureReason.UnrecognizedFormat,
-                "Formato de save não reconhecido pelo PKHeX.Core.");
+                "Save format not recognized by PKHeX.Core.");
         }
 
         if (!string.IsNullOrWhiteSpace(filePathOrName))
@@ -122,7 +122,7 @@ public static class SaveFileLoader
         {
             return SaveLoadResult.Fail(
                 SaveLoadFailureReason.UnsupportedGeneration,
-                $"Geração {saveFile.Generation} fora do escopo inicial (suportado: Gen 1 a Gen 5).",
+                $"Generation {saveFile.Generation} is out of scope (supported: Gen 1 to Gen 5).",
                 saveFile.Generation);
         }
 
@@ -130,7 +130,7 @@ public static class SaveFileLoader
         {
             return SaveLoadResult.Fail(
                 SaveLoadFailureReason.UnexportableOrCorrupt,
-                "Save incompatível ou com estrutura inválida (possível ROM hack não suportada ou arquivo corrompido).",
+                "Incompatible save or invalid structure (possibly an unsupported ROM hack or corrupt file).",
                 saveFile.Generation);
         }
 

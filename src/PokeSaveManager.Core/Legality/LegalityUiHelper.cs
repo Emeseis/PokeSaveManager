@@ -41,12 +41,12 @@ public static class LegalityUiHelper
 
         if (!MoveResult.AllValid(la.Info.Moves))
         {
-            return "Golpe inválido detectado.";
+            return "Invalid move detected.";
         }
 
         if (!MoveResult.AllValid(la.Info.Relearn))
         {
-            return "Relearn move inválido detectado.";
+            return "Invalid relearn move detected.";
         }
 
         foreach (var result in la.Results)
@@ -94,10 +94,10 @@ public static class LegalityUiHelper
         var enc = la.EncounterMatch;
         if (enc is null)
         {
-            return "Encontro: Não identificado";
+            return "Encounter: Unidentified";
         }
 
-        return $"Encontro: {enc.LongName} ({enc.Version}, Lv.{enc.LevelMin}–{enc.LevelMax})";
+        return $"Encounter: {enc.LongName} ({enc.Version}, Lv.{enc.LevelMin}–{enc.LevelMax})";
     }
 
     public static IReadOnlyList<LegalityCheckLine> GetAllCheckLines(
@@ -124,8 +124,8 @@ public static class LegalityUiHelper
             var moveName = moveId < moveNames.Length ? moveNames[moveId] : $"#{moveId}";
             var severity = moveRes.Valid ? Severity.Valid : Severity.Invalid;
             var msg = moveRes.Valid
-                ? $"Move {i + 1} ({moveName}): Válido"
-                : $"Move {i + 1} ({moveName}): Inválido ({moveRes.Info.Method})";
+                ? $"Move {i + 1} ({moveName}): Valid"
+                : $"Move {i + 1} ({moveName}): Invalid ({moveRes.Info.Method})";
             lines.Add(new LegalityCheckLine(severity, "Moves", msg));
         }
 

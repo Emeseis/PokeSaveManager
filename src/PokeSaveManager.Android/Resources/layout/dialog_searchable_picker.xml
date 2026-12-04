@@ -15,7 +15,7 @@
       android:layout_height="36dp"
       android:layout_marginBottom="6dp"
       android:background="@drawable/bg_tab_inactive"
-      android:hint="Filtrar por nome ou número..."
+      android:hint="Filter by name or number..."
       android:imeOptions="actionSearch"
       android:inputType="text"
       android:maxLines="1"

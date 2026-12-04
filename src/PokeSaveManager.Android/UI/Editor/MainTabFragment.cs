@@ -125,7 +125,7 @@ public sealed class MainTabFragment : Fragment
             _btnSpecies.Click += (_, _) =>
             {
                 if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
-                SearchablePickerDialog.Show(Context, "Espécie", ed.GetSpeciesOptions(), ed.Pokemon.Species, opt =>
+                SearchablePickerDialog.Show(Context, "Species", ed.GetSpeciesOptions(), ed.Pokemon.Species, opt =>
                 {
                     ed.SetSpecies((ushort)opt.Id);
                     AppSessionHolder.NotifyEditorPokemonChanged();
@@ -197,7 +197,7 @@ public sealed class MainTabFragment : Fragment
             {
                 if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
                 var maxExp = (int)Math.Min(int.MaxValue, Experience.GetEXP(100, ed.Pokemon.PersonalInfo.EXPGrowth));
-                SearchablePickerDialog.ShowNumericInput(Context, "Experiência (EXP)", (int)ed.Pokemon.EXP, 0, maxExp, val =>
+                SearchablePickerDialog.ShowNumericInput(Context, "Experience (EXP)", (int)ed.Pokemon.EXP, 0, maxExp, val =>
                 {
                     ed.SetExp((uint)val);
                     AppSessionHolder.NotifyEditorPokemonChanged();
@@ -279,7 +279,7 @@ public sealed class MainTabFragment : Fragment
             _btnForm.Click += (_, _) =>
             {
                 if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
-                SearchablePickerDialog.Show(Context, "Forma", ed.GetFormOptions(), ed.Pokemon.Form, opt =>
+                SearchablePickerDialog.Show(Context, "Form", ed.GetFormOptions(), ed.Pokemon.Form, opt =>
                 {
                     ed.SetForm((byte)opt.Id);
                     AppSessionHolder.NotifyEditorPokemonChanged();
@@ -356,7 +356,7 @@ public sealed class MainTabFragment : Fragment
 
         SearchablePickerDialog.ShowTextInput(
             Context,
-            "Apelido (Nickname)",
+            "Nickname",
             ed.Pokemon.Nickname,
             raw =>
             {
@@ -409,7 +409,7 @@ public sealed class MainTabFragment : Fragment
             {
                 _btnHeldItem.Text = pkm.HeldItem > 0 && pkm.HeldItem < GameInfo.Strings.itemlist.Length
                     ? GameInfo.Strings.itemlist[pkm.HeldItem]
-                    : "(Sem item)";
+                    : "(None)";
             }
 
             if (_llGenderCol is not null) _llGenderCol.Visibility = ed.SupportsGender ? ViewStates.Visible : ViewStates.Gone;
@@ -417,9 +417,9 @@ public sealed class MainTabFragment : Fragment
             {
                 _btnGender.Text = pkm.Gender switch
                 {
-                    0 => "♂ Macho",
-                    1 => "♀ Fêmea",
-                    _ => "— Neutro",
+                    0 => "♂ Male",
+                    1 => "♀ Female",
+                    _ => "— Genderless",
                 };
             }
 
@@ -435,7 +435,7 @@ public sealed class MainTabFragment : Fragment
             if (_llFormRow is not null) _llFormRow.Visibility = forms.Count > 1 ? ViewStates.Visible : ViewStates.Gone;
             if (_btnForm is not null && forms.Count > 1)
             {
-                _btnForm.Text = pkm.Form < forms.Count ? forms[pkm.Form].Name : $"Forma {pkm.Form}";
+                _btnForm.Text = pkm.Form < forms.Count ? forms[pkm.Form].Name : $"Form {pkm.Form}";
             }
 
             if (_llFriendshipPokerusRow is not null)
@@ -446,10 +446,10 @@ public sealed class MainTabFragment : Fragment
             if (_btnPokerus is not null)
             {
                 _btnPokerus.Text = pkm.IsPokerusCured
-                    ? "Curado"
+                    ? "Cured"
                     : pkm.IsPokerusInfected
-                        ? $"Infectado ({pkm.PokerusDays}d)"
-                        : "Nenhum";
+                        ? $"Infected ({pkm.PokerusDays}d)"
+                        : "None";
             }
 
             if (_llFlagsRow is not null) _llFlagsRow.Visibility = ed.SupportsShiny ? ViewStates.Visible : ViewStates.Gone;

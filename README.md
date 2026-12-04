@@ -24,13 +24,13 @@ Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspi
   - Compact `2×3` Party grid + selected Pokémon overview card (sprite, level, nature, ability, held item, live stats/IVs/EVs, and async legality badge) alongside a `6×5` (Gen 3–5) or `5×4` (Gen 1–2) Box grid.
   - Supports **Swap / Move**, **Clone to empty Box slot**, and **Delete** (protecting the last remaining Party member).
 - **Full Gen 1–5 Pokémon Editor:**
-  - Edits a safe clone in `Main`, `Stats` (IVs/EVs in Gen 3–5; DVs/Stat EXP in Gen 1–2), `PID+IV`, `Moves`, `Met/OT`, and `Legal` tabs until **Aplicar** is pressed.
+  - Edits a safe clone in `Main`, `Stats` (IVs/EVs in Gen 3–5; DVs/Stat EXP in Gen 1–2), `PID+IV`, `Moves`, `Met/OT`, and `Legal` tabs until **Apply** is pressed.
   - Automatically adapts visible fields to the Pokémon's generation.
 - **Live `PID + IV` Generator:**
   - **Gen 3–4:** `Method 1`, `Method 2`, and `Method 4` LCRNG generation (with automatic encounter method suggestion), `Keep Nature / Gender / Ability / Exact IVs`, Shiny mode (`Avoid` / `Any` / `Force`), optional per-stat / total IV filters, live recalculated stats with deltas, Hidden Power, and legality preview.
   - **Gen 5:** independent PID generation preserving Nature/Gender/Ability/Shiny without changing IVs.
   - **Gen 1–2:** fast DV presets (`Normal`, `Shiny Gen 2`, `Max DVs`).
-  - Includes a **15-roll Undo stack** (`Desfazer`) so great rolls are never lost.
+  - Includes a **15-roll Undo stack** (`Undo`) so great rolls are never lost.
 - **Save-Wide Legality Report & Auto-Legalize:**
   - Scans Party and all Boxes in the background with progress/cancellation and clickable `Legal` / `Fishy` / `Illegal` filters.
   - Provides one-tap Quick Fixes (`Moves`, `Ball`, `Met Location`, `Ribbons`), individual and batch **Auto-Legalize** (`preserve-details` surgical/encounter repair with `rebuild` fallback), and a field-by-field `Diff` summary dialog.
@@ -43,9 +43,9 @@ All screens work via touch or the RGDS physical controls (`gammapad`):
 |---|---|---|---|
 | **D-Pad** | Navigate lists, slots, and buttons | Navigate fields and tabs | Move selection |
 | **A** | Open save / Edit selected slot (`Party / Box`) / Activate focused view | Activate focused field or button | Confirm / Select item |
-| **B / Back** | Cancel `Mover` mode / Cancel active scan or batch / Exit prompt | Cancel active `PID+IV` search or `Auto-Legalize` / Close prompt | Dismiss dialog |
+| **B / Back** | Cancel `Move` mode / Cancel active scan or batch / Exit prompt | Cancel active `PID+IV` search or `Auto-Legalize` / Close prompt | Dismiss dialog |
 | **X** | Open `PID+IV` tab directly for selected Pokémon | Roll `PID+IV` / Cancel search (on `PID+IV` tab) | — |
-| **Y** | Start / Confirm / Cancel `Mover/Trocar` | — | — |
+| **Y** | Start / Confirm / Cancel `Move/Swap` | — | — |
 | **L1 / R1** | Previous / Next Box (`Party / Box`) or switch main tabs (other tabs) | Previous / Next Editor sub-tab | — |
 | **L2 / R2 / Select** | Previous (`L2`) / Next (`R2`, `Select`) main tab | — | — |
 | **Start** | Save changes to disk (when dirty) | Apply changes and return | — |

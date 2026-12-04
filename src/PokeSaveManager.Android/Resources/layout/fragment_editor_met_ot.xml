@@ -172,7 +172,7 @@
               android:maxLines="1"
               android:paddingStart="6dp"
               android:paddingEnd="6dp"
-              android:text="(Nenhum)"
+              android:text="(None)"
               android:textColor="@color/text_primary"
               android:textSize="10sp" />
 
@@ -208,7 +208,7 @@
           android:clickable="true"
           android:focusable="true"
           android:gravity="center"
-          android:text="Sugerir Met Location"
+          android:text="Suggest Met Location"
           android:textColor="@color/accent_focus"
           android:textSize="11sp"
           android:textStyle="bold" />
@@ -270,7 +270,7 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:text="♂ Masculino"
+            android:text="♂ Male"
             android:textColor="@color/text_primary"
             android:textSize="11sp" />
       </LinearLayout>

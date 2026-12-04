@@ -141,7 +141,7 @@ public class PokemonEditorModelTests : IDisposable
         Assert.Equal(LegalityStatus.Illegal, LegalityUiHelper.GetStatus(illegalLa));
         Assert.False(string.IsNullOrWhiteSpace(LegalityUiHelper.GetFirstIssue(illegalLa)));
         Assert.NotEmpty(LegalityUiHelper.GetAllCheckLines(illegalLa, editor.Pokemon));
-        Assert.Contains("Encontro:", LegalityUiHelper.GetEncounterSummary(illegalLa), StringComparison.Ordinal);
+        Assert.Contains("Encounter:", LegalityUiHelper.GetEncounterSummary(illegalLa), StringComparison.Ordinal);
 
         var movesOutcome = editor.ApplySuggestMoves();
         Assert.True(movesOutcome.Success);

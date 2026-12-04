@@ -201,7 +201,7 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
             }
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, "Auto-Legalize cancelado.", ToastLength.Short)?.Show();
+                Toast.MakeText(Context, "Auto-Legalize cancelled.", ToastLength.Short)?.Show();
                 Bind();
             }
         }
@@ -211,10 +211,10 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
             {
                 _legalizeCts = null;
             }
-            Log.Error(LogTag, $"Erro no Auto-Legalize: {ex}");
+            Log.Error(LogTag, $"Auto-Legalize error: {ex}");
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, $"Erro no Auto-Legalize: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, $"Auto-Legalize error: {ex.Message}", ToastLength.Long)?.Show();
                 Bind();
             }
         }
@@ -235,7 +235,7 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
     {
         if (_btnAutoLegalize is not null)
         {
-            _btnAutoLegalize.Text = isRunning ? "Cancelar" : "Auto-Legalize";
+            _btnAutoLegalize.Text = isRunning ? "Cancel" : "Auto-Legalize";
         }
 
         var enabled = !isRunning;
@@ -271,7 +271,7 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
         {
             var (text, colorRes) = status switch
             {
-                LegalityStatus.Legal => ("● Legal — Sem pendências detectadas", Resource.Color.status_legal),
+                LegalityStatus.Legal => ("● Legal — No issues detected", Resource.Color.status_legal),
                 LegalityStatus.Fishy => ($"▲ Fishy — {LegalityUiHelper.GetFirstIssue(la)}", Resource.Color.status_fishy),
                 _ => ($"✖ Illegal — {LegalityUiHelper.GetFirstIssue(la)}", Resource.Color.status_illegal),
             };

@@ -54,7 +54,7 @@ public sealed class SaveSession
         if (!result.Success || result.SaveFile is null)
         {
             throw new InvalidOperationException(
-                result.ErrorMessage ?? $"Não foi possível abrir o save '{filePath}'.");
+                result.ErrorMessage ?? $"Could not open save '{filePath}'.");
         }
 
         return new SaveSession(result.SaveFile, filePath);
@@ -69,7 +69,7 @@ public sealed class SaveSession
         if (!result.Success || result.SaveFile is null)
         {
             throw new InvalidOperationException(
-                result.ErrorMessage ?? $"Não foi possível abrir o save '{fileName}'.");
+                result.ErrorMessage ?? $"Could not open save '{fileName}'.");
         }
 
         return new SaveSession(result.SaveFile, fileName, filePath);
@@ -107,7 +107,7 @@ public sealed class SaveSession
     {
         if ((uint)slotIndex >= MaxPartySize)
         {
-            throw new ArgumentOutOfRangeException(nameof(slotIndex), "O índice de Party deve estar entre 0 e 5.");
+            throw new ArgumentOutOfRangeException(nameof(slotIndex), "Party index must be between 0 and 5.");
         }
 
         return SaveFile.GetPartySlotAtIndex(slotIndex);
@@ -127,7 +127,7 @@ public sealed class SaveSession
         ArgumentNullException.ThrowIfNull(pokemon);
         if ((uint)slotIndex >= MaxPartySize)
         {
-            throw new ArgumentOutOfRangeException(nameof(slotIndex), "O índice de Party deve estar entre 0 e 5.");
+            throw new ArgumentOutOfRangeException(nameof(slotIndex), "Party index must be between 0 and 5.");
         }
 
         if (pokemon.Species != 0)
@@ -145,7 +145,7 @@ public sealed class SaveSession
     {
         if ((uint)slotIndex >= MaxPartySize)
         {
-            throw new ArgumentOutOfRangeException(nameof(slotIndex), "O índice de Party deve estar entre 0 e 5.");
+            throw new ArgumentOutOfRangeException(nameof(slotIndex), "Party index must be between 0 and 5.");
         }
 
         SaveFile.SetPartySlotAtIndex(SaveFile.BlankPKM, slotIndex);
@@ -192,7 +192,7 @@ public sealed class SaveSession
     {
         if (source == target)
         {
-            error = "Origem e destino são o mesmo slot.";
+            error = "Source and destination are the same slot.";
             return false;
         }
 
@@ -201,14 +201,14 @@ public sealed class SaveSession
 
         if (sourcePkm.Species == 0 && targetPkm.Species == 0)
         {
-            error = "Os dois slots selecionados estão vazios.";
+            error = "Both selected slots are empty.";
             return false;
         }
 
         if ((source.IsParty && target.IsBox && targetPkm.Species == 0 && PartyCount <= 1) ||
             (target.IsParty && source.IsBox && sourcePkm.Species == 0 && PartyCount <= 1))
         {
-            error = "A Party não pode ficar vazia.";
+            error = "Party cannot be empty.";
             return false;
         }
 
@@ -233,13 +233,13 @@ public sealed class SaveSession
         var sourcePkm = GetSlot(source);
         if (sourcePkm.Species == 0)
         {
-            error = "O slot selecionado está vazio.";
+            error = "The selected slot is empty.";
             return false;
         }
 
         if (BoxCount <= 0)
         {
-            error = "O save não possui Boxes disponíveis.";
+            error = "This save has no available Boxes.";
             return false;
         }
 
@@ -262,7 +262,7 @@ public sealed class SaveSession
             }
         }
 
-        error = "Todas as Boxes estão cheias.";
+        error = "All Boxes are full.";
         return false;
     }
 
@@ -273,13 +273,13 @@ public sealed class SaveSession
         var existing = GetSlot(slot);
         if (existing.Species == 0)
         {
-            error = "O slot já está vazio.";
+            error = "The slot is already empty.";
             return false;
         }
 
         if (slot.IsParty && PartyCount <= 1)
         {
-            error = "A Party não pode ficar vazia.";
+            error = "Party cannot be empty.";
             return false;
         }
 
@@ -356,7 +356,7 @@ public sealed class SaveSession
         var bytes = SaveFile.Write().ToArray();
         if (bytes.Length == 0)
         {
-            throw new InvalidOperationException("PKHeX.Core gerou 0 bytes ao serializar o save.");
+            throw new InvalidOperationException("PKHeX.Core produced 0 bytes when serializing the save.");
         }
 
         return bytes;
@@ -369,7 +369,7 @@ public sealed class SaveSession
         ArgumentNullException.ThrowIfNull(backupService);
         if (!HasDirectFilePath || FilePath is null)
         {
-            throw new InvalidOperationException("Sessão sem caminho direto no disco; use exportação via SAF.");
+            throw new InvalidOperationException("Session has no direct disk path; export via SAF instead.");
         }
 
         var result = backupService.SaveWithBackup(SaveFile, FilePath, timestampUtc);
@@ -381,12 +381,12 @@ public sealed class SaveSession
     {
         if ((uint)box >= (uint)SaveFile.BoxCount)
         {
-            throw new ArgumentOutOfRangeException(nameof(box), $"Box inválida: {box} (total: {SaveFile.BoxCount}).");
+            throw new ArgumentOutOfRangeException(nameof(box), $"Invalid box: {box} (total: {SaveFile.BoxCount}).");
         }
 
         if ((uint)slot >= (uint)SaveFile.BoxSlotCount)
         {
-            throw new ArgumentOutOfRangeException(nameof(slot), $"Slot inválido: {slot} (total: {SaveFile.BoxSlotCount}).");
+            throw new ArgumentOutOfRangeException(nameof(slot), $"Invalid slot: {slot} (total: {SaveFile.BoxSlotCount}).");
         }
     }
 

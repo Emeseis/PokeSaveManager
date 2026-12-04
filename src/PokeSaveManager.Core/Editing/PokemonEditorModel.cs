@@ -468,7 +468,7 @@ public sealed class PokemonEditorModel
 
         var hpType = Pokemon.HPType;
         var types = GameInfo.Strings.HiddenPowerTypes;
-        var typeName = (uint)hpType < (uint)types.Length ? types[hpType] : $"Tipo {hpType}";
+        var typeName = (uint)hpType < (uint)types.Length ? types[hpType] : $"Type {hpType}";
         return $"{typeName} • {Pokemon.HPPower}";
     }
 
@@ -649,7 +649,7 @@ public sealed class PokemonEditorModel
         var (upRaw, downRaw) = NatureAmp.GetNatureModification(nature);
         var suffix = upRaw != downRaw
             ? $" (+{GetPkhexStatShort(upRaw + 1)}/-{GetPkhexStatShort(downRaw + 1)})"
-            : " (Neutra)";
+            : " (Neutral)";
         return $"{baseName}{suffix}";
     }
 
@@ -658,7 +658,7 @@ public sealed class PokemonEditorModel
         var locId = isEgg ? Pokemon.EggLocation : Pokemon.MetLocation;
         if (isEgg && locId == 0)
         {
-            return "(Nenhum)";
+            return "(None)";
         }
 
         var name = GameInfo.GetLocationName(isEgg, locId, Pokemon.Format, Pokemon.Generation, Pokemon.Version);
@@ -726,7 +726,7 @@ public sealed class PokemonEditorModel
     {
         var names = GameInfo.Strings.itemlist;
         var maxItem = Math.Min(Pokemon.MaxItemID, names.Length - 1);
-        var list = new List<PickerOption>(maxItem + 1) { new(0, "(Sem item)") };
+        var list = new List<PickerOption>(maxItem + 1) { new(0, "(None)") };
         for (var i = 1; i <= maxItem; i++)
         {
             if (!string.IsNullOrWhiteSpace(names[i]) && !names[i].StartsWith("???", StringComparison.Ordinal))
@@ -741,7 +741,7 @@ public sealed class PokemonEditorModel
     {
         var names = GameInfo.Strings.movelist;
         var maxMove = Math.Min((int)Pokemon.MaxMoveID, names.Length - 1);
-        var list = new List<PickerOption>(maxMove + 1) { new(0, "(Vazio)") };
+        var list = new List<PickerOption>(maxMove + 1) { new(0, "(Empty)") };
         for (var i = 1; i <= maxMove; i++)
         {
             if (!string.IsNullOrWhiteSpace(names[i]))
@@ -776,7 +776,7 @@ public sealed class PokemonEditorModel
             var (upRaw, downRaw) = NatureAmp.GetNatureModification((Nature)i);
             var suffix = upRaw != downRaw
                 ? $" (+{GetPkhexStatShort(upRaw + 1)}/-{GetPkhexStatShort(downRaw + 1)})"
-                : " (Neutra)";
+                : " (Neutral)";
             list.Add(new PickerOption(i, $"{names[i]}{suffix}"));
         }
         return list;
@@ -794,7 +794,7 @@ public sealed class PokemonEditorModel
         var list = new List<PickerOption>(forms.Length);
         for (var i = 0; i < forms.Length; i++)
         {
-            list.Add(new PickerOption(i, string.IsNullOrWhiteSpace(forms[i]) ? $"Forma {i}" : forms[i]));
+            list.Add(new PickerOption(i, string.IsNullOrWhiteSpace(forms[i]) ? $"Form {i}" : forms[i]));
         }
         return list;
     }

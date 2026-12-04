@@ -22,7 +22,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:text="Permissão de acesso a todos os arquivos pendente para ler saves em /ROMs/gba e /Drastic/saves."
+        android:text="All-files access permission is required to read saves in /ROMs/gba and /Drastic/saves."
         android:textColor="@color/status_fishy"
         android:textSize="11sp" />
 
@@ -37,7 +37,7 @@
         android:gravity="center"
         android:paddingStart="10dp"
         android:paddingEnd="10dp"
-        android:text="Conceder"
+        android:text="Grant"
         android:textColor="@color/accent_focus"
         android:textSize="11sp"
         android:textStyle="bold" />
@@ -56,7 +56,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:text="Escaneando saves..."
+        android:text="Scanning saves..."
         android:textColor="@color/text_secondary"
         android:textSize="11sp"
         android:textStyle="bold" />
@@ -64,7 +64,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Gen 1–5 • Toque ou A para abrir"
+        android:text="Gen 1–5 • Tap or press A to open"
         android:textColor="@color/text_muted"
         android:textSize="10sp" />
   </LinearLayout>
@@ -88,7 +88,7 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:padding="16dp"
-        android:text="Nenhum save Pokémon (Gen 1–5) encontrado nas pastas padrão.\nUse 'Abrir arquivo...' para selecionar manualmente."
+        android:text="No Pokémon saves (Gen 1–5) found in default folders.\nUse 'Open file...' to select manually."
         android:textColor="@color/text_secondary"
         android:textSize="12sp"
         android:visibility="gone" />
@@ -112,7 +112,7 @@
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
-        android:text="Atualizar"
+        android:text="Refresh"
         android:textColor="@color/text_primary"
         android:textSize="12sp"
         android:textStyle="bold" />
@@ -127,7 +127,7 @@
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
-        android:text="Abrir arquivo..."
+        android:text="Open file..."
         android:textColor="@color/accent_focus"
         android:textSize="12sp"
         android:textStyle="bold" />

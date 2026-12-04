@@ -18,7 +18,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="Nenhum save aberto no momento.\nEscolha um save na aba Saves para gerenciar Party e Boxes."
+        android:text="No save currently open.\nChoose a save in the Saves tab to manage Party and Boxes."
         android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 
@@ -33,7 +33,7 @@
         android:gravity="center"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
-        android:text="Ir para Saves"
+        android:text="Go to Saves"
         android:textColor="@color/accent_focus"
         android:textSize="12sp"
         android:textStyle="bold" />
@@ -87,7 +87,7 @@
               android:id="@+id/ivSelectedSprite"
               android:layout_width="42dp"
               android:layout_height="42dp"
-              android:contentDescription="Sprite selecionado"
+              android:contentDescription="Selected sprite"
               android:scaleType="fitCenter" />
 
           <LinearLayout
@@ -110,7 +110,7 @@
                   android:layout_weight="1"
                   android:ellipsize="end"
                   android:maxLines="1"
-                  android:text="Slot vazio"
+                  android:text="Empty slot"
                   android:textColor="@color/text_primary"
                   android:textSize="12sp"
                   android:textStyle="bold" />
@@ -166,7 +166,7 @@
             android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Selecione um slot"
+            android:text="Select a slot"
             android:textColor="@color/text_muted"
             android:textSize="10sp" />
 
@@ -177,7 +177,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Modo Mover: escolha o destino (B cancela)"
+            android:text="Move mode: choose destination (B cancels)"
             android:textColor="@color/status_fishy"
             android:textSize="9.5sp"
             android:textStyle="bold"
@@ -328,7 +328,7 @@
               android:clickable="true"
               android:focusable="true"
               android:gravity="center"
-              android:text="Editar (A)"
+              android:text="Edit (A)"
               android:textColor="@color/accent_focus"
               android:textSize="11sp"
               android:textStyle="bold" />
@@ -363,7 +363,7 @@
               android:clickable="true"
               android:focusable="true"
               android:gravity="center"
-              android:text="Mover (Y)"
+              android:text="Move (Y)"
               android:textColor="@color/text_primary"
               android:textSize="11sp"
               android:textStyle="bold" />
@@ -377,7 +377,7 @@
               android:clickable="true"
               android:focusable="true"
               android:gravity="center"
-              android:text="Mais..."
+              android:text="More..."
               android:textColor="@color/text_primary"
               android:textSize="11sp"
               android:textStyle="bold" />

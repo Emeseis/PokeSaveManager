@@ -147,7 +147,7 @@ public sealed class MetOtTabFragment : Fragment
 
         if (_btnMetDate is not null)
         {
-            _btnMetDate.Click += (_, _) => ShowDateDialog("Met Date (AAAA-MM-DD)", AppSessionHolder.ActiveEditor?.Pokemon.MetDate, d =>
+            _btnMetDate.Click += (_, _) => ShowDateDialog("Met Date (YYYY-MM-DD)", AppSessionHolder.ActiveEditor?.Pokemon.MetDate, d =>
             {
                 AppSessionHolder.ActiveEditor?.SetMetDate(d);
                 AppSessionHolder.NotifyEditorPokemonChanged();
@@ -169,7 +169,7 @@ public sealed class MetOtTabFragment : Fragment
 
         if (_btnEggDate is not null)
         {
-            _btnEggDate.Click += (_, _) => ShowDateDialog("Egg Date (AAAA-MM-DD)", AppSessionHolder.ActiveEditor?.Pokemon.EggMetDate, d =>
+            _btnEggDate.Click += (_, _) => ShowDateDialog("Egg Date (YYYY-MM-DD)", AppSessionHolder.ActiveEditor?.Pokemon.EggMetDate, d =>
             {
                 AppSessionHolder.ActiveEditor?.SetEggMetDate(d);
                 AppSessionHolder.NotifyEditorPokemonChanged();
@@ -246,7 +246,7 @@ public sealed class MetOtTabFragment : Fragment
             _btnOtLanguage.Click += (_, _) =>
             {
                 if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
-                SearchablePickerDialog.ShowSimpleList(Context, "Idioma", ed.GetLanguageOptions(), ed.Pokemon.Language, opt =>
+                SearchablePickerDialog.ShowSimpleList(Context, "Language", ed.GetLanguageOptions(), ed.Pokemon.Language, opt =>
                 {
                     ed.SetLanguage(opt.Id);
                     AppSessionHolder.NotifyEditorPokemonChanged();
@@ -291,10 +291,10 @@ public sealed class MetOtTabFragment : Fragment
                 }
                 else
                 {
-                    Toast.MakeText(Context, "Data inválida. Use AAAA-MM-DD.", ToastLength.Short)?.Show();
+                    Toast.MakeText(Context, "Invalid date. Use YYYY-MM-DD.", ToastLength.Short)?.Show();
                 }
             },
-            hint: "AAAA-MM-DD (vazio limpa)",
+            hint: "YYYY-MM-DD (empty clears)",
             inputType: global::Android.Text.InputTypes.ClassDatetime);
     }
 
@@ -355,7 +355,7 @@ public sealed class MetOtTabFragment : Fragment
             if (_llOtGenderRow is not null) _llOtGenderRow.Visibility = ed.Format >= 2 ? ViewStates.Visible : ViewStates.Gone;
             if (_btnOtGender is not null)
             {
-                _btnOtGender.Text = pkm.OriginalTrainerGender == 1 ? "♀ Feminino" : "♂ Masculino";
+                _btnOtGender.Text = pkm.OriginalTrainerGender == 1 ? "♀ Female" : "♂ Male";
             }
             if (_btnOtTid is not null) _btnOtTid.Text = pkm.TID16.ToString("D5");
 

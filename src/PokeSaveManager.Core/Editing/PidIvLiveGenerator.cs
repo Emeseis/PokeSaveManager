@@ -94,7 +94,7 @@ public static class PidIvLiveGenerator
 
         if (pokemon.Format >= 5)
         {
-            return new PidIvMethodSuggestion(PIDType.None, "Gen 5 (PID independente dos IVs)", HasCorrelatedRng: false);
+            return new PidIvMethodSuggestion(PIDType.None, "Gen 5 (PID independent of IVs)", HasCorrelatedRng: false);
         }
 
         var la = new LegalityAnalysis(pokemon);
@@ -103,10 +103,10 @@ public static class PidIvLiveGenerator
         {
             var label = detected switch
             {
-                PIDType.Method_1 => "Sugestão: Method 1",
-                PIDType.Method_2 => "Sugestão: Method 2",
-                PIDType.Method_4 => "Sugestão: Method 4",
-                _ => "Sugestão: Method 1",
+                PIDType.Method_1 => "Suggested: Method 1",
+                PIDType.Method_2 => "Suggested: Method 2",
+                PIDType.Method_4 => "Suggested: Method 4",
+                _ => "Suggested: Method 1",
             };
             return new PidIvMethodSuggestion(detected, label, HasCorrelatedRng: true);
         }
@@ -115,7 +115,7 @@ public static class PidIvLiveGenerator
         {
             return new PidIvMethodSuggestion(
                 PIDType.Method_1,
-                "Ovo (PID/IV independentes; Method 1 opcional)",
+                "Egg (PID/IV independent; Method 1 optional)",
                 HasCorrelatedRng: false);
         }
 
@@ -124,11 +124,11 @@ public static class PidIvLiveGenerator
             var preferred = pokemon.Version is GameVersion.E ? PIDType.Method_2 : PIDType.Method_1;
             return new PidIvMethodSuggestion(
                 preferred,
-                $"Sugestão: {FormatMethodName(preferred)} (Selvagem Gen 3)",
+                $"Suggested: {FormatMethodName(preferred)} (Gen 3 Wild)",
                 HasCorrelatedRng: true);
         }
 
-        return new PidIvMethodSuggestion(PIDType.Method_1, "Sugestão: Method 1", HasCorrelatedRng: true);
+        return new PidIvMethodSuggestion(PIDType.Method_1, "Suggested: Method 1", HasCorrelatedRng: true);
     }
 
     public static PidIvSnapshot CaptureSnapshot(
@@ -185,7 +185,7 @@ public static class PidIvLiveGenerator
         {
             var hpType = pkm.HPType;
             var hpTypes = GameInfo.Strings.HiddenPowerTypes;
-            var typeName = (uint)hpType < (uint)hpTypes.Length ? hpTypes[hpType] : $"Tipo {hpType}";
+            var typeName = (uint)hpType < (uint)hpTypes.Length ? hpTypes[hpType] : $"Type {hpType}";
             hpDisplay = $"{typeName} • {pkm.HPPower}";
         }
 
@@ -312,7 +312,7 @@ public static class PidIvLiveGenerator
             candidate.IV_SPA = 15;
             sw.Stop();
             var snapMax = CaptureSnapshot(candidate, "Gen 1/2 • Max DVs");
-            return new PidIvRollResult(true, snapMax, 1, 1, sw.Elapsed.TotalMilliseconds, "DVs máximos (15/15/15/15) aplicados.");
+            return new PidIvRollResult(true, snapMax, 1, 1, sw.Elapsed.TotalMilliseconds, "Max DVs (15/15/15/15) applied.");
         }
 
         if (preset == Gen12DvPreset.ShinyGen2 && source.Format == 2)
@@ -368,12 +368,12 @@ public static class PidIvLiveGenerator
             }
 
             sw.Stop();
-            var snap = CaptureSnapshot(candidate, $"Gen {source.Format} • DVs Aleatórios");
-            return new PidIvRollResult(true, snap, attempt, 1, sw.Elapsed.TotalMilliseconds, "DVs gerados com sucesso.");
+            var snap = CaptureSnapshot(candidate, $"Gen {source.Format} • Random DVs");
+            return new PidIvRollResult(true, snap, attempt, 1, sw.Elapsed.TotalMilliseconds, "DVs generated successfully.");
         }
 
         sw.Stop();
-        return new PidIvRollResult(false, null, maxTries, 0, sw.Elapsed.TotalMilliseconds, "Não foi possível gerar uma nova combinação de DVs.");
+        return new PidIvRollResult(false, null, maxTries, 0, sw.Elapsed.TotalMilliseconds, "Could not generate a new DV combination.");
     }
 
     private static PidIvRollResult RollGen5(
@@ -500,7 +500,7 @@ public static class PidIvLiveGenerator
                 attempts,
                 0,
                 sw.Elapsed.TotalMilliseconds,
-                "Não foi possível encontrar PID Gen 5 para os filtros escolhidos.");
+                "Could not find a Gen 5 PID for the selected filters.");
         }
 
         var candidate = source.Clone();
@@ -511,14 +511,14 @@ public static class PidIvLiveGenerator
             candidate.RefreshAbility((int)((pid >> 16) & 1u));
         }
 
-        var snap = CaptureSnapshot(candidate, "Gen 5 • PID (IVs mantidos)");
+        var snap = CaptureSnapshot(candidate, "Gen 5 • PID (IVs kept)");
         return new PidIvRollResult(
             true,
             snap,
             attempts,
             1,
             sw.Elapsed.TotalMilliseconds,
-            $"PID Gen 5 gerado em {attempts} tentativa(s).");
+            $"Gen 5 PID generated in {attempts} attempt(s).");
     }
 
     private static bool PassesGen5PidType(
@@ -551,7 +551,7 @@ public static class PidIvLiveGenerator
     {
         if (options.Method is not (PIDType.Method_1 or PIDType.Method_2 or PIDType.Method_4))
         {
-            throw new ArgumentOutOfRangeException(nameof(options), options.Method, "Método RNG deve ser Method_1, Method_2 ou Method_4.");
+            throw new ArgumentOutOfRangeException(nameof(options), options.Method, "RNG method must be Method_1, Method_2, or Method_4.");
         }
 
         var desiredNature = (byte)source.Nature;
@@ -578,7 +578,7 @@ public static class PidIvLiveGenerator
                     0,
                     0,
                     sw.Elapsed.TotalMilliseconds,
-                    $"Nenhum seed de {FormatMethodName(options.Method)} produz os IVs exatos atuais. Desative 'Manter IVs' para rolar novos IVs.");
+                    $"No {FormatMethodName(options.Method)} seed produces the exact current IVs. Disable 'Keep IVs' to roll new IVs.");
             }
 
             var validMatches = new List<ClassicPidIvGenerator.PidIvPair>();
@@ -608,7 +608,7 @@ public static class PidIvLiveGenerator
                     attempts,
                     encounterChecks,
                     sw.Elapsed.TotalMilliseconds,
-                    $"Nenhum PID de {FormatMethodName(options.Method)} mantém os IVs exatos com os filtros e o encontro atuais.");
+                    $"No {FormatMethodName(options.Method)} PID keeps the exact IVs with the current filters and encounter.");
             }
 
             // Se houver mais de um seed válido, evita repetir o PID atual quando possível.
@@ -624,7 +624,7 @@ public static class PidIvLiveGenerator
                 attempts,
                 encounterChecks,
                 sw.Elapsed.TotalMilliseconds,
-                $"{FormatMethodName(options.Method)} (IVs mantidos) • {validMatches.Count} opção(ões).");
+                $"{FormatMethodName(options.Method)} (IVs kept) • {validMatches.Count} option(s).");
         }
 
         if (options.ShinyMode == ShinyFilterMode.Force)
@@ -692,7 +692,7 @@ public static class PidIvLiveGenerator
                 attempts,
                 encounterChecks,
                 sw.Elapsed.TotalMilliseconds,
-                $"{FormatMethodName(options.Method)} em {sw.Elapsed.TotalMilliseconds:F0} ms ({attempts:N0} seeds).");
+                $"{FormatMethodName(options.Method)} in {sw.Elapsed.TotalMilliseconds:F0} ms ({attempts:N0} seeds).");
         }
 
         sw.Stop();
@@ -702,7 +702,7 @@ public static class PidIvLiveGenerator
             attempts - 1,
             encounterChecks,
             sw.Elapsed.TotalMilliseconds,
-            "Nenhum par PID/IV encontrado dentro do limite. Tente outro método ou relaxe os filtros.");
+            "No PID/IV pair found within the search limit. Try another method or relax the filters.");
     }
 
     private static PidIvRollResult RollGen34ForceShiny(
@@ -781,7 +781,7 @@ public static class PidIvLiveGenerator
                             attempts,
                             encounterChecks - 1,
                             sw.Elapsed.TotalMilliseconds,
-                            "Limite de checagens de encontro atingido para Shiny com os filtros atuais.");
+                            "Encounter check limit reached for Shiny with the current filters.");
                     }
 
                     ct.ThrowIfCancellationRequested();
@@ -799,7 +799,7 @@ public static class PidIvLiveGenerator
                         attempts,
                         encounterChecks,
                         sw.Elapsed.TotalMilliseconds,
-                        $"★ Shiny {FormatMethodName(options.Method)} em {sw.Elapsed.TotalMilliseconds:F0} ms.");
+                        $"★ Shiny {FormatMethodName(options.Method)} in {sw.Elapsed.TotalMilliseconds:F0} ms.");
                 }
             }
         }
@@ -811,7 +811,7 @@ public static class PidIvLiveGenerator
             attempts - 1,
             encounterChecks,
             sw.Elapsed.TotalMilliseconds,
-            "Nenhum Shiny compatível encontrado. Tente relaxar Nature/Ability/IV mínimo.");
+            "No compatible Shiny found. Try relaxing Nature/Ability/Min IV.");
     }
 
     private static bool PassesPidFilters(
@@ -966,7 +966,7 @@ public sealed class PidIvLiveSession
             0,
             0,
             0,
-            $"Roll anterior restaurado ({_undoStack.Count} restante(s) no histórico).");
+            $"Previous roll restored ({_undoStack.Count} remaining in history).");
         return true;
     }
 

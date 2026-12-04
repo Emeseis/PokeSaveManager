@@ -143,7 +143,7 @@ public sealed class LegalizationService
             }
         }
 
-        progress?.Report(new BatchLegalizationProgress(processed, targets.Count, cancelled ? "Cancelado" : "Concluído"));
+        progress?.Report(new BatchLegalizationProgress(processed, targets.Count, cancelled ? "Cancelled" : "Done"));
 
         return new BatchLegalizationResult(
             TargetCount: targets.Count,
@@ -165,7 +165,7 @@ public sealed class LegalizationService
     {
         if (pk.Species == 0)
         {
-            return new LegalizationFailure(sav.BlankPKM, "Espécie inválida.");
+            return new LegalizationFailure(sav.BlankPKM, "Invalid species.");
         }
 
         ct.ThrowIfCancellationRequested();
@@ -180,7 +180,7 @@ public sealed class LegalizationService
         if (hasValidEncounterMatch)
         {
             // 1) Ajuste cirúrgico rápido sobre o próprio PKM mantendo detalhes originais.
-            progress?.Report("Tentando correção cirúrgica (preserve-details)...");
+            progress?.Report("Trying surgical fix (preserve-details)...");
             var surgical = TrySurgicalPreserveFix(original, sav, ct);
             if (surgical is not null)
             {
@@ -222,7 +222,7 @@ public sealed class LegalizationService
         }
 
         // 3) Pass 2: fallback rebuild a partir do encontro legal compatível.
-        progress?.Report("Reconstruindo a partir do encontro compatível (fallback)...");
+        progress?.Report("Rebuilding from compatible encounter (fallback)...");
         var rebuildBudget = hasValidEncounterMatch ? Math.Max(1, budget - preserveBudget) : budget;
         var rebuildOutcome = RunEncounterLoop(
             set,
@@ -470,7 +470,7 @@ public sealed class LegalizationService
             {
                 return new LegalizationFailure(
                     bestAttempt ?? existingPkm?.Clone() ?? blank,
-                    "Legalização cancelada.");
+                    "Legalization cancelled.");
             }
 
             if (timer.Elapsed.TotalSeconds >= timeoutSeconds)
@@ -482,7 +482,7 @@ public sealed class LegalizationService
 
                 return new LegalizationTimeout(
                     bestAttempt ?? existingPkm?.Clone() ?? blank,
-                    $"Tempo limite ({timeoutSeconds}s) atingido após {attemptCount} encontros.");
+                    $"Timeout ({timeoutSeconds}s) reached after {attemptCount} encounters.");
             }
 
             attemptCount++;
@@ -491,7 +491,7 @@ public sealed class LegalizationService
                 continue;
             }
 
-            progress?.Report($"Tentando encontro {attemptCount}: {enc.GetType().Name}...");
+            progress?.Report($"Trying encounter {attemptCount}: {enc.GetType().Name}...");
 
             try
             {
@@ -587,7 +587,7 @@ public sealed class LegalizationService
 
         return new LegalizationFailure(
             bestAttempt ?? existingPkm?.Clone() ?? blank,
-            $"Nenhum encontro legal encontrado após {attemptCount} tentativa(s).");
+            $"No legal encounter found after {attemptCount} attempt(s).");
     }
 
     private static void ApplySafeEncounterMetadataFixes(PKM pk, IEncounterable enc)

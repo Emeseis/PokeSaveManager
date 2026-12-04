@@ -24,7 +24,7 @@
         android:gravity="center"
         android:paddingStart="10dp"
         android:paddingEnd="10dp"
-        android:text="Escanear"
+        android:text="Scan"
         android:textColor="@color/accent_focus"
         android:textSize="11sp"
         android:textStyle="bold" />
@@ -39,7 +39,7 @@
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
-        android:text="Todos (0)"
+        android:text="All (0)"
         android:textColor="@color/accent_focus"
         android:textSize="10sp"
         android:textStyle="bold" />
@@ -123,7 +123,7 @@
         android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Toque em Escanear para auditar Party e Boxes."
+        android:text="Tap Scan to audit Party and Boxes."
         android:textColor="@color/text_secondary"
         android:textSize="11sp" />
 
@@ -147,7 +147,7 @@
         android:gravity="center"
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
-        android:text="Ver Diff"
+        android:text="View Diff"
         android:textColor="@color/accent_focus"
         android:textSize="10sp"
         android:textStyle="bold"
@@ -172,7 +172,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="Abra um save na aba Saves para auditar a legalidade."
+        android:text="Open a save in the Saves tab to audit legality."
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 
@@ -185,7 +185,7 @@
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
-        android:text="Ir para Saves"
+        android:text="Go to Saves"
         android:textColor="@color/accent_focus"
         android:textSize="12sp"
         android:textStyle="bold" />

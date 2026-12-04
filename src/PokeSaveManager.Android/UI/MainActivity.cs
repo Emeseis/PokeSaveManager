@@ -247,17 +247,17 @@ public sealed class MainActivity : AppCompatActivity
         }
 
         var hasUnsaved = AppSessionHolder.CurrentSession?.IsDirty == true;
-        var title = hasUnsaved ? "Sair sem salvar?" : "Fechar PokéSaveManager?";
+        var title = hasUnsaved ? "Exit without saving?" : "Close PokéSaveManager?";
         var message = hasUnsaved
-            ? "Há alterações não salvas no save aberto. Deseja realmente fechar o PokéSaveManager?"
-            : "Deseja realmente sair do aplicativo?";
+            ? "There are unsaved changes in the open save. Do you really want to close PokéSaveManager?"
+            : "Do you really want to exit the app?";
 
         var builder = UiHelpers.ShowConfirmationDialog(
             this,
             title,
             message,
-            "Sair",
-            "Cancelar",
+            "Exit",
+            "Cancel",
             Finish);
         _exitDialog = builder;
     }
@@ -275,7 +275,7 @@ public sealed class MainActivity : AppCompatActivity
 
         if (_tvGenBadge is not null)
         {
-            _tvGenBadge.Text = session?.GetShortSaveBadge() ?? "Sem save";
+            _tvGenBadge.Text = session?.GetShortSaveBadge() ?? "No save";
         }
 
         if (_tvDirtyIndicator is not null)
@@ -316,7 +316,7 @@ public sealed class MainActivity : AppCompatActivity
 
     private async Task OpenFromSafUriAsync(global::Android.Net.Uri uri)
     {
-        SetLoadingOverlay(true, "Carregando save...");
+        SetLoadingOverlay(true, "Loading save...");
         try
         {
             try
@@ -336,7 +336,7 @@ public sealed class MainActivity : AppCompatActivity
             {
                 if (input is null)
                 {
-                    Toast.MakeText(this, "Não foi possível ler o arquivo selecionado.", ToastLength.Long)?.Show();
+                    Toast.MakeText(this, "Could not read the selected file.", ToastLength.Long)?.Show();
                     return;
                 }
 
@@ -362,8 +362,8 @@ public sealed class MainActivity : AppCompatActivity
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Erro ao abrir via SAF: {ex}");
-            Toast.MakeText(this, $"Erro ao abrir save: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Failed to open via SAF: {ex}");
+            Toast.MakeText(this, $"Failed to open save: {ex.Message}", ToastLength.Long)?.Show();
         }
         finally
         {
@@ -381,14 +381,14 @@ public sealed class MainActivity : AppCompatActivity
 
         if (AppSessionHolder.IsBusyMutatingSession)
         {
-            Toast.MakeText(this, "Aguarde ou cancele a operação em andamento antes de salvar.", ToastLength.Short)?.Show();
+            Toast.MakeText(this, "Wait for or cancel the current operation before saving.", ToastLength.Short)?.Show();
             return;
         }
 
         _isSaving = true;
         AppSessionHolder.IsBusyMutatingSession = true;
         UpdateTopBar();
-        SetLoadingOverlay(true, "Salvando save...");
+        SetLoadingOverlay(true, "Saving save...");
 
         try
         {
@@ -398,9 +398,9 @@ public sealed class MainActivity : AppCompatActivity
                 AppSessionHolder.NotifySessionStateChanged();
                 var bakName = writeResult.BackupFilePath is not null
                     ? System.IO.Path.GetFileName(writeResult.BackupFilePath)
-                    : "nenhum";
-                Log.Info(LogTag, $"Save gravado: {writeResult.TargetFilePath} | Backup={writeResult.BackupFilePath}");
-                Toast.MakeText(this, $"Salvo com sucesso! Backup: {bakName}", ToastLength.Long)?.Show();
+                    : "none";
+                Log.Info(LogTag, $"Save written: {writeResult.TargetFilePath} | Backup={writeResult.BackupFilePath}");
+                Toast.MakeText(this, $"Saved successfully! Backup: {bakName}", ToastLength.Long)?.Show();
             }
             else if (AppSessionHolder.CurrentSafUri is { } safUri)
             {
@@ -409,7 +409,7 @@ public sealed class MainActivity : AppCompatActivity
                 using var output = ContentResolver?.OpenOutputStream(safUri, "wt");
                 if (output is null)
                 {
-                    throw new IOException("Não foi possível abrir o destino SAF para gravação.");
+                    throw new IOException("Could not open SAF destination for writing.");
                 }
 
                 await output.WriteAsync(bytes);
@@ -417,15 +417,15 @@ public sealed class MainActivity : AppCompatActivity
                 session.MarkClean();
                 AppSessionHolder.NotifySessionStateChanged();
                 var msg = backupName is not null
-                    ? $"Salvo no arquivo SAF! Backup: {backupName}"
-                    : "Salvo no arquivo SAF com sucesso!";
+                    ? $"Saved to SAF file! Backup: {backupName}"
+                    : "Saved to SAF file successfully!";
                 Toast.MakeText(this, msg, ToastLength.Long)?.Show();
             }
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Erro ao salvar: {ex}");
-            Toast.MakeText(this, $"Erro ao salvar: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Failed to save: {ex}");
+            Toast.MakeText(this, $"Failed to save: {ex.Message}", ToastLength.Long)?.Show();
         }
         finally
         {
@@ -463,7 +463,7 @@ public sealed class MainActivity : AppCompatActivity
         }
         catch (Exception ex)
         {
-            Log.Warn(LogTag, $"Backup prévio de SAF ignorado: {ex.Message}");
+            Log.Warn(LogTag, $"Pre-save SAF backup skipped: {ex.Message}");
             return null;
         }
     }

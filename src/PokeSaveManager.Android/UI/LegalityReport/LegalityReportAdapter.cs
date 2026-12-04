@@ -134,8 +134,8 @@ public sealed class LegalityReportAdapter : RecyclerView.Adapter
             if (entry.Status == LegalityStatus.Legal)
             {
                 _tvIssue.Text = diff is { IsEmpty: false }
-                    ? $"Legalizado ({diff.Count} alteração(ões))"
-                    : "Legal — nenhuma pendência.";
+                    ? $"Legalized ({diff.Count} change(s))"
+                    : "Legal — no issues.";
                 _tvIssue.SetTextColor(new Color(ContextCompat.GetColor(ctx, Resource.Color.text_secondary)));
             }
             else

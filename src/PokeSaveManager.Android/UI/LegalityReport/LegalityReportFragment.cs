@@ -212,8 +212,8 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
             if (_llEmptyState is not null) _llEmptyState.Visibility = ViewStates.Visible;
             if (_rvEntries is not null) _rvEntries.Visibility = ViewStates.Gone;
             if (_btnGoToSaves is not null) _btnGoToSaves.Visibility = ViewStates.Visible;
-            if (_tvEmpty is not null) _tvEmpty.Text = "Abra um save na aba Saves para auditar a legalidade.";
-            if (_tvStatus is not null) _tvStatus.Text = "Nenhum save aberto.";
+            if (_tvEmpty is not null) _tvEmpty.Text = "Open a save in the Saves tab to audit legality.";
+            if (_tvStatus is not null) _tvStatus.Text = "No save open.";
             UpdateToolbarButtons();
             return;
         }
@@ -264,7 +264,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         }
         if (_tvStatus is not null)
         {
-            _tvStatus.Text = $"Escaneando {session.GetShortSaveBadge()}...";
+            _tvStatus.Text = $"Scanning {session.GetShortSaveBadge()}...";
             _tvStatus.SetTextColor(GetThemeColor(Resource.Color.accent_focus));
         }
 
@@ -279,7 +279,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
                 }
                 if (_tvStatus is not null)
                 {
-                    _tvStatus.Text = $"Escaneando Box {p.CurrentBox}/{p.TotalBoxes} • {p.ScannedCount} Pokémon";
+                    _tvStatus.Text = $"Scanning Box {p.CurrentBox}/{p.TotalBoxes} • {p.ScannedCount} Pokémon";
                 }
             });
         });
@@ -294,7 +294,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
             if (_tvStatus is not null)
             {
                 _tvStatus.Text =
-                    $"{summary.Entries.Count} Pokémon auditados em {summary.ElapsedMs:F0} ms • " +
+                    $"{summary.Entries.Count} Pokémon audited in {summary.ElapsedMs:F0} ms • " +
                     $"● {summary.LegalCount}  ▲ {summary.FishyCount}  ✖ {summary.IllegalCount}";
                 _tvStatus.SetTextColor(GetThemeColor(Resource.Color.text_primary));
             }
@@ -305,17 +305,17 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
             _lastScannedRevision = -1;
             if (IsAdded && _tvStatus is not null)
             {
-                _tvStatus.Text = "Scan cancelado.";
+                _tvStatus.Text = "Scan cancelled.";
                 _tvStatus.SetTextColor(GetThemeColor(Resource.Color.text_secondary));
             }
         }
         catch (Exception ex)
         {
             _lastScannedRevision = -1;
-            Log.Error(LogTag, $"Erro ao escanear legalidade: {ex}");
+            Log.Error(LogTag, $"Failed to scan legality: {ex}");
             if (IsAdded && _tvStatus is not null)
             {
-                _tvStatus.Text = "Falha ao escanear legalidade.";
+                _tvStatus.Text = "Failed to scan legality.";
                 _tvStatus.SetTextColor(GetThemeColor(Resource.Color.status_illegal));
             }
         }
@@ -351,7 +351,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         {
             if (Context is not null)
             {
-                Toast.MakeText(Context, "Aguarde a operação em andamento terminar.", ToastLength.Short)?.Show();
+                Toast.MakeText(Context, "Wait for the current operation to finish.", ToastLength.Short)?.Show();
             }
             return;
         }
@@ -361,7 +361,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         {
             if (Context is not null)
             {
-                Toast.MakeText(Context, "Todos os Pokémon já estão Legal!", ToastLength.Short)?.Show();
+                Toast.MakeText(Context, "All Pokémon are already Legal!", ToastLength.Short)?.Show();
             }
             return;
         }
@@ -395,7 +395,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
                 }
                 if (_tvStatus is not null)
                 {
-                    _tvStatus.Text = $"Legalizando {p.Processed}/{p.Total}: {p.CurrentLabel}";
+                    _tvStatus.Text = $"Legalizing {p.Processed}/{p.Total}: {p.CurrentLabel}";
                 }
             });
         });
@@ -417,10 +417,10 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
             if (_tvStatus is not null)
             {
-                var cancelNote = result.WasCancelled ? " (cancelado)" : string.Empty;
+                var cancelNote = result.WasCancelled ? " (cancelled)" : string.Empty;
                 _tvStatus.Text =
-                    $"Auto-Legalize{cancelNote}: ● {result.LegalizedCount} corrigidos • " +
-                    $"▲ {result.StillFishyCount} fishy • ✖ {result.FailedCount} falhas";
+                    $"Auto-Legalize{cancelNote}: ● {result.LegalizedCount} fixed • " +
+                    $"▲ {result.StillFishyCount} fishy • ✖ {result.FailedCount} failed";
                 _tvStatus.SetTextColor(GetThemeColor(
                     result.FailedCount == 0 ? Resource.Color.status_legal : Resource.Color.status_fishy));
             }
@@ -436,16 +436,16 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         {
             if (IsAdded && _tvStatus is not null)
             {
-                _tvStatus.Text = "Auto-Legalize cancelado.";
+                _tvStatus.Text = "Auto-Legalize cancelled.";
                 _tvStatus.SetTextColor(GetThemeColor(Resource.Color.text_secondary));
             }
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Erro no Auto-Legalize em lote: {ex}");
+            Log.Error(LogTag, $"Batch Auto-Legalize error: {ex}");
             if (IsAdded && _tvStatus is not null)
             {
-                _tvStatus.Text = "Falha no Auto-Legalize.";
+                _tvStatus.Text = "Auto-Legalize failed.";
                 _tvStatus.SetTextColor(GetThemeColor(Resource.Color.status_illegal));
             }
         }
@@ -493,8 +493,8 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         if (_tvEmpty is not null && session is not null)
         {
             _tvEmpty.Text = _allEntries.Count == 0
-                ? "Nenhum Pokémon encontrado neste save."
-                : "Nenhum Pokémon neste filtro.";
+                ? "No Pokémon found in this save."
+                : "No Pokémon match this filter.";
         }
 
         UpdateToolbarButtons();
@@ -512,14 +512,14 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         if (_btnScan is not null)
         {
             _btnScan.Enabled = hasSession && !_isLegalizing;
-            _btnScan.Text = _isScanning ? "Cancelar" : "Escanear";
+            _btnScan.Text = _isScanning ? "Cancel" : "Scan";
             _btnScan.Alpha = _btnScan.Enabled ? 1f : 0.45f;
         }
 
         if (_btnAutoAll is not null)
         {
             _btnAutoAll.Enabled = hasSession && !_isScanning && (_isLegalizing || hasTargets);
-            _btnAutoAll.Text = _isLegalizing ? "Cancelar" : "Auto-Legalize";
+            _btnAutoAll.Text = _isLegalizing ? "Cancel" : "Auto-Legalize";
             _btnAutoAll.Alpha = _btnAutoAll.Enabled ? 1f : 0.45f;
         }
 
@@ -529,13 +529,13 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
             _btnBatchDiff.Visibility = hasDiffs ? ViewStates.Visible : ViewStates.Gone;
             if (hasDiffs)
             {
-                _btnBatchDiff.Text = $"Ver Diff ({_lastBatchResult!.ChangesBySlot.Count})";
+                _btnBatchDiff.Text = $"View Diff ({_lastBatchResult!.ChangesBySlot.Count})";
             }
         }
 
         if (_btnFilterAll is not null)
         {
-            _btnFilterAll.Text = $"Todos ({_allEntries.Count})";
+            _btnFilterAll.Text = $"All ({_allEntries.Count})";
             SetFilterPill(_btnFilterAll, _activeFilter is null, Resource.Color.accent_focus);
             _btnFilterAll.Enabled = !busy;
         }
@@ -602,7 +602,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         if (Context is null) return;
         LegalizationDiffDialog.ShowForPokemon(
             Context,
-            $"Alterações — {entry.SpeciesName} ({entry.Location})",
+            $"Changes — {entry.SpeciesName} ({entry.Location})",
             changes);
     }
 

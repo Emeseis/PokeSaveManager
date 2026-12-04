@@ -103,7 +103,7 @@ public static class SearchablePickerDialog
         var builder = new AlertDialog.Builder(context);
         builder.SetTitle(title);
         builder.SetView(view);
-        builder.SetNegativeButton("Cancelar", (_, _) => { });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
         var dialog = builder.Create()!;
 
         listView.ItemClick += (_, args) =>
@@ -250,7 +250,7 @@ public static class SearchablePickerDialog
         builder.SetTitle(title);
         builder.SetView(WrapDialogInput(context, input));
         builder.SetPositiveButton("OK", (_, _) => onConfirm());
-        builder.SetNegativeButton("Cancelar", (_, _) => { });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
         var dialog = builder.Create()!;
 
         input.EditorAction += (_, args) =>

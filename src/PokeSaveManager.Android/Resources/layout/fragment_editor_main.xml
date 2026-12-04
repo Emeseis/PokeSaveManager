@@ -23,7 +23,7 @@
       <TextView
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:text="Espécie"
+          android:text="Species"
           android:textColor="@color/text_secondary"
           android:textSize="10sp" />
 
@@ -47,7 +47,7 @@
       <TextView
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:text="Apelido (Nickname)"
+          android:text="Nickname"
           android:textColor="@color/text_secondary"
           android:textSize="10sp" />
 
@@ -267,7 +267,7 @@
             android:gravity="center_vertical"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
-            android:text="(Sem item)"
+            android:text="(None)"
             android:textColor="@color/text_primary"
             android:textSize="11sp" />
       </LinearLayout>
@@ -302,7 +302,7 @@
               android:clickable="true"
               android:focusable="true"
               android:gravity="center"
-              android:text="♂ Macho"
+              android:text="♂ Male"
               android:textColor="@color/text_primary"
               android:textSize="11sp" />
         </LinearLayout>
@@ -351,7 +351,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Forma"
+            android:text="Form"
             android:textColor="@color/text_secondary"
             android:textSize="10sp" />
 
@@ -428,7 +428,7 @@
               android:clickable="true"
               android:focusable="true"
               android:gravity="center"
-              android:text="Nenhum"
+              android:text="None"
               android:textColor="@color/text_primary"
               android:textSize="11sp" />
         </LinearLayout>
@@ -456,7 +456,7 @@
             android:id="@+id/cbMainEgg"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Ovo (Egg)"
+            android:text="Egg"
             android:textColor="@color/text_primary"
             android:textSize="12sp" />
       </LinearLayout>
@@ -469,7 +469,7 @@
           android:clickable="true"
           android:focusable="true"
           android:gravity="center"
-          android:text="Abrir PID + IVs"
+          android:text="Open PID + IVs"
           android:textColor="@color/accent_focus"
           android:textSize="11sp"
           android:textStyle="bold" />

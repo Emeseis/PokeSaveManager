@@ -16,7 +16,7 @@ public sealed class LegalityFixService
         pokemon.SetMoveset();
         pokemon.HealPP();
         pokemon.RefreshChecksum();
-        return new FixOutcome(true, true, "Moves atualizados com um moveset legal.");
+        return new FixOutcome(true, true, "Moves updated to a legal moveset.");
     }
 
     public FixOutcome SuggestBall(PKM pokemon, LegalityAnalysis analysis)
@@ -26,12 +26,12 @@ public sealed class LegalityFixService
 
         if (pokemon.Format < 3)
         {
-            return new FixOutcome(false, false, "Saves de Gen 1–2 não armazenam Poké Ball.");
+            return new FixOutcome(false, false, "Gen 1–2 saves do not store Poké Ball.");
         }
 
         BallApplicator.ApplyBallLegalByColor(pokemon, analysis, PersonalColorUtil.GetColor(pokemon));
         pokemon.RefreshChecksum();
-        return new FixOutcome(true, true, "Poké Ball ajustada para uma opção legal.");
+        return new FixOutcome(true, true, "Poké Ball updated to a legal option.");
     }
 
     public FixOutcome SuggestMetLocation(PKM pokemon)
@@ -40,13 +40,13 @@ public sealed class LegalityFixService
 
         if (pokemon.Format < 2)
         {
-            return new FixOutcome(false, false, "Gen 1 não armazena Met Location.");
+            return new FixOutcome(false, false, "Gen 1 does not store Met Location.");
         }
 
         var encounter = EncounterSuggestion.GetSuggestedMetInfo(pokemon);
         if (encounter is null)
         {
-            return new FixOutcome(false, false, "Nenhuma sugestão de Met Location disponível para este Pokémon.");
+            return new FixOutcome(false, false, "No Met Location suggestion available for this Pokémon.");
         }
 
         pokemon.MetLocation = encounter.Location;
@@ -72,7 +72,7 @@ public sealed class LegalityFixService
 
         pokemon.ResetPartyStats();
         pokemon.RefreshChecksum();
-        return new FixOutcome(true, true, "Met Location e Met Level atualizados.");
+        return new FixOutcome(true, true, "Met Location and Met Level updated.");
     }
 
     public FixOutcome RemoveInvalidRibbons(PKM pokemon, LegalityAnalysis analysis)
@@ -82,12 +82,12 @@ public sealed class LegalityFixService
 
         if (pokemon.Format < 3)
         {
-            return new FixOutcome(false, false, "Saves de Gen 1–2 não possuem Ribbons.");
+            return new FixOutcome(false, false, "Gen 1–2 saves do not have Ribbons.");
         }
 
         var args = new RibbonVerifierArguments(pokemon, analysis.EncounterMatch, analysis.Info.EvoChainsAllGens);
         RibbonApplicator.FixInvalidRibbons(in args);
         pokemon.RefreshChecksum();
-        return new FixOutcome(true, true, "Ribbons inválidas removidas.");
+        return new FixOutcome(true, true, "Invalid ribbons removed.");
     }
 }

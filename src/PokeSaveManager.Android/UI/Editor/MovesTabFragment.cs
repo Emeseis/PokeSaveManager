@@ -57,7 +57,7 @@ public sealed class MovesTabFragment : Fragment
                 AppSessionHolder.NotifyEditorPokemonChanged();
                 if (Context is not null)
                 {
-                    Toast.MakeText(Context, "PP restaurado.", ToastLength.Short)?.Show();
+                    Toast.MakeText(Context, "PP restored.", ToastLength.Short)?.Show();
                 }
             };
         }
@@ -181,7 +181,7 @@ public sealed class MovesTabFragment : Fragment
                 if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
                 SearchablePickerDialog.Show(
                     Context,
-                    $"Golpe {slot + 1}",
+                    $"Move {slot + 1}",
                     ed.GetMoveOptions(),
                     ed.Pokemon.GetMove(slot),
                     opt =>
@@ -195,7 +195,7 @@ public sealed class MovesTabFragment : Fragment
             {
                 if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
                 var currentPp = GetMovePp(ed.Pokemon, slot);
-                SearchablePickerDialog.ShowNumericInput(Context, $"PP Golpe {slot + 1}", currentPp, 0, 99, val =>
+                SearchablePickerDialog.ShowNumericInput(Context, $"Move {slot + 1} PP", currentPp, 0, 99, val =>
                 {
                     ed.SetMovePp(slot, val);
                     AppSessionHolder.NotifyEditorPokemonChanged();
@@ -229,7 +229,7 @@ public sealed class MovesTabFragment : Fragment
         {
             var r = _rows[i];
             var moveId = pkm.GetMove(i);
-            var moveName = moveId > 0 && moveId < moveNames.Length ? moveNames[moveId] : "(Vazio)";
+            var moveName = moveId > 0 && moveId < moveNames.Length ? moveNames[moveId] : "(Empty)";
             r.BtnMove.Text = $"{i + 1}. {moveName}";
             r.BtnPp.Text = $"PP: {GetMovePp(pkm, i)}";
             r.BtnPpUp.Text = $"Up: {GetMovePpUps(pkm, i)}/3";

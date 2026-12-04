@@ -36,12 +36,12 @@ public sealed partial class SaveBackupService
         var sourceInfo = new FileInfo(sourceSavePath);
         if (!sourceInfo.Exists)
         {
-            throw new FileNotFoundException("Save original não encontrado para backup.", sourceSavePath);
+            throw new FileNotFoundException("Original save not found for backup.", sourceSavePath);
         }
 
         if (sourceInfo.Length <= 0)
         {
-            throw new InvalidDataException($"O save '{sourceSavePath}' está vazio e não pode gerar backup.");
+            throw new InvalidDataException($"Save '{sourceSavePath}' is empty and cannot be backed up.");
         }
 
         var bytes = File.ReadAllBytes(sourceInfo.FullName);
@@ -57,7 +57,7 @@ public sealed partial class SaveBackupService
         ArgumentNullException.ThrowIfNull(originalBytes);
         if (originalBytes.Length == 0)
         {
-            throw new InvalidDataException($"O save '{originalFileName}' está vazio e não pode gerar backup.");
+            throw new InvalidDataException($"Save '{originalFileName}' is empty and cannot be backed up.");
         }
 
         Directory.CreateDirectory(BackupDirectory);
@@ -72,7 +72,7 @@ public sealed partial class SaveBackupService
         if (backupInfo.Length != originalBytes.Length)
         {
             throw new IOException(
-                $"Tamanho do backup divergente ({backupInfo.Length} != {originalBytes.Length}) em '{backupPath}'.");
+                $"Backup size mismatch ({backupInfo.Length} != {originalBytes.Length}) at '{backupPath}'.");
         }
 
         return new SaveBackupEntry(
@@ -94,7 +94,7 @@ public sealed partial class SaveBackupService
         var bytes = saveFile.Write().ToArray();
         if (bytes.Length == 0)
         {
-            throw new InvalidOperationException("PKHeX.Core gerou 0 bytes ao serializar o save.");
+            throw new InvalidOperationException("PKHeX.Core produced 0 bytes when serializing the save.");
         }
 
         string? backupPath = null;
@@ -156,12 +156,12 @@ public sealed partial class SaveBackupService
         var backupInfo = new FileInfo(backupFilePath);
         if (!backupInfo.Exists)
         {
-            throw new FileNotFoundException("Arquivo de backup não encontrado.", backupFilePath);
+            throw new FileNotFoundException("Backup file not found.", backupFilePath);
         }
 
         if (backupInfo.Length <= 0)
         {
-            throw new InvalidDataException($"Arquivo de backup vazio: '{backupFilePath}'.");
+            throw new InvalidDataException($"Backup file is empty: '{backupFilePath}'.");
         }
 
         var backupBytes = File.ReadAllBytes(backupInfo.FullName);
@@ -234,7 +234,7 @@ public sealed partial class SaveBackupService
             if (writtenLength != bytes.Length)
             {
                 throw new IOException(
-                    $"Falha na escrita atômica: gravados {writtenLength} bytes de {bytes.Length} esperados.");
+                    $"Atomic write failed: wrote {writtenLength} of {bytes.Length} expected bytes.");
             }
 
             File.Move(tempPath, fullTarget, overwrite: true);

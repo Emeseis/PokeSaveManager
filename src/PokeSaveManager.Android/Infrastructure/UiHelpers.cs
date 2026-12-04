@@ -22,7 +22,7 @@ public static class UiHelpers
         {
             LegalityStatus.Legal => (upperCase ? "● LEGAL" : "● Legal", Resource.Color.status_legal),
             LegalityStatus.Fishy => (upperCase ? "▲ FISHY" : "▲ Fishy", Resource.Color.status_fishy),
-            _ => (upperCase ? "✖ ILEGAL" : "✖ Illegal", Resource.Color.status_illegal),
+            _ => (upperCase ? "✖ ILLEGAL" : "✖ Illegal", Resource.Color.status_illegal),
         };
 
     public static void AttachGamepadDialogHandlers(AlertDialog dialog)

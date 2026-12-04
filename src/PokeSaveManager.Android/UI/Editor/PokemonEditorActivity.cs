@@ -18,7 +18,7 @@ namespace PokeSaveManager.Android.UI.Editor;
 
 [Activity(
     Name = "com.rgds.pokesavemanager.PokemonEditorActivity",
-    Label = "Editor de Pokémon",
+    Label = "Pokémon Editor",
     Exported = false,
     ScreenOrientation = ScreenOrientation.Landscape,
     ConfigurationChanges = ConfigChanges.Orientation
@@ -211,7 +211,7 @@ public sealed class PokemonEditorActivity : AppCompatActivity
 
         var speciesName = editor.GetSpeciesDisplayName();
         var shinyPrefix = pkm.IsShiny ? "★ " : string.Empty;
-        var levelText = pkm.IsEgg ? "Ovo" : $"Lv.{pkm.CurrentLevel}";
+        var levelText = pkm.IsEgg ? "Egg" : $"Lv.{pkm.CurrentLevel}";
 
         if (_tvTitle is not null)
         {
@@ -221,7 +221,7 @@ public sealed class PokemonEditorActivity : AppCompatActivity
         if (_tvSubtitle is not null)
         {
             var slotLabel = AppSessionHolder.ActiveEditorSlot?.DisplayLabel ?? string.Empty;
-            var dirtySuffix = editor.HasUnsavedChanges ? " • Modificado" : string.Empty;
+            var dirtySuffix = editor.HasUnsavedChanges ? " • Modified" : string.Empty;
             _tvSubtitle.Text = $"{slotLabel}{dirtySuffix}";
         }
 
@@ -263,7 +263,7 @@ public sealed class PokemonEditorActivity : AppCompatActivity
             session.SetSlot(slot.Value, editor.Pokemon, PKHeX.Core.EntityImportSettings.None);
             AppSessionHolder.SelectedSlot = slot.Value;
             AppSessionHolder.NotifySessionStateChanged();
-            Toast.MakeText(this, $"Alterações aplicadas em {slot.Value.DisplayLabel}.", ToastLength.Short)?.Show();
+            Toast.MakeText(this, $"Changes applied to {slot.Value.DisplayLabel}.", ToastLength.Short)?.Show();
         }
 
         Finish();
@@ -281,10 +281,10 @@ public sealed class PokemonEditorActivity : AppCompatActivity
 
             _closeDialog = UiHelpers.ShowConfirmationDialog(
                 this,
-                "Descartar alterações?",
-                "Há alterações não aplicadas neste Pokémon. Deseja sair sem aplicar?",
-                "Descartar",
-                "Continuar editando",
+                "Discard changes?",
+                "There are unapplied changes to this Pokémon. Exit without applying?",
+                "Discard",
+                "Keep editing",
                 Finish);
             return;
         }

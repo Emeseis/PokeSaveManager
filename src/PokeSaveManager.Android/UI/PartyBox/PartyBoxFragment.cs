@@ -549,7 +549,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
                     Resources,
                     SpritePaths.GetPokemonSprite(pkm)));
                 views.Shiny.Visibility = pkm.IsShiny ? ViewStates.Visible : ViewStates.Gone;
-                views.Level.Text = pkm.IsEgg ? "Ovo" : $"Lv.{pkm.CurrentLevel}";
+                views.Level.Text = pkm.IsEgg ? "Egg" : $"Lv.{pkm.CurrentLevel}";
 
                 var slotRef = PokemonSlotRef.Party(i);
                 if (_legalityCache.TryGetValue(slotRef, out var cachedStatus))
@@ -660,13 +660,13 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         if (pkm.Species == 0)
         {
             _ivSelectedSprite?.SetImageDrawable(null);
-            if (_tvSelectedName is not null) _tvSelectedName.Text = $"Slot vazio ({slot.DisplayLabel})";
+            if (_tvSelectedName is not null) _tvSelectedName.Text = $"Empty slot ({slot.DisplayLabel})";
             if (_tvSelectedGender is not null)
             {
                 _tvSelectedGender.Text = string.Empty;
                 _tvSelectedGender.Visibility = ViewStates.Gone;
             }
-            if (_tvSelectedSub is not null) _tvSelectedSub.Text = "Nenhum Pokémon neste slot";
+            if (_tvSelectedSub is not null) _tvSelectedSub.Text = "No Pokémon in this slot";
             if (_tvSelectedAbility is not null) _tvSelectedAbility.Visibility = ViewStates.Gone;
             if (_tvSelectedItem is not null) _tvSelectedItem.Text = "—";
             if (_llSelectedStatsTable is not null) _llSelectedStatsTable.Visibility = ViewStates.Gone;
@@ -728,12 +728,12 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
                     ? GameInfo.Strings.natures[natureIdx]
                     : pkm.Nature.ToString();
                 _tvSelectedSub.Text = pkm.IsEgg
-                    ? $"Ovo • {natureName}"
+                    ? $"Egg • {natureName}"
                     : $"Lv.{pkm.CurrentLevel} • {natureName}";
             }
             else
             {
-                _tvSelectedSub.Text = pkm.IsEgg ? "Ovo" : $"Lv.{pkm.CurrentLevel}";
+                _tvSelectedSub.Text = pkm.IsEgg ? "Egg" : $"Lv.{pkm.CurrentLevel}";
             }
         }
 
@@ -756,7 +756,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
 
         var itemName = pkm.HeldItem > 0 && pkm.HeldItem < GameInfo.Strings.itemlist.Length
             ? GameInfo.Strings.itemlist[pkm.HeldItem]
-            : "Sem item";
+            : "None";
         if (_tvSelectedItem is not null)
         {
             _tvSelectedItem.Text = $"Item: {itemName}";
@@ -772,7 +772,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
             }
             else
             {
-                _tvSelectedStatus.Text = $"… Verificando • {slot.DisplayLabel}";
+                _tvSelectedStatus.Text = $"… Checking • {slot.DisplayLabel}";
                 _tvSelectedStatus.SetTextColor(UiHelpers.GetThemeColor(Context, Resource.Color.text_secondary));
                 _ = ComputeSelectedLegalityAsync(session, session.Revision, slot, pkm.Clone());
             }
@@ -926,7 +926,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         {
             if (_swapSource is { } src)
             {
-                _tvSwapBanner.Text = $"Movendo de {src.DisplayLabel}: toque/A no destino (B cancela)";
+                _tvSwapBanner.Text = $"Moving from {src.DisplayLabel}: tap/A on destination (B cancels)";
                 _tvSwapBanner.Visibility = ViewStates.Visible;
             }
             else
@@ -937,7 +937,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
 
         if (_btnActionSwap is not null)
         {
-            _btnActionSwap.Text = _swapSource is not null ? "Cancelar" : "Mover (Y)";
+            _btnActionSwap.Text = _swapSource is not null ? "Cancel" : "Move (Y)";
         }
     }
 
@@ -1015,7 +1015,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         var current = AppSessionHolder.SelectedSlot ?? PokemonSlotRef.Party(0);
         if (session.GetSlot(current).Species == 0)
         {
-            Toast.MakeText(Context, "Selecione um Pokémon (não vazio) para mover.", ToastLength.Short)?.Show();
+            Toast.MakeText(Context, "Select a non-empty Pokémon slot to move.", ToastLength.Short)?.Show();
             return;
         }
 
@@ -1055,7 +1055,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         AppSessionHolder.SelectedSlot = target;
         AppSessionHolder.NotifySessionStateChanged();
         global::Android.Util.Log.Info("PokeSaveManager", $"Swap OK: {source.DisplayLabel} <-> {target.DisplayLabel}");
-        Toast.MakeText(Context, $"Movido/trocado: {source.DisplayLabel} ↔ {target.DisplayLabel}", ToastLength.Short)?.Show();
+        Toast.MakeText(Context, $"Moved/swapped: {source.DisplayLabel} ↔ {target.DisplayLabel}", ToastLength.Short)?.Show();
     }
 
     private void RefreshBoxOnly(SaveSession session, int boxIndex)
@@ -1106,7 +1106,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
 
         SearchablePickerDialog.ShowSimpleList(
             Context,
-            "Selecionar Box",
+            "Select Box",
             boxOptions,
             AppSessionHolder.CurrentBoxIndex,
             opt =>
@@ -1134,19 +1134,19 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         var slot = AppSessionHolder.SelectedSlot ?? PokemonSlotRef.Party(0);
         if (session.GetSlot(slot).Species == 0)
         {
-            Toast.MakeText(Context, "Selecione um slot com Pokémon primeiro.", ToastLength.Short)?.Show();
+            Toast.MakeText(Context, "Select a slot with a Pokémon first.", ToastLength.Short)?.Show();
             return;
         }
 
         string[] options =
         [
-            "Clonar para slot vazio",
-            "Excluir Pokémon",
-            "Ver Legalidade",
+            "Clone to empty slot",
+            "Delete Pokémon",
+            "View Legality",
         ];
 
         var moreDlg = new AlertDialog.Builder(Context);
-        moreDlg.SetTitle($"Ações — {slot.DisplayLabel}");
+        moreDlg.SetTitle($"Actions — {slot.DisplayLabel}");
         moreDlg.SetItems(options, (_, args) =>
         {
             switch (args.Which)
@@ -1157,7 +1157,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
                         AppSessionHolder.CurrentBoxIndex = dest.BoxIndex;
                         AppSessionHolder.SelectedSlot = dest;
                         AppSessionHolder.NotifySessionStateChanged();
-                        Toast.MakeText(Context, $"Clonado em {dest.DisplayLabel}", ToastLength.Short)?.Show();
+                        Toast.MakeText(Context, $"Cloned to {dest.DisplayLabel}", ToastLength.Short)?.Show();
                     }
                     else
                     {
@@ -1174,7 +1174,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
                     break;
             }
         });
-        moreDlg.SetNegativeButton("Cancelar", (_, _) => { });
+        moreDlg.SetNegativeButton("Cancel", (_, _) => { });
         if (moreDlg.Show() is { } shownMoreDlg)
         {
             UiHelpers.AttachGamepadDialogHandlers(shownMoreDlg);
@@ -1192,7 +1192,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         var slot = AppSessionHolder.SelectedSlot ?? PokemonSlotRef.Party(0);
         if (session.GetSlot(slot).Species == 0)
         {
-            Toast.MakeText(Context, "Selecione um slot com Pokémon para editar.", ToastLength.Short)?.Show();
+            Toast.MakeText(Context, "Select a slot with a Pokémon to edit.", ToastLength.Short)?.Show();
             return;
         }
 
@@ -1218,17 +1218,17 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
 
         UiHelpers.ShowConfirmationDialog(
             Context,
-            "Excluir Pokémon?",
-            $"Remover {speciesName} (Lv.{pkm.CurrentLevel}) de {slot.DisplayLabel}?",
-            "Excluir",
-            "Cancelar",
+            "Delete Pokémon?",
+            $"Remove {speciesName} (Lv.{pkm.CurrentLevel}) from {slot.DisplayLabel}?",
+            "Delete",
+            "Cancel",
             () =>
             {
                 if (session.TryDeleteSlot(slot, out var error))
                 {
                     _swapSource = null;
                     AppSessionHolder.NotifySessionStateChanged();
-                    Toast.MakeText(Context, $"{speciesName} removido.", ToastLength.Short)?.Show();
+                    Toast.MakeText(Context, $"{speciesName} deleted.", ToastLength.Short)?.Show();
                 }
                 else
                 {
