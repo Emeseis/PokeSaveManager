@@ -1,4 +1,5 @@
 using PokeSaveManager.Core.Bank;
+using PokeSaveManager.Core.Batch;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Encounters;
 using PokeSaveManager.Core.MysteryGifts;
@@ -17,6 +18,7 @@ public static class AppSessionHolder
     public static SearchService SearchService { get; } = new();
     public static EncounterService EncounterService { get; } = new();
     public static MysteryGiftService MysteryGiftService { get; } = new();
+    public static BatchEditorService BatchEditorService { get; } = new();
 
     public static SaveSession? CurrentSession { get; private set; }
     public static global::Android.Net.Uri? CurrentSafUri { get; private set; }

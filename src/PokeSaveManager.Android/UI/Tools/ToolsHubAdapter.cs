@@ -11,6 +11,7 @@ public enum ToolId
     AdvancedSearch = 1,
     EncounterDatabase = 2,
     MysteryGift = 3,
+    BatchEditor = 4,
 }
 
 public sealed record ToolHubItem(

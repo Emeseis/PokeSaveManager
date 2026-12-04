@@ -5,4 +5,8 @@
     <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="PokeSaveManager.Core.Tests" />
+  </ItemGroup>
+
 </Project>

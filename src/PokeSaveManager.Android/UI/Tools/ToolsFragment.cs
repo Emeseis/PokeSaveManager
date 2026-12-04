@@ -124,7 +124,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             return;
         }
 
-        if (_activeTool == ToolId.Pokedex && AppSessionHolder.CurrentSession is null)
+        if ((_activeTool is ToolId.Pokedex or ToolId.BatchEditor) && AppSessionHolder.CurrentSession is null)
         {
             ReturnToHub();
             return;
@@ -165,6 +165,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             ToolId.Pokedex => new PokedexFragment(),
             ToolId.AdvancedSearch => new AdvancedSearchFragment(),
             ToolId.EncounterDatabase => new EncounterDatabaseFragment(),
+            ToolId.BatchEditor => new BatchEditorFragment(),
             _ => new MysteryGiftFragment(),
         };
 
@@ -203,7 +204,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
                 : $"No save open • Bank: {bankCount} (save tools disabled)";
         }
 
-        var items = new List<ToolHubItem>(4);
+        var items = new List<ToolHubItem>(5);
 
         // 1. Pokédex Editor
         if (session is null)
@@ -281,6 +282,31 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
                 or SaveWonderCardMode.Gen3WonderCard
                 ? Resource.Color.status_legal
                 : Resource.Color.status_fishy));
+
+        // 5. Batch Editor
+        if (session is null)
+        {
+            items.Add(new ToolHubItem(
+                Id: ToolId.BatchEditor,
+                Title: GetString(Resource.String.tool_batch_editor_title),
+                Description: "Safe mass editing with presets, typed rules, filters, dry-run diff preview, and auto-backup.",
+                StatusBadge: "Needs Save",
+                MetaLine: "Open a save in Saves tab first",
+                IsAvailable: false,
+                BadgeColorRes: Resource.Color.text_muted,
+                UnavailableReason: "Open a save in the Saves tab to use the Batch Editor."));
+        }
+        else
+        {
+            items.Add(new ToolHubItem(
+                Id: ToolId.BatchEditor,
+                Title: GetString(Resource.String.tool_batch_editor_title),
+                Description: "Safe mass editing with presets, typed rules, filters, dry-run diff preview, and auto-backup.",
+                StatusBadge: $"Gen {session.SaveFile.Generation}",
+                MetaLine: "Party • Boxes • Dry-run preview & auto-backup",
+                IsAvailable: true,
+                BadgeColorRes: Resource.Color.status_legal));
+        }
 
         _adapter?.SubmitList(items);
     }

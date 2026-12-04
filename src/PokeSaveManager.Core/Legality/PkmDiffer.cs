@@ -74,6 +74,13 @@ public static class PkmDiffer
                 LegalizationChangeCategory.Identity, "Language",
                 FormatLanguage(b.Language), FormatLanguage(a.Language)));
         }
+
+        if (b.IsEgg != a.IsEgg)
+        {
+            changes.Add(new LegalizationChange(
+                LegalizationChangeCategory.Identity, "Egg",
+                b.IsEgg ? "Yes" : "No", a.IsEgg ? "Yes" : "No"));
+        }
     }
 
     private static void AddOrigin(PKM b, PKM a, List<LegalizationChange> changes)
@@ -168,10 +175,10 @@ public static class PkmDiffer
 
     private static void AddBattle(PKM b, PKM a, List<LegalizationChange> changes)
     {
-        AddMoveDiff(changes, "Move 1", b.Move1, a.Move1, b.Move1_PPUps, a.Move1_PPUps);
-        AddMoveDiff(changes, "Move 2", b.Move2, a.Move2, b.Move2_PPUps, a.Move2_PPUps);
-        AddMoveDiff(changes, "Move 3", b.Move3, a.Move3, b.Move3_PPUps, a.Move3_PPUps);
-        AddMoveDiff(changes, "Move 4", b.Move4, a.Move4, b.Move4_PPUps, a.Move4_PPUps);
+        AddMoveDiff(changes, "Move 1", b.Move1, a.Move1, b.Move1_PPUps, a.Move1_PPUps, b.Move1_PP, a.Move1_PP);
+        AddMoveDiff(changes, "Move 2", b.Move2, a.Move2, b.Move2_PPUps, a.Move2_PPUps, b.Move2_PP, a.Move2_PP);
+        AddMoveDiff(changes, "Move 3", b.Move3, a.Move3, b.Move3_PPUps, a.Move3_PPUps, b.Move3_PP, a.Move3_PP);
+        AddMoveDiff(changes, "Move 4", b.Move4, a.Move4, b.Move4_PPUps, a.Move4_PPUps, b.Move4_PP, a.Move4_PP);
 
         AddRelearnDiff(changes, "Relearn 1", b.RelearnMove1, a.RelearnMove1);
         AddRelearnDiff(changes, "Relearn 2", b.RelearnMove2, a.RelearnMove2);
@@ -182,7 +189,7 @@ public static class PkmDiffer
         {
             changes.Add(new LegalizationChange(
                 LegalizationChangeCategory.Battle, "Held Item",
-                SafeItem(b.HeldItem), SafeItem(a.HeldItem)));
+                SafeItem(b), SafeItem(a)));
         }
 
         if (b.Ability != a.Ability)
@@ -202,20 +209,30 @@ public static class PkmDiffer
 
     private static void AddMoveDiff(
         List<LegalizationChange> changes, string label,
-        ushort beforeMove, ushort afterMove, int beforePpUps, int afterPpUps)
+        ushort beforeMove, ushort afterMove, int beforePpUps, int afterPpUps, int beforePp, int afterPp)
     {
         if (beforeMove != afterMove)
         {
             changes.Add(new LegalizationChange(
                 LegalizationChangeCategory.Battle, label,
                 SafeMove(beforeMove), SafeMove(afterMove)));
+            return;
         }
-        else if (beforePpUps != afterPpUps)
+
+        if (beforePpUps != afterPpUps)
         {
             changes.Add(new LegalizationChange(
                 LegalizationChangeCategory.Battle, $"{label} PP Ups",
                 beforePpUps.ToString(CultureInfo.InvariantCulture),
                 afterPpUps.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        if (beforePp != afterPp)
+        {
+            changes.Add(new LegalizationChange(
+                LegalizationChangeCategory.Battle, $"{label} PP",
+                beforePp.ToString(CultureInfo.InvariantCulture),
+                afterPp.ToString(CultureInfo.InvariantCulture)));
         }
     }
 
@@ -275,6 +292,13 @@ public static class PkmDiffer
                 LegalizationChangeCategory.Cosmetic, "OT Friendship",
                 b.OriginalTrainerFriendship.ToString(CultureInfo.InvariantCulture),
                 a.OriginalTrainerFriendship.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        if (b.Format >= 2 && a.Format >= 2 && (b.PokerusStrain != a.PokerusStrain || b.PokerusDays != a.PokerusDays))
+        {
+            changes.Add(new LegalizationChange(
+                LegalizationChangeCategory.Cosmetic, "Pokérus",
+                FormatPokerus(b), FormatPokerus(a)));
         }
 
         AddMarkingDiff(b, a, changes);
@@ -420,17 +444,32 @@ public static class PkmDiffer
             : $"#{moveId}";
     }
 
-    private static string SafeItem(int itemId)
+    private static string SafeItem(PKM pkm)
     {
-        if (itemId == 0)
+        var itemId = pkm.HeldItem;
+        if (itemId <= 0)
         {
             return "—";
         }
 
-        var names = GameInfo.Strings.itemlist;
+        var names = pkm.Format >= 2
+            ? GameInfo.Strings.GetItemStrings(pkm.Context, pkm.Version)
+            : GameInfo.Strings.itemlist;
         return (uint)itemId < (uint)names.Length && !string.IsNullOrWhiteSpace(names[itemId])
             ? names[itemId]
             : $"#{itemId}";
+    }
+
+    private static string FormatPokerus(PKM pk)
+    {
+        if (pk.PokerusStrain <= 0)
+        {
+            return "None";
+        }
+
+        return pk.PokerusDays > 0
+            ? $"Infected (S{pk.PokerusStrain}, {pk.PokerusDays}d)"
+            : $"Cured (S{pk.PokerusStrain})";
     }
 
     private static string SafeAbility(int abilityId)

@@ -44,5 +44,7 @@
     <type fullname="PKHeX.Core.PB8" preserve="all" />
     <type fullname="PKHeX.Core.PK9" preserve="all" />
     <type fullname="PKHeX.Core.PA9" preserve="all" />
+    <type fullname="PKHeX.Core.BatchInfo" preserve="all" />
+    <type fullname="PKHeX.Core.SlotCache" preserve="all" />
   </assembly>
 </linker>
