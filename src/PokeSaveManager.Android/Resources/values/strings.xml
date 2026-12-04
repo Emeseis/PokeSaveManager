@@ -16,4 +16,7 @@
   <string name="tool_encounters_title">Encounter Database</string>
   <string name="tool_mystery_gift_title">Mystery Gift</string>
   <string name="tool_batch_editor_title">Batch Editor</string>
+  <string name="tool_rtc_title">RTC Clock</string>
+  <string name="tool_feebas_title">Feebas Locator</string>
+  <string name="tool_records_title">Save Records</string>
 </resources>

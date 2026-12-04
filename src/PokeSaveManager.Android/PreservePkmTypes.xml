@@ -46,5 +46,8 @@
     <type fullname="PKHeX.Core.PA9" preserve="all" />
     <type fullname="PKHeX.Core.BatchInfo" preserve="all" />
     <type fullname="PKHeX.Core.SlotCache" preserve="all" />
+    <type fullname="PKHeX.Core.RecID3RuSa" preserve="all" />
+    <type fullname="PKHeX.Core.RecID3Emerald" preserve="all" />
+    <type fullname="PKHeX.Core.RecID3FRLG" preserve="all" />
   </assembly>
 </linker>

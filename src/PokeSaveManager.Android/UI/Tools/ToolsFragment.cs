@@ -124,7 +124,17 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             return;
         }
 
-        if ((_activeTool is ToolId.Pokedex or ToolId.BatchEditor) && AppSessionHolder.CurrentSession is null)
+        if (AppSessionHolder.CurrentSession is null)
+        {
+            if (_activeTool is ToolId.Pokedex or ToolId.BatchEditor or ToolId.RtcClock or ToolId.FeebasLocator or ToolId.Records)
+            {
+                ReturnToHub();
+                return;
+            }
+        }
+        else if ((_activeTool == ToolId.RtcClock && !AppSessionHolder.RtcService.GetCapabilities(AppSessionHolder.CurrentSession.SaveFile).IsSupported) ||
+                 (_activeTool == ToolId.FeebasLocator && !AppSessionHolder.FeebasService.GetCapabilities(AppSessionHolder.CurrentSession.SaveFile).IsSupported) ||
+                 (_activeTool == ToolId.Records && !AppSessionHolder.RecordsService.GetCapabilities(AppSessionHolder.CurrentSession.SaveFile).IsSupported))
         {
             ReturnToHub();
             return;
@@ -166,6 +176,9 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             ToolId.AdvancedSearch => new AdvancedSearchFragment(),
             ToolId.EncounterDatabase => new EncounterDatabaseFragment(),
             ToolId.BatchEditor => new BatchEditorFragment(),
+            ToolId.RtcClock => new RtcFragment(),
+            ToolId.FeebasLocator => new FeebasFragment(),
+            ToolId.Records => new RecordsFragment(),
             _ => new MysteryGiftFragment(),
         };
 
@@ -204,7 +217,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
                 : $"No save open • Bank: {bankCount} (save tools disabled)";
         }
 
-        var items = new List<ToolHubItem>(5);
+        var items = new List<ToolHubItem>(8);
 
         // 1. Pokédex Editor
         if (session is null)
@@ -307,6 +320,63 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
                 IsAvailable: true,
                 BadgeColorRes: Resource.Color.status_legal));
         }
+
+        // 6. RTC — Real Time Clock
+        var rtcCaps = AppSessionHolder.RtcService.GetCapabilities(session?.SaveFile);
+        var rtcMeta = rtcCaps.Summary;
+        if (rtcCaps.IsSupported && session is not null)
+        {
+            var snap = AppSessionHolder.RtcService.Read(session.SaveFile);
+            if (snap.Gen2 is not null)
+            {
+                rtcMeta = $"Start {snap.Gen2.FormattedStartTime} • Key {snap.Gen2.FormattedResetPassword}";
+            }
+            else if (snap.Gen3 is not null)
+            {
+                rtcMeta = $"Init {snap.Gen3.Initial.FormatDayTime()} • Elap {snap.Gen3.Elapsed.FormatDayTime()}";
+            }
+        }
+
+        items.Add(new ToolHubItem(
+            Id: ToolId.RtcClock,
+            Title: GetString(Resource.String.tool_rtc_title),
+            Description: "Read, adjust, and reset the internal Real-Time Clock for Gen 2 (GSC) and Gen 3 (RSE).",
+            StatusBadge: rtcCaps.ShortBadge,
+            MetaLine: rtcMeta,
+            IsAvailable: rtcCaps.IsSupported,
+            BadgeColorRes: rtcCaps.IsSupported ? Resource.Color.status_legal : Resource.Color.text_muted,
+            UnavailableReason: rtcCaps.UnavailableReason));
+
+        // 7. Feebas Locator
+        var feebasCaps = AppSessionHolder.FeebasService.GetCapabilities(session?.SaveFile);
+        var feebasMeta = feebasCaps.Summary;
+        if (feebasCaps.IsSupported && session is not null)
+        {
+            var res = AppSessionHolder.FeebasService.Read(session.SaveFile);
+            feebasMeta = $"{res.AreaName} • Seed {res.FormattedSeedHex} ({res.ActiveSpotCount} tiles)";
+        }
+
+        items.Add(new ToolHubItem(
+            Id: ToolId.FeebasLocator,
+            Title: GetString(Resource.String.tool_feebas_title),
+            Description: "Locate active Feebas fishing tiles and edit the seed for Gen 3 (RSE) and Gen 4 (DPPt).",
+            StatusBadge: feebasCaps.ShortBadge,
+            MetaLine: feebasMeta,
+            IsAvailable: feebasCaps.IsSupported,
+            BadgeColorRes: feebasCaps.IsSupported ? Resource.Color.status_legal : Resource.Color.text_muted,
+            UnavailableReason: feebasCaps.UnavailableReason));
+
+        // 8. Save Records
+        var recCaps = AppSessionHolder.RecordsService.GetCapabilities(session?.SaveFile);
+        items.Add(new ToolHubItem(
+            Id: ToolId.Records,
+            Title: GetString(Resource.String.tool_records_title),
+            Description: "Inspect and edit save statistics and records for Gen 3 (Record3), Gen 4 (Record4), and Gen 5 (Record5).",
+            StatusBadge: recCaps.ShortBadge,
+            MetaLine: recCaps.Summary,
+            IsAvailable: recCaps.IsSupported,
+            BadgeColorRes: recCaps.IsSupported ? Resource.Color.status_legal : Resource.Color.text_muted,
+            UnavailableReason: recCaps.UnavailableReason));
 
         _adapter?.SubmitList(items);
     }

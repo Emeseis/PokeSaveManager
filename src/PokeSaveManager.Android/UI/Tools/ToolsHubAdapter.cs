@@ -12,6 +12,9 @@ public enum ToolId
     EncounterDatabase = 2,
     MysteryGift = 3,
     BatchEditor = 4,
+    RtcClock = 5,
+    FeebasLocator = 6,
+    Records = 7,
 }
 
 public sealed record ToolHubItem(

@@ -2,8 +2,11 @@ using PokeSaveManager.Core.Bank;
 using PokeSaveManager.Core.Batch;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Encounters;
+using PokeSaveManager.Core.Feebas;
 using PokeSaveManager.Core.MysteryGifts;
 using PokeSaveManager.Core.Pokedex;
+using PokeSaveManager.Core.Records;
+using PokeSaveManager.Core.Rtc;
 using PokeSaveManager.Core.Saves;
 using PokeSaveManager.Core.Search;
 
@@ -19,6 +22,9 @@ public static class AppSessionHolder
     public static EncounterService EncounterService { get; } = new();
     public static MysteryGiftService MysteryGiftService { get; } = new();
     public static BatchEditorService BatchEditorService { get; } = new();
+    public static RtcService RtcService { get; } = new();
+    public static FeebasService FeebasService { get; } = new();
+    public static RecordsService RecordsService { get; } = new();
 
     public static SaveSession? CurrentSession { get; private set; }
     public static global::Android.Net.Uri? CurrentSafUri { get; private set; }

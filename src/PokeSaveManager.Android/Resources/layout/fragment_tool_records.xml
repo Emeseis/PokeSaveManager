@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_primary"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+  <!-- Top Bar (32dp) -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="32dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/btnRecBack"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="← Tools"
+        android:textColor="@color/text_primary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnRecFilterKey"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_pill_selected"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Key"
+        android:textColor="@color/accent_focus"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnRecFilterNonZero"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Non-Zero"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnRecFilterAll"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="All"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnRecFilter32"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="32-bit"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnRecFilter16"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="16-bit"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnRecSearch"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:background="@drawable/bg_button_primary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="Find (X)"
+        android:textColor="@color/accent_focus"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+  </LinearLayout>
+
+  <!-- Summary Strip (22dp) -->
+  <TextView
+      android:id="@+id/tvRecSummary"
+      android:layout_width="match_parent"
+      android:layout_height="22dp"
+      android:layout_marginTop="4dp"
+      android:background="@drawable/bg_card"
+      android:ellipsize="end"
+      android:gravity="center_vertical"
+      android:maxLines="1"
+      android:paddingStart="8dp"
+      android:paddingEnd="8dp"
+      android:text="Save Records"
+      android:textColor="@color/text_secondary"
+      android:textSize="10sp" />
+
+  <!-- Records List -->
+  <FrameLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_marginTop="4dp"
+      android:layout_weight="1">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvRecEntries"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:scrollbars="vertical" />
+
+    <TextView
+        android:id="@+id/tvRecEmpty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:text="No records match the current filter."
+        android:textColor="@color/text_muted"
+        android:textSize="12sp"
+        android:visibility="gone" />
+  </FrameLayout>
+
+  <!-- Compact Footer -->
+  <TextView
+      android:id="@+id/tvRecFooter"
+      android:layout_width="match_parent"
+      android:layout_height="18dp"
+      android:layout_marginTop="4dp"
+      android:ellipsize="end"
+      android:gravity="center_vertical"
+      android:maxLines="1"
+      android:text="A: Edit Value • L1/R1: Filter • X: Find • Y: Reset Filter • B: Hub • Start: Save"
+      android:textColor="@color/text_muted"
+      android:textSize="10sp" />
+</LinearLayout>
