@@ -1,5 +1,7 @@
 using PokeSaveManager.Core.Bank;
 using PokeSaveManager.Core.Editing;
+using PokeSaveManager.Core.Encounters;
+using PokeSaveManager.Core.MysteryGifts;
 using PokeSaveManager.Core.Pokedex;
 using PokeSaveManager.Core.Saves;
 using PokeSaveManager.Core.Search;
@@ -13,6 +15,8 @@ public static class AppSessionHolder
     public static PokemonBankService BankService { get; } = new();
     public static PokedexService PokedexService { get; } = new();
     public static SearchService SearchService { get; } = new();
+    public static EncounterService EncounterService { get; } = new();
+    public static MysteryGiftService MysteryGiftService { get; } = new();
 
     public static SaveSession? CurrentSession { get; private set; }
     public static global::Android.Net.Uri? CurrentSafUri { get; private set; }

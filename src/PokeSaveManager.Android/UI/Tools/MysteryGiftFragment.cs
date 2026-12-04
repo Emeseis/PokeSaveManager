@@ -1,0 +1,754 @@
+using Android.OS;
+using Android.Util;
+using Android.Views;
+using Android.Widget;
+using AndroidX.RecyclerView.Widget;
+using PKHeX.Core;
+using PokeSaveManager.Android.Infrastructure;
+using PokeSaveManager.Android.UI.Editor;
+using PokeSaveManager.Core.Editing;
+using PokeSaveManager.Core.MysteryGifts;
+using PokeSaveManager.Core.Runtime;
+using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
+using Fragment = AndroidX.Fragment.App.Fragment;
+
+namespace PokeSaveManager.Android.UI.Tools;
+
+public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
+{
+    private const string LogTag = "PokeSaveManager";
+
+    private TextView? _btnBack;
+    private TextView? _btnTabEvents;
+    private TextView? _btnTabSaveCards;
+    private TextView? _btnImportSaf;
+    private TextView? _btnQuickFilter;
+
+    private LinearLayout? _llEventFilters;
+    private TextView? _btnFilterGen;
+    private TextView? _btnFilterSpecies;
+    private TextView? _btnFilterKind;
+    private TextView? _btnFilterText;
+
+    private TextView? _tvStatus;
+    private ProgressBar? _pbProgress;
+    private RecyclerView? _rvEvents;
+    private RecyclerView? _rvSaveCards;
+    private TextView? _tvEmpty;
+
+    private MysteryEventAdapter? _eventsAdapter;
+    private SaveCardSlotAdapter? _saveCardsAdapter;
+
+    private bool _showingSaveCards;
+    private int? _genFilter;
+    private ushort? _speciesFilter;
+    private string? _speciesLabel;
+    private bool _entityOnly = true;
+    private string _textFilter = string.Empty;
+
+    public override View? OnCreateView(
+        LayoutInflater inflater,
+        ViewGroup? container,
+        Bundle? savedInstanceState) =>
+        inflater.Inflate(Resource.Layout.fragment_tool_mystery_gift, container, false);
+
+    public override void OnViewCreated(View view, Bundle? savedInstanceState)
+    {
+        base.OnViewCreated(view, savedInstanceState);
+
+        _btnBack = view.FindViewById<TextView>(Resource.Id.btnMgBack);
+        _btnTabEvents = view.FindViewById<TextView>(Resource.Id.btnMgTabEvents);
+        _btnTabSaveCards = view.FindViewById<TextView>(Resource.Id.btnMgTabSaveCards);
+        _btnImportSaf = view.FindViewById<TextView>(Resource.Id.btnMgImportSaf);
+        _btnQuickFilter = view.FindViewById<TextView>(Resource.Id.btnMgQuickFilter);
+
+        _llEventFilters = view.FindViewById<LinearLayout>(Resource.Id.llMgEventFilters);
+        _btnFilterGen = view.FindViewById<TextView>(Resource.Id.btnMgFilterGen);
+        _btnFilterSpecies = view.FindViewById<TextView>(Resource.Id.btnMgFilterSpecies);
+        _btnFilterKind = view.FindViewById<TextView>(Resource.Id.btnMgFilterKind);
+        _btnFilterText = view.FindViewById<TextView>(Resource.Id.btnMgFilterText);
+
+        _tvStatus = view.FindViewById<TextView>(Resource.Id.tvMgStatus);
+        _pbProgress = view.FindViewById<ProgressBar>(Resource.Id.pbMgProgress);
+        _rvEvents = view.FindViewById<RecyclerView>(Resource.Id.rvMgEvents);
+        _rvSaveCards = view.FindViewById<RecyclerView>(Resource.Id.rvMgSaveCards);
+        _tvEmpty = view.FindViewById<TextView>(Resource.Id.tvMgEmpty);
+
+        var openSave = AppSessionHolder.CurrentSession?.SaveFile;
+        if (openSave is not null)
+        {
+            _genFilter = openSave.Generation;
+        }
+
+        _eventsAdapter = new MysteryEventAdapter(OnEventRowClicked);
+        _saveCardsAdapter = new SaveCardSlotAdapter(OnSaveCardSlotClicked);
+
+        if (_rvEvents is not null && Context is not null)
+        {
+            _rvEvents.SetLayoutManager(new LinearLayoutManager(Context));
+            _rvEvents.SetItemAnimator(null);
+            _rvEvents.SetAdapter(_eventsAdapter);
+        }
+
+        if (_rvSaveCards is not null && Context is not null)
+        {
+            _rvSaveCards.SetLayoutManager(new LinearLayoutManager(Context));
+            _rvSaveCards.SetItemAnimator(null);
+            _rvSaveCards.SetAdapter(_saveCardsAdapter);
+        }
+
+        if (_btnBack is not null) _btnBack.Click += (_, _) => (ParentFragment as IToolSubScreenHost)?.ReturnToHub();
+        if (_btnTabEvents is not null) _btnTabEvents.Click += (_, _) => SwitchMode(showSaveCards: false);
+        if (_btnTabSaveCards is not null) _btnTabSaveCards.Click += (_, _) => SwitchMode(showSaveCards: true);
+        if (_btnImportSaf is not null) _btnImportSaf.Click += (_, _) => LaunchSafImport();
+        if (_btnQuickFilter is not null) _btnQuickFilter.Click += (_, _) =>
+        {
+            if (_showingSaveCards)
+            {
+                RefreshSaveCards();
+            }
+            else
+            {
+                OpenTextFilterDialog();
+            }
+        };
+
+        if (_btnFilterGen is not null) _btnFilterGen.Click += (_, _) => CycleGenFilter();
+        if (_btnFilterSpecies is not null) _btnFilterSpecies.Click += (_, _) => OpenSpeciesPicker();
+        if (_btnFilterKind is not null) _btnFilterKind.Click += (_, _) =>
+        {
+            _entityOnly = !_entityOnly;
+            UpdateFilterLabels();
+            _ = RefreshEventDbAsync();
+        };
+        if (_btnFilterText is not null) _btnFilterText.Click += (_, _) => OpenTextFilterDialog();
+
+        UpdateModeUi();
+        UpdateFilterLabels();
+        _ = RefreshEventDbAsync();
+    }
+
+    public bool HandleGamepadKey(Keycode keyCode)
+    {
+        if (GamepadInputHelper.IsBoxPrev(keyCode))
+        {
+            SwitchMode(showSaveCards: false);
+            return true;
+        }
+
+        if (GamepadInputHelper.IsBoxNext(keyCode))
+        {
+            SwitchMode(showSaveCards: true);
+            return true;
+        }
+
+        if (GamepadInputHelper.IsSecondaryAction(keyCode))
+        {
+            LaunchSafImport();
+            return true;
+        }
+
+        if (GamepadInputHelper.IsSwapAction(keyCode))
+        {
+            if (_showingSaveCards)
+            {
+                RefreshSaveCards();
+            }
+            else
+            {
+                OpenTextFilterDialog();
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    private void SwitchMode(bool showSaveCards)
+    {
+        _showingSaveCards = showSaveCards;
+        UpdateModeUi();
+        if (_showingSaveCards)
+        {
+            RefreshSaveCards();
+        }
+        else
+        {
+            _ = RefreshEventDbAsync();
+        }
+    }
+
+    private void UpdateModeUi()
+    {
+        if (Context is null)
+        {
+            return;
+        }
+
+        SetPill(_btnTabEvents, !_showingSaveCards);
+        SetPill(_btnTabSaveCards, _showingSaveCards);
+
+        if (_llEventFilters is not null)
+        {
+            _llEventFilters.Visibility = _showingSaveCards ? ViewStates.Gone : ViewStates.Visible;
+        }
+        if (_rvEvents is not null)
+        {
+            _rvEvents.Visibility = _showingSaveCards ? ViewStates.Gone : ViewStates.Visible;
+        }
+        if (_rvSaveCards is not null)
+        {
+            _rvSaveCards.Visibility = _showingSaveCards ? ViewStates.Visible : ViewStates.Gone;
+        }
+        if (_btnQuickFilter is not null)
+        {
+            _btnQuickFilter.Text = _showingSaveCards ? "Refresh (Y)" : "Filter (Y)";
+        }
+    }
+
+    private void UpdateFilterLabels()
+    {
+        if (_btnFilterGen is not null)
+        {
+            _btnFilterGen.Text = _genFilter.HasValue ? $"Gen: G{_genFilter.Value}" : "Gen: All";
+        }
+        if (_btnFilterSpecies is not null)
+        {
+            _btnFilterSpecies.Text = _speciesLabel is null ? "Species: Any" : $"Sp: {_speciesLabel}";
+        }
+        if (_btnFilterKind is not null)
+        {
+            _btnFilterKind.Text = _entityOnly ? "Kind: Pokémon" : "Kind: All Cards";
+        }
+        if (_btnFilterText is not null)
+        {
+            _btnFilterText.Text = string.IsNullOrWhiteSpace(_textFilter) ? "Text: Any" : $"\"{_textFilter}\"";
+        }
+    }
+
+    private void CycleGenFilter()
+    {
+        _genFilter = _genFilter switch
+        {
+            null => 1,
+            1 => 2,
+            2 => 3,
+            3 => 4,
+            4 => 5,
+            _ => null,
+        };
+        UpdateFilterLabels();
+        _ = RefreshEventDbAsync();
+    }
+
+    private void OpenSpeciesPicker()
+    {
+        if (Context is null)
+        {
+            return;
+        }
+
+        PkhexRuntimeInfo.EnsureInitialized();
+        var names = GameInfo.Strings.specieslist;
+        var options = new List<PickerOption>(PkhexRuntimeInfo.MaxGen1To5SpeciesId + 1)
+        {
+            new(0, "Any Species"),
+        };
+        for (var i = 1; i <= PkhexRuntimeInfo.MaxGen1To5SpeciesId && i < names.Length; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(names[i]))
+            {
+                options.Add(new PickerOption(i, names[i]));
+            }
+        }
+
+        SearchablePickerDialog.Show(Context, "Filter Event Species", options, _speciesFilter ?? 0, chosen =>
+        {
+            if (chosen.Id == 0)
+            {
+                _speciesFilter = null;
+                _speciesLabel = null;
+            }
+            else
+            {
+                _speciesFilter = (ushort)chosen.Id;
+                _speciesLabel = chosen.Name;
+            }
+            UpdateFilterLabels();
+            _ = RefreshEventDbAsync();
+        });
+    }
+
+    private void OpenTextFilterDialog()
+    {
+        if (Context is null)
+        {
+            return;
+        }
+
+        var input = new EditText(Context)
+        {
+            Text = _textFilter,
+            Hint = "Title, species, card ID...",
+        };
+        input.SetSingleLine(true);
+
+        var dialog = new AlertDialog.Builder(Context)
+            .SetTitle("Filter Events")
+            .SetView(input)
+            .SetPositiveButton("Apply", (_, _) =>
+            {
+                _textFilter = input.Text?.Trim() ?? string.Empty;
+                UpdateFilterLabels();
+                _ = RefreshEventDbAsync();
+            })
+            .SetNeutralButton("Clear", (_, _) =>
+            {
+                _textFilter = string.Empty;
+                UpdateFilterLabels();
+                _ = RefreshEventDbAsync();
+            })
+            .SetNegativeButton("Cancel", (_, _) => { })
+            .Show();
+
+        if (dialog is not null)
+        {
+            UiHelpers.AttachGamepadDialogHandlers(dialog);
+        }
+    }
+
+    private async Task RefreshEventDbAsync()
+    {
+        if (_pbProgress is not null) _pbProgress.Visibility = ViewStates.Visible;
+        if (_tvStatus is not null) _tvStatus.Text = "Querying built-in Mystery Gift database...";
+
+        var query = new MysteryEventQuery(
+            TextQuery: string.IsNullOrWhiteSpace(_textFilter) ? null : _textFilter,
+            Generation: _genFilter,
+            Species: _speciesFilter,
+            EntityOnly: _entityOnly);
+
+        try
+        {
+            var items = await Task.Run(() => AppSessionHolder.MysteryGiftService.QueryBuiltInEvents(query));
+            if (!IsAdded || _showingSaveCards)
+            {
+                return;
+            }
+
+            _eventsAdapter?.SubmitList(items);
+            if (_tvStatus is not null)
+            {
+                _tvStatus.Text = $"Showing {items.Count} built-in event(s)";
+            }
+
+            if (_tvEmpty is not null)
+            {
+                _tvEmpty.Visibility = items.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
+                if (items.Count == 0)
+                {
+                    _tvEmpty.Text = "No built-in events match the current filters.";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Failed to query built-in events: {ex}");
+            if (_tvStatus is not null) _tvStatus.Text = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            if (_pbProgress is not null) _pbProgress.Visibility = ViewStates.Gone;
+        }
+    }
+
+    private void RefreshSaveCards()
+    {
+        var session = AppSessionHolder.CurrentSession;
+        var caps = AppSessionHolder.MysteryGiftService.GetCapabilities(session?.SaveFile);
+        if (_tvStatus is not null)
+        {
+            var extra = caps.Mode == SaveWonderCardMode.Gen4MysteryBlock
+                ? $" • Deliveryman: {(caps.IsDeliveryManActive ? "Active" : "Idle")}"
+                : string.Empty;
+            _tvStatus.Text = caps.Summary + extra;
+        }
+
+        if (session is null || caps.Mode == SaveWonderCardMode.Unsupported)
+        {
+            _saveCardsAdapter?.SubmitList([]);
+            if (_tvEmpty is not null)
+            {
+                _tvEmpty.Text = caps.Summary;
+                _tvEmpty.Visibility = ViewStates.Visible;
+            }
+            return;
+        }
+
+        var slots = AppSessionHolder.MysteryGiftService.GetSaveCardSlots(session.SaveFile);
+        _saveCardsAdapter?.SubmitList(slots);
+        if (_tvEmpty is not null)
+        {
+            _tvEmpty.Visibility = slots.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
+        }
+    }
+
+    private void OnEventRowClicked(MysteryEventEntry entry)
+    {
+        if (Context is null)
+        {
+            return;
+        }
+
+        var actions = new List<string>();
+        var handlers = new List<Action>();
+
+        if (entry.IsEntity)
+        {
+            actions.Add("Generate Legal Pokémon");
+            handlers.Add(() => OpenGeneratedPreviewForEvent(entry));
+        }
+
+        var session = AppSessionHolder.CurrentSession;
+        if (entry.Card is not null && session is not null &&
+            MysteryUtil.IsCardCompatible(entry.Card, session.SaveFile, out _))
+        {
+            actions.Add("Inject Wonder Card into Save");
+            handlers.Add(() => PromptInjectCardSlot(entry.Card));
+        }
+
+        if (entry.Card is not null)
+        {
+            actions.Add("View Card Details");
+            handlers.Add(() => ShowTextDialog(entry.Title, MysteryGiftService.GetCardDetailText(entry.Card)));
+        }
+
+        if (actions.Count == 1 && entry.IsEntity)
+        {
+            handlers[0]();
+            return;
+        }
+
+        var dialog = new AlertDialog.Builder(Context)
+            .SetTitle(entry.Title)
+            .SetItems(actions.ToArray(), (_, args) =>
+            {
+                if ((uint)args.Which < (uint)handlers.Count)
+                {
+                    handlers[args.Which]();
+                }
+            })
+            .SetNegativeButton("Cancel", (_, _) => { })
+            .Show();
+
+        if (dialog is not null)
+        {
+            UiHelpers.AttachGamepadDialogHandlers(dialog);
+        }
+    }
+
+    private void OnSaveCardSlotClicked(SaveCardSlotInfo slot)
+    {
+        if (Context is null)
+        {
+            return;
+        }
+
+        var session = AppSessionHolder.CurrentSession;
+        if (session is null)
+        {
+            return;
+        }
+
+        if (slot.IsEmpty)
+        {
+            if (slot.Kind is SaveCardSlotKind.Gen4Pcd or SaveCardSlotKind.Gen4Pgt or SaveCardSlotKind.Gen5Pgf or SaveCardSlotKind.Gen3WonderCard)
+            {
+                LaunchSafImport();
+            }
+            else
+            {
+                ShowTextDialog(slot.SlotLabel, slot.DetailSummary);
+            }
+            return;
+        }
+
+        var actions = new List<string>();
+        var handlers = new List<Action>();
+
+        if (slot.Gift is not null && slot.IsEntity)
+        {
+            actions.Add("Generate Legal Pokémon");
+            handlers.Add(() => OpenGeneratedPreviewForGift(slot.Gift));
+        }
+
+        actions.Add("View Details");
+        handlers.Add(() => ShowTextDialog($"{slot.SlotLabel} — {slot.Title}", slot.DetailSummary));
+
+        if (slot.Kind == SaveCardSlotKind.Gen5Pgf)
+        {
+            actions.Add(slot.GiftUsed ? "Mark as Unused" : "Mark as Used");
+            handlers.Add(() =>
+            {
+                if (AppSessionHolder.MysteryGiftService.ToggleGiftUsed(session, slot.Kind, slot.SlotIndex, out var msg))
+                {
+                    AppSessionHolder.NotifySessionStateChanged();
+                    RefreshSaveCards();
+                }
+                Toast.MakeText(Context, msg, ToastLength.Short)?.Show();
+            });
+        }
+
+        if (slot.Kind is SaveCardSlotKind.Gen4Pcd or SaveCardSlotKind.Gen4Pgt or SaveCardSlotKind.Gen5Pgf or SaveCardSlotKind.Gen3WonderCard)
+        {
+            actions.Add("Clear Slot");
+            handlers.Add(() =>
+            {
+                UiHelpers.ShowConfirmationDialog(
+                    Context,
+                    $"Clear {slot.SlotLabel}?",
+                    $"Remove '{slot.Title}' from {slot.SlotLabel}?",
+                    "Clear",
+                    "Cancel",
+                    () =>
+                    {
+                        if (AppSessionHolder.MysteryGiftService.ClearSaveCardSlot(session, slot.Kind, slot.SlotIndex, out var msg))
+                        {
+                            AppSessionHolder.NotifySessionStateChanged();
+                            RefreshSaveCards();
+                        }
+                        Toast.MakeText(Context, msg, ToastLength.Short)?.Show();
+                    });
+            });
+        }
+
+        var dialog = new AlertDialog.Builder(Context)
+            .SetTitle($"{slot.SlotLabel} — {slot.Title}")
+            .SetItems(actions.ToArray(), (_, args) =>
+            {
+                if ((uint)args.Which < (uint)handlers.Count)
+                {
+                    handlers[args.Which]();
+                }
+            })
+            .SetNegativeButton("Cancel", (_, _) => { })
+            .Show();
+
+        if (dialog is not null)
+        {
+            UiHelpers.AttachGamepadDialogHandlers(dialog);
+        }
+    }
+
+    private void LaunchSafImport()
+    {
+        (Activity as MainActivity)?.OpenMysteryGiftFilePicker(OnExternalFileImported);
+    }
+
+    private void OnExternalFileImported(byte[] bytes, string fileName)
+    {
+        if (!IsAdded || Context is null)
+        {
+            return;
+        }
+
+        var session = AppSessionHolder.CurrentSession;
+        var parsed = AppSessionHolder.MysteryGiftService.ParseExternalFile(bytes, fileName, session?.SaveFile);
+        if (!string.IsNullOrWhiteSpace(parsed.ErrorMessage))
+        {
+            ShowTextDialog("Import Failed", parsed.ErrorMessage);
+            return;
+        }
+
+        var details = parsed.Summary;
+        if (!string.IsNullOrWhiteSpace(parsed.CompatibilityWarning))
+        {
+            details += $"\n\n{parsed.CompatibilityWarning}";
+        }
+
+        var builder = new AlertDialog.Builder(Context)
+            .SetTitle($"Import: {parsed.Title}")
+            .SetMessage(details)
+            .SetNegativeButton("Close", (_, _) => { });
+
+        if (parsed.IsCompatibleWithOpenSave && session is not null)
+        {
+            builder.SetPositiveButton("Inject into Save", (_, _) =>
+            {
+                if (parsed.Gen3Card is not null)
+                {
+                    var ok = AppSessionHolder.MysteryGiftService.InjectGen3WonderCard(
+                        session,
+                        parsed.Gen3Card,
+                        parsed.IsGen3Japanese,
+                        out var msg);
+                    Toast.MakeText(Context, msg, ToastLength.Short)?.Show();
+                    if (ok)
+                    {
+                        AppSessionHolder.NotifySessionStateChanged();
+                        if (_showingSaveCards) RefreshSaveCards();
+                    }
+                }
+                else if (parsed.Gift is not null)
+                {
+                    PromptInjectCardSlot(parsed.Gift);
+                }
+            });
+        }
+
+        if (parsed.Gift is { IsEntity: true } entityGift)
+        {
+            builder.SetNeutralButton("Generate Pokémon", (_, _) => OpenGeneratedPreviewForGift(entityGift));
+        }
+
+        var dialog = builder.Show();
+        if (dialog is not null)
+        {
+            UiHelpers.AttachGamepadDialogHandlers(dialog);
+        }
+    }
+
+    private void PromptInjectCardSlot(DataMysteryGift card)
+    {
+        if (Context is null || AppSessionHolder.CurrentSession is not { } session)
+        {
+            return;
+        }
+
+        var slots = AppSessionHolder.MysteryGiftService.GetSaveCardSlots(session.SaveFile);
+        var targetKind = card switch
+        {
+            PCD => SaveCardSlotKind.Gen4Pcd,
+            PGT => SaveCardSlotKind.Gen4Pgt,
+            _ => SaveCardSlotKind.Gen5Pgf,
+        };
+
+        var matchingSlots = slots.Where(s => s.Kind == targetKind).ToList();
+        if (matchingSlots.Count == 0)
+        {
+            Toast.MakeText(Context, "No compatible Wonder Card slots on the open save.", ToastLength.Short)?.Show();
+            return;
+        }
+
+        var labels = matchingSlots
+            .Select(s => s.IsEmpty ? $"{s.SlotLabel} — (Empty)" : $"{s.SlotLabel} — {s.Title}")
+            .ToArray();
+
+        var dialog = new AlertDialog.Builder(Context)
+            .SetTitle($"Select Target Slot ({card.Type})")
+            .SetItems(labels, (_, args) =>
+            {
+                if ((uint)args.Which >= (uint)matchingSlots.Count)
+                {
+                    return;
+                }
+
+                var chosen = matchingSlots[args.Which];
+                var alsoPgt = card is PCD;
+                var ok = AppSessionHolder.MysteryGiftService.InjectCard(
+                    session,
+                    card,
+                    chosen.SlotIndex,
+                    alsoInjectGen4Pgt: alsoPgt,
+                    markReceivedFlag: true,
+                    out var msg);
+
+                Toast.MakeText(Context, msg, ToastLength.Short)?.Show();
+                if (ok)
+                {
+                    AppSessionHolder.NotifySessionStateChanged();
+                    if (_showingSaveCards)
+                    {
+                        RefreshSaveCards();
+                    }
+                }
+            })
+            .SetNegativeButton("Cancel", (_, _) => { })
+            .Show();
+
+        if (dialog is not null)
+        {
+            UiHelpers.AttachGamepadDialogHandlers(dialog);
+        }
+    }
+
+    private void OpenGeneratedPreviewForEvent(MysteryEventEntry entry)
+    {
+        if (Context is null)
+        {
+            return;
+        }
+
+        try
+        {
+            GeneratedPokemonPreviewDialog.Show(
+                Context,
+                () => AppSessionHolder.MysteryGiftService.GeneratePreviewFromEvent(
+                    entry,
+                    AppSessionHolder.CurrentSession,
+                    preferredBox: AppSessionHolder.CurrentBoxIndex),
+                bankTag: "Events");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Failed to generate event Pokémon: {ex}");
+            Toast.MakeText(Context, $"Generation failed: {ex.Message}", ToastLength.Long)?.Show();
+        }
+    }
+
+    private void OpenGeneratedPreviewForGift(DataMysteryGift gift)
+    {
+        if (Context is null)
+        {
+            return;
+        }
+
+        try
+        {
+            GeneratedPokemonPreviewDialog.Show(
+                Context,
+                () => AppSessionHolder.MysteryGiftService.GeneratePreviewFromGift(
+                    gift,
+                    AppSessionHolder.CurrentSession,
+                    preferredBox: AppSessionHolder.CurrentBoxIndex),
+                bankTag: "Events");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Failed to generate gift Pokémon: {ex}");
+            Toast.MakeText(Context, $"Generation failed: {ex.Message}", ToastLength.Long)?.Show();
+        }
+    }
+
+    private void ShowTextDialog(string title, string message)
+    {
+        if (Context is null)
+        {
+            return;
+        }
+
+        var dialog = new AlertDialog.Builder(Context)
+            .SetTitle(title)
+            .SetMessage(message)
+            .SetPositiveButton("OK", (_, _) => { })
+            .Show();
+
+        if (dialog is not null)
+        {
+            UiHelpers.AttachGamepadDialogHandlers(dialog);
+        }
+    }
+
+    private void SetPill(TextView? pill, bool selected)
+    {
+        if (pill is null || Context is null)
+        {
+            return;
+        }
+
+        pill.SetBackgroundResource(selected ? Resource.Drawable.bg_pill_selected : Resource.Drawable.bg_button_secondary);
+        pill.SetTextColor(UiHelpers.GetThemeColor(
+            Context,
+            selected ? Resource.Color.accent_focus : Resource.Color.text_secondary));
+    }
+}

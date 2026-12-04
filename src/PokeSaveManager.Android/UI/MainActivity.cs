@@ -44,6 +44,8 @@ public sealed class MainActivity : AppCompatActivity
     private const string LogTag = "PokeSaveManager";
     private const int RequestOpenSafDocument = 1001;
     private const int RequestOpenSafDocumentSecondary = 1002;
+    private const int RequestImportMysteryGift = 1003;
+    private const int MaxMysteryGiftImportBytes = 64 * 1024;
     private const int TabCount = 8;
     private const string KeyActiveTabIndex = "active_tab_index";
 
@@ -65,6 +67,7 @@ public sealed class MainActivity : AppCompatActivity
     private AlertDialog? _exitDialog;
     private FrameLayout? _flLoadingOverlay;
     private TextView? _tvLoadingMessage;
+    private Action<byte[], string>? _pendingGiftImportCallback;
 
     public bool IsLoadingOverlayVisible => _flLoadingOverlay?.Visibility == ViewStates.Visible;
 
@@ -218,6 +221,17 @@ public sealed class MainActivity : AppCompatActivity
         StartActivityForResult(intent, RequestOpenSafDocumentSecondary);
     }
 
+    public void OpenMysteryGiftFilePicker(Action<byte[], string> onFileRead)
+    {
+        ArgumentNullException.ThrowIfNull(onFileRead);
+        _pendingGiftImportCallback = onFileRead;
+        var intent = new Intent(Intent.ActionOpenDocument);
+        intent.AddCategory(Intent.CategoryOpenable);
+        intent.SetType("*/*");
+        intent.AddFlags(ActivityFlags.GrantReadUriPermission);
+        StartActivityForResult(intent, RequestImportMysteryGift);
+    }
+
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
@@ -231,6 +245,62 @@ public sealed class MainActivity : AppCompatActivity
             {
                 _ = OpenFromSafUriAsync(uri, isSecondary: true);
             }
+            else if (requestCode == RequestImportMysteryGift)
+            {
+                _ = ReadMysteryGiftFromSafUriAsync(uri);
+            }
+        }
+        else if (requestCode == RequestImportMysteryGift)
+        {
+            _pendingGiftImportCallback = null;
+        }
+    }
+
+    private async Task ReadMysteryGiftFromSafUriAsync(global::Android.Net.Uri uri)
+    {
+        var callback = _pendingGiftImportCallback;
+        _pendingGiftImportCallback = null;
+        if (callback is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var fileName = ResolveDisplayName(uri) ?? "gift.bin";
+            byte[] bytes;
+            using (var input = ContentResolver?.OpenInputStream(uri))
+            {
+                if (input is null)
+                {
+                    Toast.MakeText(this, "Could not read the selected Mystery Gift file.", ToastLength.Long)?.Show();
+                    return;
+                }
+
+                using var ms = new MemoryStream();
+                var buffer = new byte[4096];
+                int read;
+                while ((read = await input.ReadAsync(buffer)) > 0)
+                {
+                    if (ms.Length + read > MaxMysteryGiftImportBytes)
+                    {
+                        Toast.MakeText(
+                            this,
+                            "Selected file is too large to be a Gen 3–5 Mystery Gift (.pcd, .pgt, .pgf, .wc3).",
+                            ToastLength.Long)?.Show();
+                        return;
+                    }
+                    ms.Write(buffer, 0, read);
+                }
+                bytes = ms.ToArray();
+            }
+
+            callback(bytes, fileName);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Failed to import Mystery Gift via SAF: {ex}");
+            Toast.MakeText(this, $"Failed to read file: {ex.Message}", ToastLength.Long)?.Show();
         }
     }
 

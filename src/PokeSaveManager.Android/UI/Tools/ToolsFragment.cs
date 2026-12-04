@@ -4,6 +4,7 @@ using Android.Views;
 using Android.Widget;
 using AndroidX.RecyclerView.Widget;
 using PokeSaveManager.Android.Infrastructure;
+using PokeSaveManager.Core.MysteryGifts;
 using PokeSaveManager.Core.Pokedex;
 using Fragment = AndroidX.Fragment.App.Fragment;
 
@@ -162,7 +163,9 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         Fragment target = toolId switch
         {
             ToolId.Pokedex => new PokedexFragment(),
-            _ => new AdvancedSearchFragment(),
+            ToolId.AdvancedSearch => new AdvancedSearchFragment(),
+            ToolId.EncounterDatabase => new EncounterDatabaseFragment(),
+            _ => new MysteryGiftFragment(),
         };
 
         if (_llHubContainer is not null) _llHubContainer.Visibility = ViewStates.Gone;
@@ -200,7 +203,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
                 : $"No save open • Bank: {bankCount} (save tools disabled)";
         }
 
-        var items = new List<ToolHubItem>(2);
+        var items = new List<ToolHubItem>(4);
 
         // 1. Pokédex Editor
         if (session is null)
@@ -243,6 +246,41 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
                 : $"Bank ({bankCount} stored) • Open save for Party/Boxes",
             IsAvailable: true,
             BadgeColorRes: session is not null ? Resource.Color.status_legal : Resource.Color.status_fishy));
+
+        // 3. Encounter Database
+        items.Add(new ToolHubItem(
+            Id: ToolId.EncounterDatabase,
+            Title: GetString(Resource.String.tool_encounters_title),
+            Description: "Browse Gen 1–5 Wild, Static, Gift, Trade, and Egg encounters and generate legal Pokémon.",
+            StatusBadge: session is not null ? $"Gen {session.SaveFile.Generation}" : "Bank Only",
+            MetaLine: session is not null
+                ? "Insert to Box • Party • Bank"
+                : "Gen 1–5 catalog • Insert to Bank",
+            IsAvailable: true,
+            BadgeColorRes: session is not null ? Resource.Color.status_legal : Resource.Color.status_fishy));
+
+        // 4. Mystery Gift / Wonder Cards
+        var mgCaps = AppSessionHolder.MysteryGiftService.GetCapabilities(session?.SaveFile);
+        var mgBadge = mgCaps.Mode switch
+        {
+            SaveWonderCardMode.Gen4MysteryBlock => "Gen 4 WC",
+            SaveWonderCardMode.Gen5MysteryBlock => "Gen 5 WC",
+            SaveWonderCardMode.Gen3WonderCard => "Gen 3 WC",
+            SaveWonderCardMode.Gen3MysteryEventOnly => "Gen 3 Info",
+            _ => "Events DB",
+        };
+        items.Add(new ToolHubItem(
+            Id: ToolId.MysteryGift,
+            Title: GetString(Resource.String.tool_mystery_gift_title),
+            Description: "Generate Gen 1–5 event Pokémon, manage Gen 3–5 Wonder Cards, and import .pcd/.pgt/.pgf/.wc3.",
+            StatusBadge: mgBadge,
+            MetaLine: mgCaps.Summary,
+            IsAvailable: true,
+            BadgeColorRes: mgCaps.Mode is SaveWonderCardMode.Gen4MysteryBlock
+                or SaveWonderCardMode.Gen5MysteryBlock
+                or SaveWonderCardMode.Gen3WonderCard
+                ? Resource.Color.status_legal
+                : Resource.Color.status_fishy));
 
         _adapter?.SubmitList(items);
     }

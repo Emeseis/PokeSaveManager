@@ -13,4 +13,6 @@
   <string name="tools_hub_title">Tools Hub</string>
   <string name="tool_pokedex_title">Pokédex Editor</string>
   <string name="tool_search_title">Advanced Search</string>
+  <string name="tool_encounters_title">Encounter Database</string>
+  <string name="tool_mystery_gift_title">Mystery Gift</string>
 </resources>

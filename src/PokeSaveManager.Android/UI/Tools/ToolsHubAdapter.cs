@@ -9,6 +9,8 @@ public enum ToolId
 {
     Pokedex = 0,
     AdvancedSearch = 1,
+    EncounterDatabase = 2,
+    MysteryGift = 3,
 }
 
 public sealed record ToolHubItem(

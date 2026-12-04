@@ -222,6 +222,26 @@ public sealed class SaveSession
         return true;
     }
 
+    public bool TryFindFirstEmptyPartySlot(out PokemonSlotRef destination)
+    {
+        destination = default;
+        if (!SaveFile.HasParty || PartyCount >= MaxPartySize)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < MaxPartySize; i++)
+        {
+            if (GetPartySlot(i).Species == 0)
+            {
+                destination = PokemonSlotRef.Party(i);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public bool TryFindFirstEmptyBoxSlot(int preferredBox, out PokemonSlotRef destination)
     {
         destination = default;
