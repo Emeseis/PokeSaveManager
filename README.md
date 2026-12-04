@@ -19,7 +19,7 @@ Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspi
 - **RGDS Save Discovery, SAF & Automatic Backups:**
   - Automatically scans RGDS emulator save directories for valid **Gen 1–5** Pokémon saves (`.srm`, `.sav`, `.dsv`), filtering out non-Pokémon saves, zero-byte files, and Gen 6+ files.
   - Supports manual file selection via Android Storage Access Framework (SAF).
-  - Always creates a timestamped `.bak` backup in `/storage/emulated/0/PokeSaveManager/backups/` and performs atomic writes (`.tmp` → size check → replace) before overwriting any save on disk, with an integrated backup browser and restore workflow.
+  - Direct saves use timestamped `.bak` backups in `/storage/emulated/0/PokeSaveManager/backups/` and same-directory temporary files. Saves opened with SAF export to a new, byte-verified copy. The backup browser lists and restores local backups.
 - **Party / Box Split View (`640×480`):**
   - Compact `2×3` Party grid + selected Pokémon overview card (sprite, level, nature, ability, held item, live stats/IVs/EVs, and async legality badge) alongside a `6×5` (Gen 3–5) or `5×4` (Gen 1–2) Box grid.
   - Supports **Swap / Move**, **Clone to empty Box slot**, and **Delete** (protecting the last remaining Party member).
@@ -40,24 +40,36 @@ Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspi
 - **Bag / Items Editor (`Bag` tab):**
   - Browse every pouch across Gen 1–5 with pixel-art item sprites, fast `-10/-1/+1/+10` & exact numeric quantity edits, searchable Add Item picker, sorting (`Name` / `Count` / `Index`), and Key Items safeguards.
 - **Local Pokémon Bank (`Bank` tab — SQLite):**
-  - Persistent offline SQLite database (`/storage/emulated/0/PokeSaveManager/bank.db`) with WAL mode, SHA-256 duplicate detection, custom Box tags, generation/shiny/text filtering, direct Deposit/Move from `Party / Box`, cross-generation withdraw with legality preview, and JSON backup export/import.
+  - Persistent offline SQLite database (`/storage/emulated/0/PokeSaveManager/bank.db`) with WAL mode, SHA-256 duplicate detection, custom Box tags, generation/shiny/text filtering, direct Deposit/Move from `Party / Box`, cross-generation withdrawal previews, and JSON backup export/import. `Copy to Box` keeps the Bank entry. `Move and Save` removes it only after a local destination is saved.
 - **Local Trade Between 2 Saves (`Trade` tab):**
-  - Side-by-side dual-save trading (`Save A ↔ Save B`) supporting same-generation swaps/moves with **optional Trade Evolutions** (including held-item evolutions and Gen 5 Karrablast ↔ Shelmet, respecting Everstone), cross-generation conversion (`Gen 1 ↔ 2`, `Gen 3 → 4 → 5`) with held-item bag return, legality preview, and atomic backup-protected `Save Both`.
+  - Side-by-side dual-save trading (`Save A ↔ Save B`) supporting same-generation swaps/moves with **optional Trade Evolutions** (including held-item evolutions and Gen 5 Karrablast ↔ Shelmet, respecting Everstone), cross-generation conversion (`Gen 1 ↔ 2`, `Gen 3 → 4 → 5`) with held-item bag return and a legality preview.
+  - Trade requires two distinct local save files. `Save Both` prepares both backups and temporary files, then records the operation so an interrupted replacement can be recovered. Export a local copy before trading from a SAF document.
+
+- **Tools Hub, Pokédex & Advanced Search:**
+  - The eighth tab hosts generation-aware Pokédex editing and combined search across Party, Boxes, and Bank. Search results can open the matching Pokémon in the editor.
+- **Encounter Database & Mystery Gift:**
+  - Browse Gen 1–5 encounters and built-in events. Generate a Pokémon, inspect legality, then place it in a free Box or Party slot or store it in the Bank.
+  - Inspect and edit supported Wonder Card slots. Import `.pcd`, `.pgt`, `.pgf`, or `.wc3` through SAF. Gen 3 card data alone may require a matching event script to work in the game.
+- **Batch Editor:**
+  - Use presets, typed rules, and shared search filters. Review the dry-run diff before applying. Apply creates a safety backup and stages the edited save in memory until you save it.
+  - Advanced PKHeX scripts are available when the runtime reflection check passes.
+- **Generation Utilities:**
+  - RTC fields and reset options for GSC and RSE, Feebas spot and seed tools for RSE and DPPt, and record editing for Gen 3–5.
 
 ## RGDS Controls (Gamepad & Touch)
 
-All screens work via touch or the RGDS physical controls (`gammapad`):
+Use touch or the RGDS physical controls (`gammapad`). Text entry and the Android document picker may use the system keyboard. X and Y below refer to the labels on the RGDS.
 
-| Input | Main Screen (`Saves` / `Party / Box` / `Legality`) | Pokémon Editor | Dialogs |
+| Input | Main Screen | Pokémon Editor | Dialogs |
 |---|---|---|---|
 | **D-Pad** | Navigate lists, slots, and buttons | Navigate fields and tabs | Move selection |
 | **A** | Open save / Edit selected slot (`Party / Box`) / Activate focused view | Activate focused field or button | Confirm / Select item |
-| **B / Back** | Cancel `Move` mode / Cancel active scan or batch / Exit prompt | Cancel active `PID+IV` search or `Auto-Legalize` / Close prompt | Dismiss dialog |
+| **B / Back** | Cancel the active operation, return from a tool to the hub, or show the exit prompt | Cancel active `PID+IV` search or `Auto-Legalize` / Close prompt | Dismiss dialog |
 | **X** | Open `PID+IV` tab directly for selected Pokémon | Roll `PID+IV` / Cancel search (on `PID+IV` tab) | — |
 | **Y** | Start / Confirm / Cancel `Move/Swap` | — | — |
-| **L1 / R1** | Previous / Next Box (`Party / Box`) or switch main tabs (other tabs) | Previous / Next Editor sub-tab | — |
+| **L1 / R1** | Change boxes, pouches, or tool modes where supported, or switch tabs from Saves, Trainer, Legal, and the Tools hub | Previous / Next Editor sub-tab | — |
 | **L2 / R2 / Select** | Previous (`L2`) / Next (`R2`, `Select`) main tab | — | — |
-| **Start** | Save changes to disk (when dirty) | Apply changes and return | — |
+| **Start** | Save changes or export a SAF copy. In Trade, run Save Both | Apply changes and return | — |
 
 ## Default Directories on RGDS
 
@@ -67,12 +79,13 @@ All screens work via touch or the RGDS physical controls (`gammapad`):
 | **NDS (DraStic-nano)** | `/storage/emulated/0/Drastic/saves/` | Scans `.sav` / `.dsv` (**excludes** `/storage/emulated/0/Drastic/backup/`) |
 | **GB / GBC / NDS / RetroArch** | `/storage/emulated/0/ROMs/gb/`, `/storage/emulated/0/ROMs/gbc/`, `/storage/emulated/0/ROMs/nds/`, `/storage/emulated/0/RetroArch/saves/` | Scanned as additional save roots (`RetroArch/saves` recursively) |
 | **App Backups** | `/storage/emulated/0/PokeSaveManager/backups/` | Timestamped `.bak` backups and Bank JSON exports |
+| **QA saves** | A dedicated test folder | Use copies when testing edits, restore, SAF, or Trade |
 | **Pokémon Bank DB** | `/storage/emulated/0/PokeSaveManager/bank.db` | Offline SQLite database storing banked Gen 1–5 Pokémon |
 
 ## Build & Deploy Prerequisites
 
 - **Windows** with PowerShell
-- **`.NET 11 SDK`** (`net11.0`) with the **`maui-android`** workload installed
+- **`.NET 11 SDK`** (`net11.0`) with the **`android`** workload installed (`dotnet workload install android`)
 - **Android SDK** (`net11.0-android`, `android-arm64`)
 - **ADB** in `PATH` with the Anbernic RGDS connected over USB
 
@@ -99,7 +112,7 @@ Optional parameters:
 To run the Core unit tests standalone:
 
 ```powershell
-dotnet test .\tests\PokeSaveManager.Core.Tests\PokeSaveManager.Core.Tests.csproj
+dotnet test .\tests\PokeSaveManager.Core.Tests\PokeSaveManager.Core.Tests.csproj -c Release
 ```
 
 Offline Gen 1–5 pixel-art sprites are already bundled in `src/PokeSaveManager.Android/Assets/sprites/`. If you ever want to manually re-sync sprites from an external sprites directory (e.g. a local `PKMDS-Blazor` checkout), use the optional helper script (not required to build, test, or run the project):
@@ -117,13 +130,15 @@ powershell -ExecutionPolicy Bypass -File .\scripts\sync-sprites.ps1 -SourceRoot 
   - `Trainer/` — `TrainerBadgeData`, `TrainerInfoService`.
   - `Bag/` — `BagService`.
   - `Bank/` — `BankModels`, `PokemonBankService` (`Microsoft.Data.Sqlite`).
-  - `Trade/` — `TradeEvolutionService`, `TradeService`.
+  - `Trade/` — trade planning and evolutions.
+  - `Pokedex/`, `Search/`, `Encounters/`, `MysteryGift/`, `Generation/`, and `Batch/` — Tools services.
+  - `Rtc/`, `Feebas/`, and `Records/` — generation utilities.
   - `Runtime/` & `Sprites/` — `PkhexRuntimeInfo`, `SpritePaths`.
 - [`src/PokeSaveManager.Android/`](src/PokeSaveManager.Android/) — Native Android app (`com.rgds.pokesavemanager`):
   - `Infrastructure/` — `AppSessionHolder`, `SpriteCache`, `GamepadInputHelper`, `UiHelpers`.
-  - `UI/` — `MainActivity` (7 tabs), `Saves/`, `PartyBox/`, `Trainer/`, `Bag/`, `Bank/`, `Trade/`, `Editor/`, and `LegalityReport/`.
+  - `UI/` — `MainActivity` (8 tabs), the Tools hub and screens, the Pokémon editor, and the main save-management tabs.
   - `Assets/sprites/` & `Resources/` — Offline pixel-art sprites and `640×480` dark-theme XML layouts/drawables.
-- [`tests/PokeSaveManager.Core.Tests/`](tests/PokeSaveManager.Core.Tests/) — xUnit tests covering real Gen 1–5 save fixtures, backup/restore, slot operations, editor mutations, `PID+IV` generation, legality scanning, and Auto-Legalize.
+- [`tests/PokeSaveManager.Core.Tests/`](tests/PokeSaveManager.Core.Tests/) — xUnit tests covering real Gen 1–5 save fixtures, backup/restore, slot operations, editor mutations, `PID+IV` generation, legality scanning, Auto-Legalize, Bank and Trade, Pokédex and Search, Encounter and Mystery Gift, Batch, RTC, Feebas, and Records.
 - [`scripts/`](scripts/) — `deploy.ps1` and `sync-sprites.ps1` (optional manual sprite sync helper).
 
 ## Credits & Acknowledgments
