@@ -30,3 +30,6 @@
   `powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1` (supports `-SkipTests`, `-Configuration Debug`, `-Serial`).
 - Post-deploy logcat check: `adb logcat -d -s PokeSaveManager AndroidRuntime`
 - Upper-screen screenshots (`displayId 2` / HWC `Display 1`): `adb shell screencap -d 1 -p /data/local/tmp/shot.png` (use `adb shell input -d 2 ...` to navigate without saving anything to disk).
+
+## Commits
+- Use simple Conventional Commit prefixes in English **without scopes** (e.g., `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`). Do not use parenthesized scopes like `chore(deps):`.
