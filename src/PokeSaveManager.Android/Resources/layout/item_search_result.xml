@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="46dp"
+    android:layout_marginBottom="3dp"
+    android:background="@drawable/bg_save_row"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="8dp">
+
+  <ImageView
+      android:id="@+id/ivSearchRowSprite"
+      android:layout_width="34dp"
+      android:layout_height="34dp"
+      android:layout_marginEnd="6dp"
+      android:contentDescription="@null"
+      android:scaleType="fitCenter" />
+
+  <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+      <TextView
+          android:id="@+id/tvSearchRowTitle"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:text="Rayquaza • Lv.70 • [G3]"
+          android:textColor="@color/text_primary"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/tvSearchRowLocation"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="6dp"
+          android:text="Party 1"
+          android:textColor="@color/accent_focus"
+          android:textSize="10sp"
+          android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvSearchRowMeta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Adamant • Air Lock • Leftovers • IVs 160 (4×31)"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp" />
+  </LinearLayout>
+
+  <TextView
+      android:id="@+id/tvSearchRowAction"
+      android:layout_width="42dp"
+      android:layout_height="22dp"
+      android:layout_marginStart="6dp"
+      android:background="@drawable/bg_tab_inactive"
+      android:gravity="center"
+      android:text="Edit"
+      android:textColor="@color/accent_focus"
+      android:textSize="10sp"
+      android:textStyle="bold" />
+</LinearLayout>

@@ -1,0 +1,511 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_primary"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+  <!-- Top Bar (32dp) -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="32dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/btnDexBack"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="← Tools"
+        android:textColor="@color/text_primary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnDexFilterAll"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_pill_selected"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="All"
+        android:textColor="@color/accent_focus"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnDexFilterCaught"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Caught"
+        android:textColor="@color/status_legal"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnDexFilterSeen"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Seen"
+        android:textColor="@color/status_fishy"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnDexFilterUnseen"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="Unseen"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnDexSearch"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="Find"
+        android:textColor="@color/text_primary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnDexBatch"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:background="@drawable/bg_button_primary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="Batch (Y)"
+        android:textColor="@color/accent_focus"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+  </LinearLayout>
+
+  <!-- Main Split Area -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_marginTop="6dp"
+      android:layout_weight="1"
+      android:orientation="horizontal">
+
+    <!-- Left Species List -->
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="6dp"
+        android:layout_weight="1.15">
+
+      <androidx.recyclerview.widget.RecyclerView
+          android:id="@+id/rvDexEntries"
+          android:layout_width="match_parent"
+          android:layout_height="match_parent"
+          android:clipToPadding="false"
+          android:scrollbars="vertical" />
+
+      <TextView
+          android:id="@+id/tvDexEmpty"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_gravity="center"
+          android:gravity="center"
+          android:text="No species match the current filter."
+          android:textColor="@color/text_muted"
+          android:textSize="12sp"
+          android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- Right Generation-Adaptive Detail Panel (256dp) -->
+    <ScrollView
+        android:layout_width="256dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_card"
+        android:fillViewport="true">
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical"
+          android:padding="8dp">
+
+        <!-- Selected Species Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+          <ImageView
+              android:id="@+id/ivDexDetailSprite"
+              android:layout_width="44dp"
+              android:layout_height="44dp"
+              android:contentDescription="@null"
+              android:scaleType="fitCenter" />
+
+          <LinearLayout
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_marginStart="8dp"
+              android:layout_weight="1"
+              android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvDexDetailTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="#001 Bulbasaur"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvDexDetailMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Gen 4 • Zukan4"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+          </LinearLayout>
+        </LinearLayout>
+
+        <!-- Primary Seen / Caught Toggles -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+          <TextView
+              android:id="@+id/btnDexToggleSeen"
+              android:layout_width="0dp"
+              android:layout_height="30dp"
+              android:layout_marginEnd="4dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Seen: OFF"
+              android:textColor="@color/text_secondary"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnDexToggleCaught"
+              android:layout_width="0dp"
+              android:layout_height="30dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Caught: OFF"
+              android:textColor="@color/text_secondary"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Gen 3 Unown Letter Section -->
+        <LinearLayout
+            android:id="@+id/llDexGen3Unown"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="Gen 3 Unown Pokédex Form"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnDexUnownForm"
+              android:layout_width="match_parent"
+              android:layout_height="28dp"
+              android:layout_marginTop="4dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Unown Form: A"
+              android:textColor="@color/accent_focus"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Gen 3-5 Spinda PID Section -->
+        <LinearLayout
+            android:id="@+id/llDexSpinda"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="Spinda Spot PID"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+
+          <LinearLayout
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="4dp"
+              android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnDexSpindaPid"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="0x00000000"
+                android:textColor="@color/accent_focus"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnDexSpindaRandom"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="Random"
+                android:textColor="@color/text_primary"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+          </LinearLayout>
+        </LinearLayout>
+
+        <!-- Gen 4 / Gen 5 Gender & Shiny Section -->
+        <LinearLayout
+            android:id="@+id/llDexGenderShiny"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+          <TextView
+              android:id="@+id/tvDexGenderHeader"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="Seen Gender / Shiny"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+
+          <LinearLayout
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="4dp"
+              android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnDexMaleNormal"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="♂ Male"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnDexFemaleNormal"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="♀ Female"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+          </LinearLayout>
+
+          <LinearLayout
+              android:id="@+id/llDexShinyRow"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="4dp"
+              android:orientation="horizontal"
+              android:visibility="gone">
+
+            <TextView
+                android:id="@+id/btnDexMaleShiny"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="★♂ Shiny"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnDexFemaleShiny"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="★♀ Shiny"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+          </LinearLayout>
+        </LinearLayout>
+
+        <!-- Gen 4 / Gen 5 Forms Section -->
+        <LinearLayout
+            android:id="@+id/llDexForms"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="Forms"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnDexEditForms"
+              android:layout_width="match_parent"
+              android:layout_height="28dp"
+              android:layout_marginTop="4dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="Forms: 0/4 — Edit..."
+              android:textColor="@color/accent_focus"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Gen 4 / Gen 5 Languages Section -->
+        <LinearLayout
+            android:id="@+id/llDexLanguages"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="Languages"
+              android:textColor="@color/text_secondary"
+              android:textSize="10sp"
+              android:textStyle="bold" />
+
+          <LinearLayout
+              android:id="@+id/llDexLangRow1"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="4dp"
+              android:orientation="horizontal" />
+
+          <LinearLayout
+              android:id="@+id/llDexLangRow2"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="4dp"
+              android:orientation="horizontal" />
+        </LinearLayout>
+      </LinearLayout>
+    </ScrollView>
+  </LinearLayout>
+
+  <!-- Compact Footer -->
+  <TextView
+      android:id="@+id/tvDexFooter"
+      android:layout_width="match_parent"
+      android:layout_height="18dp"
+      android:layout_marginTop="4dp"
+      android:ellipsize="end"
+      android:gravity="center_vertical"
+      android:maxLines="1"
+      android:text="Seen: 0/0 • Caught: 0/0 • A: Caught • X: Seen • Y: Batch • L1/R1: Filter • B: Hub"
+      android:textColor="@color/text_muted"
+      android:textSize="10sp" />
+</LinearLayout>

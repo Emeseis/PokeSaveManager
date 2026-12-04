@@ -1,6 +1,8 @@
 using PokeSaveManager.Core.Bank;
 using PokeSaveManager.Core.Editing;
+using PokeSaveManager.Core.Pokedex;
 using PokeSaveManager.Core.Saves;
+using PokeSaveManager.Core.Search;
 
 namespace PokeSaveManager.Android.Infrastructure;
 
@@ -9,12 +11,15 @@ public static class AppSessionHolder
     public static SaveDiscoveryService DiscoveryService { get; } = new();
     public static SaveBackupService BackupService { get; } = new();
     public static PokemonBankService BankService { get; } = new();
+    public static PokedexService PokedexService { get; } = new();
+    public static SearchService SearchService { get; } = new();
 
     public static SaveSession? CurrentSession { get; private set; }
     public static global::Android.Net.Uri? CurrentSafUri { get; private set; }
     public static int CurrentBoxIndex { get; set; }
     public static PokemonSlotRef? SelectedSlot { get; set; }
     public static IReadOnlyList<DiscoveredSave> LastDiscoveredSaves { get; set; } = [];
+    public static long? PendingBankFocusEntryId { get; set; }
 
     public static SaveSession? SecondarySession { get; private set; }
     public static global::Android.Net.Uri? SecondarySafUri { get; private set; }

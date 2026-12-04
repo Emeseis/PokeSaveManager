@@ -366,6 +366,106 @@ public sealed class PokemonBankService
         return new BankEntryDetail(summary, pkm);
     }
 
+    public IReadOnlyList<BankEntryDetail> QueryDetails(
+        ushort? species = null,
+        int? generation = null,
+        bool? isShiny = null,
+        bool? isEgg = null)
+    {
+        EnsureInitialized();
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+
+        var sb = new StringBuilder("""
+            SELECT id, species, form, gender, level, is_shiny, is_egg, generation,
+                   pkm_ext, nickname, ot_name, source_save, box_tag, added_utc, pkm_blob
+            FROM bank_entries
+            WHERE 1=1
+            """);
+
+        if (species is { } sp and > 0)
+        {
+            sb.Append(" AND species = $species");
+            cmd.Parameters.AddWithValue("$species", (int)sp);
+        }
+
+        if (generation is { } gen and >= 1 and <= 5)
+        {
+            sb.Append(" AND generation = $gen");
+            cmd.Parameters.AddWithValue("$gen", gen);
+        }
+
+        if (isShiny is { } shiny)
+        {
+            sb.Append(" AND is_shiny = $shiny");
+            cmd.Parameters.AddWithValue("$shiny", shiny ? 1 : 0);
+        }
+
+        if (isEgg is { } egg)
+        {
+            sb.Append(" AND is_egg = $egg");
+            cmd.Parameters.AddWithValue("$egg", egg ? 1 : 0);
+        }
+
+        sb.Append(" ORDER BY id DESC;");
+        cmd.CommandText = sb.ToString();
+
+        var speciesNames = GameInfo.Strings.specieslist;
+        var results = new List<BankEntryDetail>();
+
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var ext = reader.GetString(8);
+            var blob = (byte[])reader.GetValue(14);
+            if (!FileUtil.TryGetPKM(blob, out var pkm, ext) || pkm is null || pkm.Species == 0)
+            {
+                continue;
+            }
+
+            var rowSpecies = (ushort)reader.GetInt32(1);
+            var form = (byte)reader.GetInt32(2);
+            var gender = (byte)reader.GetInt32(3);
+            var level = (byte)reader.GetInt32(4);
+            var rowShiny = reader.GetInt32(5) != 0;
+            var rowEgg = reader.GetInt32(6) != 0;
+            var rowGen = reader.GetInt32(7);
+            var nickname = reader.GetString(9);
+            var otName = reader.GetString(10);
+            var sourceSave = reader.IsDBNull(11) ? null : reader.GetString(11);
+            var boxTag = reader.GetString(12);
+            var addedStr = reader.GetString(13);
+            var speciesName = rowSpecies < speciesNames.Length ? speciesNames[rowSpecies] : $"#{rowSpecies}";
+
+            if (!DateTimeOffset.TryParse(addedStr, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var addedUtc))
+            {
+                addedUtc = DateTimeOffset.UtcNow;
+            }
+
+            var summary = new BankEntrySummary(
+                Id: reader.GetInt64(0),
+                Species: rowSpecies,
+                SpeciesName: speciesName,
+                Form: form,
+                Gender: gender,
+                Level: level,
+                IsShiny: rowShiny,
+                IsEgg: rowEgg,
+                Generation: rowGen,
+                PkmExtension: ext,
+                Nickname: nickname,
+                OtName: otName,
+                SourceSave: sourceSave,
+                BoxTag: boxTag,
+                SpritePath: SpritePaths.GetPokemonSprite(pkm),
+                AddedUtc: addedUtc);
+
+            results.Add(new BankEntryDetail(summary, pkm));
+        }
+
+        return results;
+    }
+
     public void UpdateTag(long id, string newTag)
     {
         EnsureInitialized();

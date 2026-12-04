@@ -174,6 +174,7 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
             }
 
             UpdateUi();
+            FocusPendingEntryIfAny();
         }
         catch (Exception ex)
         {
@@ -182,6 +183,60 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
             {
                 Toast.MakeText(Context, $"Bank error: {ex.Message}", ToastLength.Long)?.Show();
             }
+        }
+    }
+
+    public void FocusPendingEntryIfAny()
+    {
+        if (!IsAdded || AppSessionHolder.PendingBankFocusEntryId is not { } targetId)
+        {
+            return;
+        }
+
+        var idx = -1;
+        for (var i = 0; i < _entries.Count; i++)
+        {
+            if (_entries[i].Id == targetId)
+            {
+                idx = i;
+                break;
+            }
+        }
+
+        if (idx < 0)
+        {
+            var hadFilters = !string.IsNullOrEmpty(_selectedTagFilter)
+                || _selectedGenFilter.HasValue
+                || _shinyOnly
+                || !string.IsNullOrEmpty(_searchText);
+            if (hadFilters)
+            {
+                _selectedTagFilter = null;
+                _selectedGenFilter = null;
+                _shinyOnly = false;
+                _searchText = string.Empty;
+                _ = ReloadBankAsync();
+            }
+            else
+            {
+                AppSessionHolder.PendingBankFocusEntryId = null;
+            }
+            return;
+        }
+
+        AppSessionHolder.PendingBankFocusEntryId = null;
+        _selectedEntry = _entries[idx];
+        UpdateUi();
+
+        if (_rvGrid is not null)
+        {
+            _rvGrid.ScrollToPosition(idx);
+            var targetPos = idx;
+            _rvGrid.Post(() =>
+            {
+                var vh = _rvGrid.FindViewHolderForAdapterPosition(targetPos);
+                vh?.ItemView?.RequestFocus();
+            });
         }
     }
 

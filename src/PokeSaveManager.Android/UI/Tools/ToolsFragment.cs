@@ -1,0 +1,264 @@
+using Android.OS;
+using Android.Util;
+using Android.Views;
+using Android.Widget;
+using AndroidX.RecyclerView.Widget;
+using PokeSaveManager.Android.Infrastructure;
+using PokeSaveManager.Core.Pokedex;
+using Fragment = AndroidX.Fragment.App.Fragment;
+
+namespace PokeSaveManager.Android.UI.Tools;
+
+public interface IToolSubScreenHost
+{
+    void ReturnToHub();
+}
+
+public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreenHost
+{
+    private const string LogTag = "PokeSaveManager";
+    private const string ChildFragmentTag = "active_tool_child";
+
+    private LinearLayout? _llHubContainer;
+    private TextView? _tvContextBadge;
+    private RecyclerView? _rvGrid;
+    private FrameLayout? _flChildContainer;
+
+    private ToolsHubAdapter? _adapter;
+    private ToolId? _activeTool;
+    private ToolId _lastOpenedTool = ToolId.Pokedex;
+
+    public override View? OnCreateView(
+        LayoutInflater inflater,
+        ViewGroup? container,
+        Bundle? savedInstanceState) =>
+        inflater.Inflate(Resource.Layout.fragment_tools_hub, container, false);
+
+    public override void OnViewCreated(View view, Bundle? savedInstanceState)
+    {
+        base.OnViewCreated(view, savedInstanceState);
+
+        _llHubContainer = view.FindViewById<LinearLayout>(Resource.Id.llToolsHubContainer);
+        _tvContextBadge = view.FindViewById<TextView>(Resource.Id.tvToolsContextBadge);
+        _rvGrid = view.FindViewById<RecyclerView>(Resource.Id.rvToolsGrid);
+        _flChildContainer = view.FindViewById<FrameLayout>(Resource.Id.flToolsChildContainer);
+
+        _adapter = new ToolsHubAdapter(OnToolCardClicked);
+        if (_rvGrid is not null && Context is not null)
+        {
+            _rvGrid.SetLayoutManager(new GridLayoutManager(Context, 2));
+            _rvGrid.SetItemAnimator(null);
+            _rvGrid.SetAdapter(_adapter);
+        }
+
+        AppSessionHolder.SessionStateChanged += OnSessionStateChanged;
+        RefreshHub();
+    }
+
+    public override void OnHiddenChanged(bool hidden)
+    {
+        base.OnHiddenChanged(hidden);
+        if (!hidden && _activeTool is null)
+        {
+            RefreshHub();
+            FocusHubCard(_lastOpenedTool);
+        }
+    }
+
+    public override void OnDestroyView()
+    {
+        AppSessionHolder.SessionStateChanged -= OnSessionStateChanged;
+        base.OnDestroyView();
+    }
+
+    public bool HandleGamepadKey(Keycode keyCode)
+    {
+        if (_activeTool is null)
+        {
+            return false;
+        }
+
+        var child = ChildFragmentManager.FindFragmentByTag(ChildFragmentTag);
+        if (child is IGamepadKeyHandler childHandler && childHandler.HandleGamepadKey(keyCode))
+        {
+            return true;
+        }
+
+        if (GamepadInputHelper.IsCancel(keyCode))
+        {
+            ReturnToHub();
+            return true;
+        }
+
+        return false;
+    }
+
+    public void ReturnToHub()
+    {
+        if (!IsAdded)
+        {
+            return;
+        }
+
+        var child = ChildFragmentManager.FindFragmentByTag(ChildFragmentTag);
+        if (child is not null)
+        {
+            ChildFragmentManager.BeginTransaction()
+                .Remove(child)
+                .CommitNowAllowingStateLoss();
+        }
+
+        _activeTool = null;
+        if (_flChildContainer is not null) _flChildContainer.Visibility = ViewStates.Gone;
+        if (_llHubContainer is not null) _llHubContainer.Visibility = ViewStates.Visible;
+
+        RefreshHub();
+        FocusHubCard(_lastOpenedTool);
+    }
+
+    private void OnSessionStateChanged()
+    {
+        if (!IsAdded)
+        {
+            return;
+        }
+
+        if (_activeTool == ToolId.Pokedex && AppSessionHolder.CurrentSession is null)
+        {
+            ReturnToHub();
+            return;
+        }
+
+        RefreshHub();
+    }
+
+    private void OnToolCardClicked(ToolHubItem item)
+    {
+        if (!item.IsAvailable)
+        {
+            if (Context is not null)
+            {
+                Toast.MakeText(
+                    Context,
+                    item.UnavailableReason ?? "This tool is not available for the current save.",
+                    ToastLength.Short)?.Show();
+            }
+            return;
+        }
+
+        OpenTool(item.Id);
+    }
+
+    private void OpenTool(ToolId toolId)
+    {
+        if (!IsAdded)
+        {
+            return;
+        }
+
+        _lastOpenedTool = toolId;
+        _activeTool = toolId;
+
+        Fragment target = toolId switch
+        {
+            ToolId.Pokedex => new PokedexFragment(),
+            _ => new AdvancedSearchFragment(),
+        };
+
+        if (_llHubContainer is not null) _llHubContainer.Visibility = ViewStates.Gone;
+        if (_flChildContainer is not null) _flChildContainer.Visibility = ViewStates.Visible;
+
+        ChildFragmentManager.BeginTransaction()
+            .Replace(Resource.Id.flToolsChildContainer, target, ChildFragmentTag)
+            .CommitNowAllowingStateLoss();
+
+        Log.Info(LogTag, $"Opened tool: {toolId}");
+    }
+
+    private void RefreshHub()
+    {
+        if (!IsAdded)
+        {
+            return;
+        }
+
+        var session = AppSessionHolder.CurrentSession;
+        var bankCount = 0;
+        try
+        {
+            bankCount = AppSessionHolder.BankService.GetTotalCount();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn(LogTag, $"Could not read Bank count for Tools Hub: {ex.Message}");
+        }
+
+        if (_tvContextBadge is not null)
+        {
+            _tvContextBadge.Text = session is not null
+                ? $"{session.GetShortSaveBadge()} • Bank: {bankCount}"
+                : $"No save open • Bank: {bankCount} (save tools disabled)";
+        }
+
+        var items = new List<ToolHubItem>(2);
+
+        // 1. Pokédex Editor
+        if (session is null)
+        {
+            items.Add(new ToolHubItem(
+                Id: ToolId.Pokedex,
+                Title: GetString(Resource.String.tool_pokedex_title),
+                Description: "Edit Seen/Caught flags, Unown/Spinda PIDs, forms, gender, shiny, languages, and batch actions.",
+                StatusBadge: "Needs Save",
+                MetaLine: "Open a save in Saves tab first",
+                IsAvailable: false,
+                BadgeColorRes: Resource.Color.text_muted,
+                UnavailableReason: "Open a save in the Saves tab to edit the Pokédex."));
+        }
+        else
+        {
+            var caps = AppSessionHolder.PokedexService.GetCapabilities(session.SaveFile);
+            var supported = caps.Mode != PokedexGenerationMode.Unsupported;
+            items.Add(new ToolHubItem(
+                Id: ToolId.Pokedex,
+                Title: GetString(Resource.String.tool_pokedex_title),
+                Description: "Edit Seen/Caught flags, Unown/Spinda PIDs, forms, gender, shiny, languages, and batch actions.",
+                StatusBadge: supported ? $"Gen {session.SaveFile.Generation}" : "Unsupported",
+                MetaLine: supported
+                    ? $"Seen {session.SaveFile.SeenCount}/{caps.MaxSpecies} • Caught {session.SaveFile.CaughtCount}/{caps.MaxSpecies}"
+                    : caps.ModeSummary,
+                IsAvailable: supported,
+                BadgeColorRes: supported ? Resource.Color.status_legal : Resource.Color.status_illegal,
+                UnavailableReason: supported ? null : "This save file does not expose a supported Pokédex."));
+        }
+
+        // 2. Advanced Search
+        items.Add(new ToolHubItem(
+            Id: ToolId.AdvancedSearch,
+            Title: GetString(Resource.String.tool_search_title),
+            Description: "Filter by species, IVs/DVs, shiny, moves, ability, nature, held item, generation, and legality.",
+            StatusBadge: session is not null ? "All Scopes" : "Bank Only",
+            MetaLine: session is not null
+                ? $"Party • Boxes • Bank ({bankCount})"
+                : $"Bank ({bankCount} stored) • Open save for Party/Boxes",
+            IsAvailable: true,
+            BadgeColorRes: session is not null ? Resource.Color.status_legal : Resource.Color.status_fishy));
+
+        _adapter?.SubmitList(items);
+    }
+
+    private void FocusHubCard(ToolId toolId)
+    {
+        if (_rvGrid is null || _adapter is null)
+        {
+            return;
+        }
+
+        var idx = Math.Max(0, _adapter.IndexOf(toolId));
+        _rvGrid.Post(() =>
+        {
+            var vh = _rvGrid.FindViewHolderForAdapterPosition(idx);
+            vh?.ItemView?.RequestFocus();
+        });
+    }
+}

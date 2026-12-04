@@ -8,5 +8,9 @@
   <string name="tab_bank">Bank</string>
   <string name="tab_trade">Trade</string>
   <string name="tab_legality">Legal</string>
+  <string name="tab_tools">Tools</string>
   <string name="action_save">Save</string>
+  <string name="tools_hub_title">Tools Hub</string>
+  <string name="tool_pokedex_title">Pokédex Editor</string>
+  <string name="tool_search_title">Advanced Search</string>
 </resources>

@@ -16,8 +16,10 @@ using PokeSaveManager.Android.UI.Bank;
 using PokeSaveManager.Android.UI.LegalityReport;
 using PokeSaveManager.Android.UI.PartyBox;
 using PokeSaveManager.Android.UI.Saves;
+using PokeSaveManager.Android.UI.Tools;
 using PokeSaveManager.Android.UI.Trade;
 using PokeSaveManager.Android.UI.Trainer;
+using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Runtime;
 using PokeSaveManager.Core.Saves;
 using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
@@ -42,7 +44,7 @@ public sealed class MainActivity : AppCompatActivity
     private const string LogTag = "PokeSaveManager";
     private const int RequestOpenSafDocument = 1001;
     private const int RequestOpenSafDocumentSecondary = 1002;
-    private const int TabCount = 7;
+    private const int TabCount = 8;
     private const string KeyActiveTabIndex = "active_tab_index";
 
     private TextView? _tvGenBadge;
@@ -54,6 +56,7 @@ public sealed class MainActivity : AppCompatActivity
     private TextView? _btnTabBank;
     private TextView? _btnTabTrade;
     private TextView? _btnTabLegality;
+    private TextView? _btnTabTools;
     private TextView? _btnSave;
 
     private int _activeTabIndex;
@@ -69,7 +72,7 @@ public sealed class MainActivity : AppCompatActivity
     {
         base.OnCreate(savedInstanceState);
         SetContentView(Resource.Layout.activity_main);
-        OnBackPressedDispatcher.AddCallback(this, new ExitBackPressedCallback(RequestExitConfirmation));
+        OnBackPressedDispatcher.AddCallback(this, new ExitBackPressedCallback(HandleSystemBackPressed));
 
         var snapshot = PkhexRuntimeInfo.EnsureInitialized();
         Log.Info(
@@ -85,6 +88,7 @@ public sealed class MainActivity : AppCompatActivity
         _btnTabBank = FindViewById<TextView>(Resource.Id.btnTabBank);
         _btnTabTrade = FindViewById<TextView>(Resource.Id.btnTabTrade);
         _btnTabLegality = FindViewById<TextView>(Resource.Id.btnTabLegality);
+        _btnTabTools = FindViewById<TextView>(Resource.Id.btnTabTools);
         _btnSave = FindViewById<TextView>(Resource.Id.btnSave);
         _flLoadingOverlay = FindViewById<FrameLayout>(Resource.Id.flLoadingOverlay);
         _tvLoadingMessage = FindViewById<TextView>(Resource.Id.tvLoadingMessage);
@@ -96,6 +100,7 @@ public sealed class MainActivity : AppCompatActivity
         if (_btnTabBank is not null) _btnTabBank.Click += (_, _) => ShowTab(4);
         if (_btnTabTrade is not null) _btnTabTrade.Click += (_, _) => ShowTab(5);
         if (_btnTabLegality is not null) _btnTabLegality.Click += (_, _) => ShowTab(6);
+        if (_btnTabTools is not null) _btnTabTools.Click += (_, _) => ShowTab(7);
         if (_btnSave is not null) _btnSave.Click += (_, _) => _ = SaveCurrentSessionAsync();
 
         AppSessionHolder.SessionStateChanged += UpdateTopBar;
@@ -161,7 +166,8 @@ public sealed class MainActivity : AppCompatActivity
                 3 => new BagFragment(),
                 4 => new BankFragment(),
                 5 => new TradeFragment(),
-                _ => new LegalityReportFragment(),
+                6 => new LegalityReportFragment(),
+                _ => new ToolsFragment(),
             };
             tx.Add(Resource.Id.fragmentContainer, target, tag);
         }
@@ -172,6 +178,26 @@ public sealed class MainActivity : AppCompatActivity
 
         _activeFragment = target;
         tx.CommitNowAllowingStateLoss();
+    }
+
+    public void NavigateToBankEntry(long entryId)
+    {
+        AppSessionHolder.PendingBankFocusEntryId = entryId;
+        ShowTab(4);
+        if (_activeFragment is BankFragment bankFragment)
+        {
+            bankFragment.FocusPendingEntryIfAny();
+        }
+    }
+
+    public void NavigateToSlot(PokemonSlotRef slot)
+    {
+        AppSessionHolder.SelectedSlot = slot;
+        if (slot.IsBox)
+        {
+            AppSessionHolder.CurrentBoxIndex = slot.BoxIndex;
+        }
+        ShowTab(1);
     }
 
     public void OpenSafFilePicker()
@@ -249,14 +275,14 @@ public sealed class MainActivity : AppCompatActivity
         }
 
         if (GamepadInputHelper.IsTabPrev(keyCode) ||
-            (_activeTabIndex is 0 or 2 or 6 && GamepadInputHelper.IsBoxPrev(keyCode)))
+            (_activeTabIndex is 0 or 2 or 6 or 7 && GamepadInputHelper.IsBoxPrev(keyCode)))
         {
             ShowTab((_activeTabIndex + TabCount - 1) % TabCount);
             return true;
         }
 
         if (GamepadInputHelper.IsTabNext(keyCode) ||
-            (_activeTabIndex is 0 or 2 or 6 && GamepadInputHelper.IsBoxNext(keyCode)))
+            (_activeTabIndex is 0 or 2 or 6 or 7 && GamepadInputHelper.IsBoxNext(keyCode)))
         {
             ShowTab((_activeTabIndex + 1) % TabCount);
             return true;
@@ -275,6 +301,21 @@ public sealed class MainActivity : AppCompatActivity
         }
 
         return base.OnKeyDown(keyCode, e);
+    }
+
+    private void HandleSystemBackPressed()
+    {
+        if (IsLoadingOverlayVisible)
+        {
+            return;
+        }
+
+        if (_activeFragment is IGamepadKeyHandler handler && handler.HandleGamepadKey(Keycode.Back))
+        {
+            return;
+        }
+
+        RequestExitConfirmation();
     }
 
     private void RequestExitConfirmation()
@@ -341,6 +382,7 @@ public sealed class MainActivity : AppCompatActivity
         SetTabVisual(_btnTabBank, _activeTabIndex == 4);
         SetTabVisual(_btnTabTrade, _activeTabIndex == 5);
         SetTabVisual(_btnTabLegality, _activeTabIndex == 6);
+        SetTabVisual(_btnTabTools, _activeTabIndex == 7);
     }
 
     private void SetTabVisual(TextView? tab, bool isActive)
