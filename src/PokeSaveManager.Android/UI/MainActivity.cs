@@ -11,9 +11,13 @@ using AndroidX.AppCompat.App;
 using AndroidX.Core.Content;
 using PKHeX.Core;
 using PokeSaveManager.Android.Infrastructure;
+using PokeSaveManager.Android.UI.Bag;
+using PokeSaveManager.Android.UI.Bank;
 using PokeSaveManager.Android.UI.LegalityReport;
 using PokeSaveManager.Android.UI.PartyBox;
 using PokeSaveManager.Android.UI.Saves;
+using PokeSaveManager.Android.UI.Trade;
+using PokeSaveManager.Android.UI.Trainer;
 using PokeSaveManager.Core.Runtime;
 using PokeSaveManager.Core.Saves;
 using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
@@ -37,12 +41,18 @@ public sealed class MainActivity : AppCompatActivity
 {
     private const string LogTag = "PokeSaveManager";
     private const int RequestOpenSafDocument = 1001;
+    private const int RequestOpenSafDocumentSecondary = 1002;
+    private const int TabCount = 7;
     private const string KeyActiveTabIndex = "active_tab_index";
 
     private TextView? _tvGenBadge;
     private TextView? _tvDirtyIndicator;
     private TextView? _btnTabSaves;
     private TextView? _btnTabPartyBox;
+    private TextView? _btnTabTrainer;
+    private TextView? _btnTabBag;
+    private TextView? _btnTabBank;
+    private TextView? _btnTabTrade;
     private TextView? _btnTabLegality;
     private TextView? _btnSave;
 
@@ -70,6 +80,10 @@ public sealed class MainActivity : AppCompatActivity
         _tvDirtyIndicator = FindViewById<TextView>(Resource.Id.tvDirtyIndicator);
         _btnTabSaves = FindViewById<TextView>(Resource.Id.btnTabSaves);
         _btnTabPartyBox = FindViewById<TextView>(Resource.Id.btnTabPartyBox);
+        _btnTabTrainer = FindViewById<TextView>(Resource.Id.btnTabTrainer);
+        _btnTabBag = FindViewById<TextView>(Resource.Id.btnTabBag);
+        _btnTabBank = FindViewById<TextView>(Resource.Id.btnTabBank);
+        _btnTabTrade = FindViewById<TextView>(Resource.Id.btnTabTrade);
         _btnTabLegality = FindViewById<TextView>(Resource.Id.btnTabLegality);
         _btnSave = FindViewById<TextView>(Resource.Id.btnSave);
         _flLoadingOverlay = FindViewById<FrameLayout>(Resource.Id.flLoadingOverlay);
@@ -77,7 +91,11 @@ public sealed class MainActivity : AppCompatActivity
 
         if (_btnTabSaves is not null) _btnTabSaves.Click += (_, _) => ShowTab(0);
         if (_btnTabPartyBox is not null) _btnTabPartyBox.Click += (_, _) => ShowTab(1);
-        if (_btnTabLegality is not null) _btnTabLegality.Click += (_, _) => ShowTab(2);
+        if (_btnTabTrainer is not null) _btnTabTrainer.Click += (_, _) => ShowTab(2);
+        if (_btnTabBag is not null) _btnTabBag.Click += (_, _) => ShowTab(3);
+        if (_btnTabBank is not null) _btnTabBank.Click += (_, _) => ShowTab(4);
+        if (_btnTabTrade is not null) _btnTabTrade.Click += (_, _) => ShowTab(5);
+        if (_btnTabLegality is not null) _btnTabLegality.Click += (_, _) => ShowTab(6);
         if (_btnSave is not null) _btnSave.Click += (_, _) => _ = SaveCurrentSessionAsync();
 
         AppSessionHolder.SessionStateChanged += UpdateTopBar;
@@ -89,7 +107,7 @@ public sealed class MainActivity : AppCompatActivity
         }
         else
         {
-            _activeTabIndex = Math.Clamp(savedInstanceState.GetInt(KeyActiveTabIndex, 0), 0, 2);
+            _activeTabIndex = Math.Clamp(savedInstanceState.GetInt(KeyActiveTabIndex, 0), 0, TabCount - 1);
             _activeFragment = SupportFragmentManager.FindFragmentByTag($"tab_{_activeTabIndex}")
                 ?? SupportFragmentManager.FindFragmentById(Resource.Id.fragmentContainer);
             UpdateTabAppearance();
@@ -121,7 +139,7 @@ public sealed class MainActivity : AppCompatActivity
 
     public void ShowTab(int index)
     {
-        _activeTabIndex = Math.Clamp(index, 0, 2);
+        _activeTabIndex = Math.Clamp(index, 0, TabCount - 1);
         UpdateTabAppearance();
 
         var tag = $"tab_{_activeTabIndex}";
@@ -139,6 +157,10 @@ public sealed class MainActivity : AppCompatActivity
             {
                 0 => new SavesFragment(),
                 1 => new PartyBoxFragment(),
+                2 => new TrainerFragment(),
+                3 => new BagFragment(),
+                4 => new BankFragment(),
+                5 => new TradeFragment(),
                 _ => new LegalityReportFragment(),
             };
             tx.Add(Resource.Id.fragmentContainer, target, tag);
@@ -161,12 +183,28 @@ public sealed class MainActivity : AppCompatActivity
         StartActivityForResult(intent, RequestOpenSafDocument);
     }
 
+    public void OpenSecondarySafFilePicker()
+    {
+        var intent = new Intent(Intent.ActionOpenDocument);
+        intent.AddCategory(Intent.CategoryOpenable);
+        intent.SetType("*/*");
+        intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
+        StartActivityForResult(intent, RequestOpenSafDocumentSecondary);
+    }
+
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
-        if (requestCode == RequestOpenSafDocument && resultCode == Result.Ok && data?.Data is { } uri)
+        if (resultCode == Result.Ok && data?.Data is { } uri)
         {
-            _ = OpenFromSafUriAsync(uri);
+            if (requestCode == RequestOpenSafDocument)
+            {
+                _ = OpenFromSafUriAsync(uri, isSecondary: false);
+            }
+            else if (requestCode == RequestOpenSafDocumentSecondary)
+            {
+                _ = OpenFromSafUriAsync(uri, isSecondary: true);
+            }
         }
     }
 
@@ -211,16 +249,16 @@ public sealed class MainActivity : AppCompatActivity
         }
 
         if (GamepadInputHelper.IsTabPrev(keyCode) ||
-            (_activeTabIndex != 1 && GamepadInputHelper.IsBoxPrev(keyCode)))
+            (_activeTabIndex is 0 or 2 or 6 && GamepadInputHelper.IsBoxPrev(keyCode)))
         {
-            ShowTab((_activeTabIndex + 2) % 3);
+            ShowTab((_activeTabIndex + TabCount - 1) % TabCount);
             return true;
         }
 
         if (GamepadInputHelper.IsTabNext(keyCode) ||
-            (_activeTabIndex != 1 && GamepadInputHelper.IsBoxNext(keyCode)))
+            (_activeTabIndex is 0 or 2 or 6 && GamepadInputHelper.IsBoxNext(keyCode)))
         {
-            ShowTab((_activeTabIndex + 1) % 3);
+            ShowTab((_activeTabIndex + 1) % TabCount);
             return true;
         }
 
@@ -246,7 +284,8 @@ public sealed class MainActivity : AppCompatActivity
             return;
         }
 
-        var hasUnsaved = AppSessionHolder.CurrentSession?.IsDirty == true;
+        var hasUnsaved = AppSessionHolder.CurrentSession?.IsDirty == true
+            || AppSessionHolder.SecondarySession?.IsDirty == true;
         var title = hasUnsaved ? "Exit without saving?" : "Close PokéSaveManager?";
         var message = hasUnsaved
             ? "There are unsaved changes in the open save. Do you really want to close PokéSaveManager?"
@@ -297,7 +336,11 @@ public sealed class MainActivity : AppCompatActivity
     {
         SetTabVisual(_btnTabSaves, _activeTabIndex == 0);
         SetTabVisual(_btnTabPartyBox, _activeTabIndex == 1);
-        SetTabVisual(_btnTabLegality, _activeTabIndex == 2);
+        SetTabVisual(_btnTabTrainer, _activeTabIndex == 2);
+        SetTabVisual(_btnTabBag, _activeTabIndex == 3);
+        SetTabVisual(_btnTabBank, _activeTabIndex == 4);
+        SetTabVisual(_btnTabTrade, _activeTabIndex == 5);
+        SetTabVisual(_btnTabLegality, _activeTabIndex == 6);
     }
 
     private void SetTabVisual(TextView? tab, bool isActive)
@@ -314,9 +357,9 @@ public sealed class MainActivity : AppCompatActivity
         tab.SetTextColor(new Color(ContextCompat.GetColor(this, colorId)));
     }
 
-    private async Task OpenFromSafUriAsync(global::Android.Net.Uri uri)
+    private async Task OpenFromSafUriAsync(global::Android.Net.Uri uri, bool isSecondary)
     {
-        SetLoadingOverlay(true, "Loading save...");
+        SetLoadingOverlay(true, isSecondary ? "Loading Save B..." : "Loading save...");
         try
         {
             try
@@ -348,17 +391,28 @@ public sealed class MainActivity : AppCompatActivity
             var session = await Task.Run(() =>
             {
                 var opened = SaveSession.OpenFromBytes(bytes, fileName);
-                opened.ApplyParseSettings();
-                var firstPkm = opened.GetPartySlot(0);
-                if (firstPkm.Species > 0)
+                if (!isSecondary)
                 {
-                    _ = new LegalityAnalysis(firstPkm);
+                    opened.ApplyParseSettings();
+                    var firstPkm = opened.GetPartySlot(0);
+                    if (firstPkm.Species > 0)
+                    {
+                        _ = new LegalityAnalysis(firstPkm);
+                    }
                 }
 
                 return opened;
             });
-            AppSessionHolder.SetSession(session, uri);
-            ShowTab(1);
+
+            if (isSecondary)
+            {
+                AppSessionHolder.SetSecondarySession(session, uri);
+            }
+            else
+            {
+                AppSessionHolder.SetSession(session, uri);
+                ShowTab(1);
+            }
         }
         catch (Exception ex)
         {

@@ -1,3 +1,4 @@
+using PokeSaveManager.Core.Bank;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Saves;
 
@@ -7,6 +8,7 @@ public static class AppSessionHolder
 {
     public static SaveDiscoveryService DiscoveryService { get; } = new();
     public static SaveBackupService BackupService { get; } = new();
+    public static PokemonBankService BankService { get; } = new();
 
     public static SaveSession? CurrentSession { get; private set; }
     public static global::Android.Net.Uri? CurrentSafUri { get; private set; }
@@ -14,11 +16,17 @@ public static class AppSessionHolder
     public static PokemonSlotRef? SelectedSlot { get; set; }
     public static IReadOnlyList<DiscoveredSave> LastDiscoveredSaves { get; set; } = [];
 
+    public static SaveSession? SecondarySession { get; private set; }
+    public static global::Android.Net.Uri? SecondarySafUri { get; private set; }
+    public static int SecondaryBoxIndex { get; set; }
+    public static PokemonSlotRef? SecondarySelectedSlot { get; set; }
+
     public static PokemonEditorModel? ActiveEditor { get; private set; }
     public static PokemonSlotRef? ActiveEditorSlot { get; private set; }
     public static bool IsBusyMutatingSession { get; set; }
 
     public static event Action? SessionStateChanged;
+    public static event Action? SecondarySessionStateChanged;
     public static event Action? EditorPokemonChanged;
 
     public static void SetSession(SaveSession session, global::Android.Net.Uri? safUri = null)
@@ -36,6 +44,29 @@ public static class AppSessionHolder
         NotifySessionStateChanged();
     }
 
+    public static void SetSecondarySession(SaveSession session, global::Android.Net.Uri? safUri = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        SecondarySession = session;
+        SecondarySafUri = safUri;
+        SecondaryBoxIndex = 0;
+        SecondarySelectedSlot = session.PartyCount > 0
+            ? PokemonSlotRef.Party(0)
+            : PokemonSlotRef.Box(0, 0);
+
+        NotifySecondarySessionStateChanged();
+    }
+
+    public static void ClearSecondarySession()
+    {
+        SecondarySession = null;
+        SecondarySafUri = null;
+        SecondaryBoxIndex = 0;
+        SecondarySelectedSlot = null;
+        NotifySecondarySessionStateChanged();
+    }
+
     public static void BeginEdit(SaveSession session, PokemonSlotRef slot)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -50,6 +81,8 @@ public static class AppSessionHolder
     }
 
     public static void NotifySessionStateChanged() => SessionStateChanged?.Invoke();
+
+    public static void NotifySecondarySessionStateChanged() => SecondarySessionStateChanged?.Invoke();
 
     public static void NotifyEditorPokemonChanged() => EditorPokemonChanged?.Invoke();
 }

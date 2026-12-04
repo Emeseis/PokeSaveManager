@@ -222,6 +222,31 @@ public sealed class SaveSession
         return true;
     }
 
+    public bool TryFindFirstEmptyBoxSlot(int preferredBox, out PokemonSlotRef destination)
+    {
+        destination = default;
+        if (BoxCount <= 0)
+        {
+            return false;
+        }
+
+        var startBox = Math.Clamp(preferredBox, 0, BoxCount - 1);
+        for (var offset = 0; offset < BoxCount; offset++)
+        {
+            var box = (startBox + offset) % BoxCount;
+            for (var s = 0; s < BoxSlotCount; s++)
+            {
+                if (GetBoxSlot(box, s).Species == 0)
+                {
+                    destination = PokemonSlotRef.Box(box, s);
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public bool TryCloneToEmptyBoxSlot(
         PokemonSlotRef source,
         int preferredBox,
@@ -243,27 +268,16 @@ public sealed class SaveSession
             return false;
         }
 
-        var startBox = Math.Clamp(preferredBox, 0, BoxCount - 1);
-        for (var offset = 0; offset < BoxCount; offset++)
+        if (!TryFindFirstEmptyBoxSlot(preferredBox, out destination))
         {
-            var box = (startBox + offset) % BoxCount;
-            for (var s = 0; s < BoxSlotCount; s++)
-            {
-                if (GetBoxSlot(box, s).Species != 0)
-                {
-                    continue;
-                }
-
-                var clone = sourcePkm.Clone();
-                SetBoxSlot(box, s, clone, EntityImportSettings.None);
-                destination = PokemonSlotRef.Box(box, s);
-                error = null;
-                return true;
-            }
+            error = "All Boxes are full.";
+            return false;
         }
 
-        error = "All Boxes are full.";
-        return false;
+        var clone = sourcePkm.Clone();
+        SetBoxSlot(destination.BoxIndex, destination.SlotIndex, clone, EntityImportSettings.None);
+        error = null;
+        return true;
     }
 
     public bool TryDeleteSlot(
@@ -360,6 +374,13 @@ public sealed class SaveSession
         }
 
         return bytes;
+    }
+
+    public void MarkDirty()
+    {
+        SaveFile.State.Edited = true;
+        IsDirty = true;
+        Revision++;
     }
 
     public void MarkClean() => IsDirty = false;

@@ -9,38 +9,38 @@
       android:background="@color/bg_primary"
       android:orientation="vertical">
 
-  <!-- Barra Superior Fixa (40dp) -->
+  <!-- Fixed Top Bar (40dp) -->
   <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="40dp"
       android:background="@color/bg_surface"
       android:gravity="center_vertical"
       android:orientation="horizontal"
-      android:paddingStart="8dp"
-      android:paddingEnd="8dp">
+      android:paddingStart="6dp"
+      android:paddingEnd="6dp">
 
     <TextView
         android:id="@+id/tvGenBadge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_tab_inactive"
-        android:maxWidth="138dp"
+        android:maxWidth="96dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:paddingStart="6dp"
+        android:paddingStart="5dp"
         android:paddingTop="2dp"
-        android:paddingEnd="6dp"
+        android:paddingEnd="5dp"
         android:paddingBottom="2dp"
         android:text="No save"
         android:textColor="@color/accent_focus"
-        android:textSize="11sp"
+        android:textSize="10sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/tvDirtyIndicator"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="4dp"
+        android:layout_marginStart="2dp"
         android:text="*"
         android:textColor="@color/status_fishy"
         android:textSize="14sp"
@@ -50,8 +50,8 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_marginStart="6dp"
-        android:layout_marginEnd="6dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
         android:layout_weight="1"
         android:gravity="center"
         android:orientation="horizontal">
@@ -60,32 +60,96 @@
           android:id="@+id/btnTabSaves"
           android:layout_width="wrap_content"
           android:layout_height="28dp"
-          android:layout_marginEnd="6dp"
+          android:layout_marginEnd="3dp"
           android:background="@drawable/bg_tab_active"
           android:clickable="true"
           android:focusable="true"
           android:gravity="center"
-          android:paddingStart="10dp"
-          android:paddingEnd="10dp"
+          android:paddingStart="6dp"
+          android:paddingEnd="6dp"
           android:text="@string/tab_saves"
           android:textColor="@color/accent_focus"
-          android:textSize="12sp"
+          android:textSize="11sp"
           android:textStyle="bold" />
 
       <TextView
           android:id="@+id/btnTabPartyBox"
           android:layout_width="wrap_content"
           android:layout_height="28dp"
-          android:layout_marginEnd="6dp"
+          android:layout_marginEnd="3dp"
           android:background="@drawable/bg_tab_inactive"
           android:clickable="true"
           android:focusable="true"
           android:gravity="center"
-          android:paddingStart="10dp"
-          android:paddingEnd="10dp"
+          android:paddingStart="6dp"
+          android:paddingEnd="6dp"
           android:text="@string/tab_party_box"
           android:textColor="@color/text_secondary"
-          android:textSize="12sp"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/btnTabTrainer"
+          android:layout_width="wrap_content"
+          android:layout_height="28dp"
+          android:layout_marginEnd="3dp"
+          android:background="@drawable/bg_tab_inactive"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:paddingStart="6dp"
+          android:paddingEnd="6dp"
+          android:text="@string/tab_trainer"
+          android:textColor="@color/text_secondary"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/btnTabBag"
+          android:layout_width="wrap_content"
+          android:layout_height="28dp"
+          android:layout_marginEnd="3dp"
+          android:background="@drawable/bg_tab_inactive"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:paddingStart="6dp"
+          android:paddingEnd="6dp"
+          android:text="@string/tab_bag"
+          android:textColor="@color/text_secondary"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/btnTabBank"
+          android:layout_width="wrap_content"
+          android:layout_height="28dp"
+          android:layout_marginEnd="3dp"
+          android:background="@drawable/bg_tab_inactive"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:paddingStart="6dp"
+          android:paddingEnd="6dp"
+          android:text="@string/tab_bank"
+          android:textColor="@color/text_secondary"
+          android:textSize="11sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/btnTabTrade"
+          android:layout_width="wrap_content"
+          android:layout_height="28dp"
+          android:layout_marginEnd="3dp"
+          android:background="@drawable/bg_tab_inactive"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:paddingStart="6dp"
+          android:paddingEnd="6dp"
+          android:text="@string/tab_trade"
+          android:textColor="@color/text_secondary"
+          android:textSize="11sp"
           android:textStyle="bold" />
 
       <TextView
@@ -96,11 +160,11 @@
           android:clickable="true"
           android:focusable="true"
           android:gravity="center"
-          android:paddingStart="10dp"
-          android:paddingEnd="10dp"
+          android:paddingStart="6dp"
+          android:paddingEnd="6dp"
           android:text="@string/tab_legality"
           android:textColor="@color/text_secondary"
-          android:textSize="12sp"
+          android:textSize="11sp"
           android:textStyle="bold" />
     </LinearLayout>
 
@@ -114,8 +178,8 @@
         android:enabled="false"
         android:focusable="true"
         android:gravity="center"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
         android:text="@string/action_save"
         android:textColor="@color/text_muted"
         android:textSize="11sp"

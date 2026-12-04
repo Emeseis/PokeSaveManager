@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+  <TextView
+      android:id="@+id/tvTradeConfirmSummary"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textColor="@color/text_primary"
+      android:textSize="12sp" />
+
+  <CheckBox
+      android:id="@+id/cbTradeEvoA"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="6dp"
+      android:checked="true"
+      android:textColor="@color/accent_focus"
+      android:textSize="11sp"
+      android:visibility="gone" />
+
+  <CheckBox
+      android:id="@+id/cbTradeEvoB"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="4dp"
+      android:checked="true"
+      android:textColor="@color/accent_focus"
+      android:textSize="11sp"
+      android:visibility="gone" />
+
+  <TextView
+      android:id="@+id/tvTradeConfirmWarnings"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="6dp"
+      android:textColor="@color/status_fishy"
+      android:textSize="11sp"
+      android:visibility="gone" />
+</LinearLayout>

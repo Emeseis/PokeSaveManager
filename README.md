@@ -34,6 +34,15 @@ Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspi
 - **Save-Wide Legality Report & Auto-Legalize:**
   - Scans Party and all Boxes in the background with progress/cancellation and clickable `Legal` / `Fishy` / `Illegal` filters.
   - Provides one-tap Quick Fixes (`Moves`, `Ball`, `Met Location`, `Ribbons`), individual and batch **Auto-Legalize** (`preserve-details` surgical/encounter repair with `rebuild` fallback), and a field-by-field `Diff` summary dialog.
+- **Trainer Info & Gym Badges (`Trainer` tab):**
+  - Edit OT Name, Gender, TID, SID (with read-only TSV), Rival Name, Money, Coins, Battle Frontier / Battle Subway BP, Pokéathlon Points, and Playtime (`HH:MM:SS` + Reset), with optional automatic sync of OT/TID/SID/Gender to owned Pokémon.
+  - Toggle 8-badge (Kanto, Hoenn, Sinnoh, Unova BW/B2W2) and 16-badge (Johto + Kanto in GSC/HGSS) layouts with pixel-art badge sprites.
+- **Bag / Items Editor (`Bag` tab):**
+  - Browse every pouch across Gen 1–5 with pixel-art item sprites, fast `-10/-1/+1/+10` & exact numeric quantity edits, searchable Add Item picker, sorting (`Name` / `Count` / `Index`), and Key Items safeguards.
+- **Local Pokémon Bank (`Bank` tab — SQLite):**
+  - Persistent offline SQLite database (`/storage/emulated/0/PokeSaveManager/bank.db`) with WAL mode, SHA-256 duplicate detection, custom Box tags, generation/shiny/text filtering, direct Deposit/Move from `Party / Box`, cross-generation withdraw with legality preview, and JSON backup export/import.
+- **Local Trade Between 2 Saves (`Trade` tab):**
+  - Side-by-side dual-save trading (`Save A ↔ Save B`) supporting same-generation swaps/moves with **optional Trade Evolutions** (including held-item evolutions and Gen 5 Karrablast ↔ Shelmet, respecting Everstone), cross-generation conversion (`Gen 1 ↔ 2`, `Gen 3 → 4 → 5`) with held-item bag return, legality preview, and atomic backup-protected `Save Both`.
 
 ## RGDS Controls (Gamepad & Touch)
 
@@ -57,7 +66,8 @@ All screens work via touch or the RGDS physical controls (`gammapad`):
 | **GBA (RetroArch / gpSP)** | `/storage/emulated/0/ROMs/gba/` | Scans `.srm` / `.sav` (ignores `.state.auto`) |
 | **NDS (DraStic-nano)** | `/storage/emulated/0/Drastic/saves/` | Scans `.sav` / `.dsv` (**excludes** `/storage/emulated/0/Drastic/backup/`) |
 | **GB / GBC / NDS / RetroArch** | `/storage/emulated/0/ROMs/gb/`, `/storage/emulated/0/ROMs/gbc/`, `/storage/emulated/0/ROMs/nds/`, `/storage/emulated/0/RetroArch/saves/` | Scanned as additional save roots (`RetroArch/saves` recursively) |
-| **App Backups** | `/storage/emulated/0/PokeSaveManager/backups/` | Timestamped `.bak` backups created automatically before writes |
+| **App Backups** | `/storage/emulated/0/PokeSaveManager/backups/` | Timestamped `.bak` backups and Bank JSON exports |
+| **Pokémon Bank DB** | `/storage/emulated/0/PokeSaveManager/bank.db` | Offline SQLite database storing banked Gen 1–5 Pokémon |
 
 ## Build & Deploy Prerequisites
 
@@ -104,10 +114,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\sync-sprites.ps1 -SourceRoot 
   - `Saves/` — `SaveFileLoader`, `SaveDiscoveryService`, `SaveBackupService`, `SaveSession`.
   - `Editing/` — `PokemonSlotRef`, `PokemonEditorModel`, `ClassicPidIvGenerator`, `PidIvLiveGenerator`.
   - `Legality/` — `LegalityStatus`, `LegalityUiHelper`, `LegalityReportService`, `LegalityFixService`, `LegalizationService`, `PkmDiffer`.
+  - `Trainer/` — `TrainerBadgeData`, `TrainerInfoService`.
+  - `Bag/` — `BagService`.
+  - `Bank/` — `BankModels`, `PokemonBankService` (`Microsoft.Data.Sqlite`).
+  - `Trade/` — `TradeEvolutionService`, `TradeService`.
   - `Runtime/` & `Sprites/` — `PkhexRuntimeInfo`, `SpritePaths`.
 - [`src/PokeSaveManager.Android/`](src/PokeSaveManager.Android/) — Native Android app (`com.rgds.pokesavemanager`):
   - `Infrastructure/` — `AppSessionHolder`, `SpriteCache`, `GamepadInputHelper`, `UiHelpers`.
-  - `UI/` — `MainActivity`, `Saves/`, `PartyBox/`, `Editor/`, and `LegalityReport/`.
+  - `UI/` — `MainActivity` (7 tabs), `Saves/`, `PartyBox/`, `Trainer/`, `Bag/`, `Bank/`, `Trade/`, `Editor/`, and `LegalityReport/`.
   - `Assets/sprites/` & `Resources/` — Offline pixel-art sprites and `640×480` dark-theme XML layouts/drawables.
 - [`tests/PokeSaveManager.Core.Tests/`](tests/PokeSaveManager.Core.Tests/) — xUnit tests covering real Gen 1–5 save fixtures, backup/restore, slot operations, editor mutations, `PID+IV` generation, legality scanning, and Auto-Legalize.
 - [`scripts/`](scripts/) — `deploy.ps1` and `sync-sprites.ps1` (optional manual sprite sync helper).

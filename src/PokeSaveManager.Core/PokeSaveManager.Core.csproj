@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="PKHeX.Core" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
 
 </Project>

@@ -71,6 +71,9 @@ public static class SpritePaths
     public static string GetBallSprite(byte ball) =>
         ball > 0 ? $"b/_ball{ball}.png" : "b/_ball4.png";
 
+    public static string GetBadgeSprite(int spriteIndex) =>
+        $"badges/{spriteIndex}.png";
+
     private static bool IsItemMail(int item, EntityContext context) => context switch
     {
         EntityContext.Gen2 when Gen2MailIds.Contains(item) => true,

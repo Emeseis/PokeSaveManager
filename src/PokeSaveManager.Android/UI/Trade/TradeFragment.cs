@@ -1,0 +1,597 @@
+using Android.OS;
+using Android.Util;
+using Android.Views;
+using Android.Widget;
+using AndroidX.RecyclerView.Widget;
+using PKHeX.Core;
+using PokeSaveManager.Android.Infrastructure;
+using PokeSaveManager.Android.UI.Editor;
+using PokeSaveManager.Core.Editing;
+using PokeSaveManager.Core.Saves;
+using PokeSaveManager.Core.Sprites;
+using PokeSaveManager.Core.Trade;
+using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
+using Fragment = AndroidX.Fragment.App.Fragment;
+
+namespace PokeSaveManager.Android.UI.Trade;
+
+public sealed class TradeFragment : Fragment, IGamepadKeyHandler
+{
+    private const string LogTag = "PokeSaveManager";
+
+    private TextView? _tvSaveALabel;
+    private TextView? _btnTradeExecute;
+    private TextView? _btnSaveBoth;
+    private TextView? _btnLoadSaveB;
+
+    private LinearLayout? _llPaneA;
+    private LinearLayout? _llPaneB;
+    private TextView? _btnAPrevBox;
+    private TextView? _btnAMode;
+    private TextView? _btnANextBox;
+    private RecyclerView? _rvGridA;
+    private TextView? _tvFooterA;
+
+    private TextView? _btnBPrevBox;
+    private TextView? _btnBMode;
+    private TextView? _btnBNextBox;
+    private RecyclerView? _rvGridB;
+    private TextView? _tvEmptyB;
+    private TextView? _tvFooterB;
+
+    private TradeSlotAdapter? _adapterA;
+    private TradeSlotAdapter? _adapterB;
+    private GridLayoutManager? _lmA;
+    private GridLayoutManager? _lmB;
+
+    private bool _activePaneIsB;
+    private bool _paneAPartyMode;
+    private bool _paneBPartyMode;
+    private bool _isSavingBoth;
+
+    public override View? OnCreateView(
+        LayoutInflater inflater,
+        ViewGroup? container,
+        Bundle? savedInstanceState) =>
+        inflater.Inflate(Resource.Layout.fragment_trade, container, false);
+
+    public override void OnViewCreated(View view, Bundle? savedInstanceState)
+    {
+        base.OnViewCreated(view, savedInstanceState);
+
+        _tvSaveALabel = view.FindViewById<TextView>(Resource.Id.tvTradeSaveALabel);
+        _btnTradeExecute = view.FindViewById<TextView>(Resource.Id.btnTradeExecute);
+        _btnSaveBoth = view.FindViewById<TextView>(Resource.Id.btnTradeSaveBoth);
+        _btnLoadSaveB = view.FindViewById<TextView>(Resource.Id.btnTradeLoadSaveB);
+
+        _llPaneA = view.FindViewById<LinearLayout>(Resource.Id.llTradePaneA);
+        _llPaneB = view.FindViewById<LinearLayout>(Resource.Id.llTradePaneB);
+        _btnAPrevBox = view.FindViewById<TextView>(Resource.Id.btnTradeAPrevBox);
+        _btnAMode = view.FindViewById<TextView>(Resource.Id.btnTradeAMode);
+        _btnANextBox = view.FindViewById<TextView>(Resource.Id.btnTradeANextBox);
+        _rvGridA = view.FindViewById<RecyclerView>(Resource.Id.rvTradeGridA);
+        _tvFooterA = view.FindViewById<TextView>(Resource.Id.tvTradeFooterA);
+
+        _btnBPrevBox = view.FindViewById<TextView>(Resource.Id.btnTradeBPrevBox);
+        _btnBMode = view.FindViewById<TextView>(Resource.Id.btnTradeBMode);
+        _btnBNextBox = view.FindViewById<TextView>(Resource.Id.btnTradeBNextBox);
+        _rvGridB = view.FindViewById<RecyclerView>(Resource.Id.rvTradeGridB);
+        _tvEmptyB = view.FindViewById<TextView>(Resource.Id.tvTradeEmptyB);
+        _tvFooterB = view.FindViewById<TextView>(Resource.Id.tvTradeFooterB);
+
+        _adapterA = new TradeSlotAdapter(slot => OnSlotSelected(isB: false, slot));
+        _adapterB = new TradeSlotAdapter(slot => OnSlotSelected(isB: true, slot));
+
+        if (Context is not null)
+        {
+            if (_rvGridA is not null)
+            {
+                _lmA = new GridLayoutManager(Context, 6);
+                _rvGridA.SetLayoutManager(_lmA);
+                _rvGridA.SetItemAnimator(null);
+                _rvGridA.SetAdapter(_adapterA);
+            }
+
+            if (_rvGridB is not null)
+            {
+                _lmB = new GridLayoutManager(Context, 6);
+                _rvGridB.SetLayoutManager(_lmB);
+                _rvGridB.SetItemAnimator(null);
+                _rvGridB.SetAdapter(_adapterB);
+            }
+        }
+
+        if (_btnTradeExecute is not null) _btnTradeExecute.Click += (_, _) => _ = ExecuteTradeAsync();
+        if (_btnSaveBoth is not null) _btnSaveBoth.Click += (_, _) => _ = SaveBothAsync();
+        if (_btnLoadSaveB is not null) _btnLoadSaveB.Click += (_, _) => ShowLoadSaveBDialog();
+        if (_btnAPrevBox is not null) _btnAPrevBox.Click += (_, _) => ChangeBox(isB: false, -1);
+        if (_btnANextBox is not null) _btnANextBox.Click += (_, _) => ChangeBox(isB: false, 1);
+        if (_btnAMode is not null) _btnAMode.Click += (_, _) => TogglePartyBox(isB: false);
+        if (_btnBPrevBox is not null) _btnBPrevBox.Click += (_, _) => ChangeBox(isB: true, -1);
+        if (_btnBNextBox is not null) _btnBNextBox.Click += (_, _) => ChangeBox(isB: true, 1);
+        if (_btnBMode is not null) _btnBMode.Click += (_, _) => TogglePartyBox(isB: true);
+
+        AppSessionHolder.SessionStateChanged += RefreshAll;
+        AppSessionHolder.SecondarySessionStateChanged += RefreshAll;
+        RefreshAll();
+    }
+
+    public override void OnDestroyView()
+    {
+        AppSessionHolder.SessionStateChanged -= RefreshAll;
+        AppSessionHolder.SecondarySessionStateChanged -= RefreshAll;
+        base.OnDestroyView();
+    }
+
+    public override void OnHiddenChanged(bool hidden)
+    {
+        base.OnHiddenChanged(hidden);
+        if (!hidden)
+        {
+            RefreshAll();
+        }
+    }
+
+    public bool HandleGamepadKey(Keycode keyCode)
+    {
+        if (GamepadInputHelper.IsBoxPrev(keyCode))
+        {
+            ChangeBox(_activePaneIsB, -1);
+            return true;
+        }
+
+        if (GamepadInputHelper.IsBoxNext(keyCode))
+        {
+            ChangeBox(_activePaneIsB, 1);
+            return true;
+        }
+
+        if (GamepadInputHelper.IsSecondaryAction(keyCode))
+        {
+            TogglePartyBox(_activePaneIsB);
+            return true;
+        }
+
+        if (GamepadInputHelper.IsSwapAction(keyCode))
+        {
+            _ = ExecuteTradeAsync();
+            return true;
+        }
+
+        if (keyCode == Keycode.ButtonStart)
+        {
+            _ = SaveBothAsync();
+            return true;
+        }
+
+        return false;
+    }
+
+    private void OnSlotSelected(bool isB, PokemonSlotRef slot)
+    {
+        _activePaneIsB = isB;
+        if (isB)
+        {
+            AppSessionHolder.SecondarySelectedSlot = slot;
+        }
+        else
+        {
+            AppSessionHolder.SelectedSlot = slot;
+        }
+
+        RefreshAll();
+    }
+
+    private void TogglePartyBox(bool isB)
+    {
+        _activePaneIsB = isB;
+        if (isB)
+        {
+            _paneBPartyMode = !_paneBPartyMode;
+            if (_paneBPartyMode) AppSessionHolder.SecondarySelectedSlot = PokemonSlotRef.Party(0);
+            else AppSessionHolder.SecondarySelectedSlot = PokemonSlotRef.Box(AppSessionHolder.SecondaryBoxIndex, 0);
+        }
+        else
+        {
+            _paneAPartyMode = !_paneAPartyMode;
+            if (_paneAPartyMode) AppSessionHolder.SelectedSlot = PokemonSlotRef.Party(0);
+            else AppSessionHolder.SelectedSlot = PokemonSlotRef.Box(AppSessionHolder.CurrentBoxIndex, 0);
+        }
+
+        RefreshAll();
+    }
+
+    private void ChangeBox(bool isB, int delta)
+    {
+        _activePaneIsB = isB;
+        var session = isB ? AppSessionHolder.SecondarySession : AppSessionHolder.CurrentSession;
+        if (session is null || session.BoxCount <= 0) return;
+
+        if (isB)
+        {
+            _paneBPartyMode = false;
+            AppSessionHolder.SecondaryBoxIndex = (AppSessionHolder.SecondaryBoxIndex + delta + session.BoxCount) % session.BoxCount;
+            AppSessionHolder.SecondarySelectedSlot = PokemonSlotRef.Box(AppSessionHolder.SecondaryBoxIndex, 0);
+        }
+        else
+        {
+            _paneAPartyMode = false;
+            AppSessionHolder.CurrentBoxIndex = (AppSessionHolder.CurrentBoxIndex + delta + session.BoxCount) % session.BoxCount;
+            AppSessionHolder.SelectedSlot = PokemonSlotRef.Box(AppSessionHolder.CurrentBoxIndex, 0);
+        }
+
+        RefreshAll();
+    }
+
+    private void RefreshAll()
+    {
+        var sessionA = AppSessionHolder.CurrentSession;
+        var sessionB = AppSessionHolder.SecondarySession;
+
+        if (_tvSaveALabel is not null)
+        {
+            _tvSaveALabel.Text = sessionA is null
+                ? "A: No save"
+                : $"A: {sessionA.GetShortSaveBadge()}{(sessionA.IsDirty ? "*" : string.Empty)}";
+        }
+
+        if (_btnLoadSaveB is not null)
+        {
+            _btnLoadSaveB.Text = sessionB is null
+                ? "Load Save B..."
+                : $"B: {sessionB.GetShortSaveBadge()}{(sessionB.IsDirty ? "*" : string.Empty)}";
+        }
+
+        var anyDirty = (sessionA?.IsDirty == true || sessionB?.IsDirty == true) && !_isSavingBoth;
+        if (_btnSaveBoth is not null)
+        {
+            _btnSaveBoth.Enabled = anyDirty;
+            _btnSaveBoth.Alpha = anyDirty ? 1f : 0.45f;
+        }
+
+        if (_llPaneA is not null)
+        {
+            _llPaneA.SetBackgroundResource(!_activePaneIsB ? Resource.Drawable.bg_slot_selected : Resource.Drawable.bg_slot_normal);
+        }
+
+        if (_llPaneB is not null)
+        {
+            _llPaneB.SetBackgroundResource(_activePaneIsB ? Resource.Drawable.bg_slot_selected : Resource.Drawable.bg_slot_normal);
+        }
+
+        RefreshPane(
+            sessionA,
+            AppSessionHolder.CurrentBoxIndex,
+            AppSessionHolder.SelectedSlot,
+            _paneAPartyMode,
+            _lmA,
+            _adapterA,
+            _btnAMode,
+            _tvFooterA,
+            sessionB);
+
+        if (_tvEmptyB is not null)
+        {
+            _tvEmptyB.Visibility = sessionB is null ? ViewStates.Visible : ViewStates.Gone;
+        }
+
+        RefreshPane(
+            sessionB,
+            AppSessionHolder.SecondaryBoxIndex,
+            AppSessionHolder.SecondarySelectedSlot,
+            _paneBPartyMode,
+            _lmB,
+            _adapterB,
+            _btnBMode,
+            _tvFooterB,
+            sessionA);
+    }
+
+    private static void RefreshPane(
+        SaveSession? session,
+        int boxIndex,
+        PokemonSlotRef? selectedSlot,
+        bool partyMode,
+        GridLayoutManager? lm,
+        TradeSlotAdapter? adapter,
+        TextView? btnMode,
+        TextView? tvFooter,
+        SaveSession? otherSession)
+    {
+        if (session is null)
+        {
+            if (btnMode is not null) btnMode.Text = "—";
+            if (tvFooter is not null) tvFooter.Text = "Not loaded";
+            adapter?.Update(null, 0, false, null);
+            return;
+        }
+
+        if (lm is not null)
+        {
+            lm.SpanCount = partyMode ? 3 : (session.BoxSlotCount == 20 ? 5 : 6);
+        }
+
+        if (btnMode is not null)
+        {
+            btnMode.Text = partyMode ? "Party (X: Box)" : $"{session.GetBoxDisplayName(boxIndex)} (X: Party)";
+        }
+
+        adapter?.Update(session, boxIndex, partyMode, selectedSlot);
+
+        if (tvFooter is not null)
+        {
+            if (selectedSlot is { } sel)
+            {
+                var pkm = session.GetSlot(sel);
+                if (pkm.Species == 0)
+                {
+                    tvFooter.Text = $"{sel.DisplayLabel}: Empty";
+                }
+                else
+                {
+                    var names = GameInfo.Strings.specieslist;
+                    var sp = pkm.Species < names.Length ? names[pkm.Species] : $"#{pkm.Species}";
+                    var evoNote = otherSession is not null &&
+                                  otherSession.SaveFile.Generation == session.SaveFile.Generation &&
+                                  TradeEvolutionService.Evaluate(pkm, null, session.SaveFile) is not null
+                        ? " • ★ Evo!"
+                        : string.Empty;
+                    tvFooter.Text = $"{sel.DisplayLabel}: {sp} Lv.{pkm.CurrentLevel}{evoNote}";
+                }
+            }
+            else
+            {
+                tvFooter.Text = "Select a slot";
+            }
+        }
+    }
+
+    private async Task ExecuteTradeAsync()
+    {
+        if (Context is null) return;
+        var sessionA = AppSessionHolder.CurrentSession;
+        var sessionB = AppSessionHolder.SecondarySession;
+        if (sessionA is null || sessionB is null)
+        {
+            Toast.MakeText(Context, "Load both Save A and Save B first.", ToastLength.Short)?.Show();
+            return;
+        }
+
+        var slotA = AppSessionHolder.SelectedSlot ?? PokemonSlotRef.Box(AppSessionHolder.CurrentBoxIndex, 0);
+        var slotB = AppSessionHolder.SecondarySelectedSlot ?? PokemonSlotRef.Box(AppSessionHolder.SecondaryBoxIndex, 0);
+
+        var plan = await Task.Run(() => TradeService.PrepareTrade(sessionA, slotA, sessionB, slotB));
+        if (!IsAdded || Context is null) return;
+
+        if (!plan.CanExecute)
+        {
+            Toast.MakeText(Context, plan.ErrorMessage ?? "Trade not possible.", ToastLength.Long)?.Show();
+            return;
+        }
+
+        TradeConfirmDialog.Show(
+            Context,
+            plan,
+            (evolveA, evolveB) =>
+            {
+                TradeService.CommitTrade(plan, evolveA, evolveB);
+                AppSessionHolder.NotifySessionStateChanged();
+                AppSessionHolder.NotifySecondarySessionStateChanged();
+                Toast.MakeText(Context, "Trade completed! Press Save Both to write to disk.", ToastLength.Long)?.Show();
+            });
+    }
+
+    private void ShowLoadSaveBDialog()
+    {
+        if (Context is null) return;
+        if (AppSessionHolder.SecondarySession?.IsDirty == true)
+        {
+            UiHelpers.ShowConfirmationDialog(
+                Context,
+                "Unsaved Changes in Save B",
+                "Save B has unsaved trade changes. Discard them and load another save?",
+                "Discard",
+                "Cancel",
+                OpenSaveBPickerList);
+            return;
+        }
+
+        OpenSaveBPickerList();
+    }
+
+    private void OpenSaveBPickerList()
+    {
+        if (Context is null) return;
+        var saves = AppSessionHolder.LastDiscoveredSaves;
+        if (saves.Count == 0)
+        {
+            saves = AppSessionHolder.DiscoveryService.Discover();
+            AppSessionHolder.LastDiscoveredSaves = saves;
+        }
+
+        var saveAPath = AppSessionHolder.CurrentSession?.FilePath;
+        var candidates = saves
+            .Where(s => !string.Equals(s.FilePath, saveAPath, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var labels = candidates.Select(c => $"[G{c.Generation}] {c.GameDisplayName} — {c.TrainerName} ({c.FileName})").ToList();
+        labels.Add("Open file via SAF...");
+        if (AppSessionHolder.SecondarySession is not null)
+        {
+            labels.Add("Unload Save B");
+        }
+
+        var builder = new AlertDialog.Builder(Context);
+        builder.SetTitle("Select Save B");
+        builder.SetItems(labels.ToArray(), (_, args) =>
+        {
+            if (args.Which < candidates.Count)
+            {
+                _ = LoadSaveBFromPathAsync(candidates[args.Which].FilePath);
+            }
+            else if (args.Which == candidates.Count)
+            {
+                (Activity as MainActivity)?.OpenSecondarySafFilePicker();
+            }
+            else
+            {
+                AppSessionHolder.ClearSecondarySession();
+            }
+        });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
+        if (builder.Show() is { } dlg)
+        {
+            UiHelpers.AttachGamepadDialogHandlers(dlg);
+        }
+    }
+
+    private async Task LoadSaveBFromPathAsync(string filePath)
+    {
+        (Activity as MainActivity)?.SetLoadingOverlay(true, "Loading Save B...");
+        try
+        {
+            var session = await Task.Run(() => SaveSession.OpenFromFile(filePath));
+            AppSessionHolder.SetSecondarySession(session);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Failed to load Save B: {ex}");
+            if (Context is not null)
+            {
+                Toast.MakeText(Context, $"Failed to open Save B: {ex.Message}", ToastLength.Long)?.Show();
+            }
+        }
+        finally
+        {
+            (Activity as MainActivity)?.SetLoadingOverlay(false);
+        }
+    }
+
+    private async Task SaveBothAsync()
+    {
+        if (_isSavingBoth || Context is null) return;
+        var sessionA = AppSessionHolder.CurrentSession;
+        var sessionB = AppSessionHolder.SecondarySession;
+        var saveA = sessionA?.IsDirty == true;
+        var saveB = sessionB?.IsDirty == true;
+        if (!saveA && !saveB) return;
+
+        _isSavingBoth = true;
+        (Activity as MainActivity)?.SetLoadingOverlay(true, "Saving trades...");
+        try
+        {
+            var savedCount = 0;
+            if (saveA && sessionA is not null && sessionA.HasDirectFilePath)
+            {
+                await Task.Run(() => sessionA.Save(AppSessionHolder.BackupService));
+                savedCount++;
+            }
+
+            if (saveB && sessionB is not null && sessionB.HasDirectFilePath)
+            {
+                await Task.Run(() => sessionB.Save(AppSessionHolder.BackupService));
+                savedCount++;
+            }
+
+            AppSessionHolder.NotifySessionStateChanged();
+            AppSessionHolder.NotifySecondarySessionStateChanged();
+            Toast.MakeText(Context, $"Saved {savedCount} save file(s) with automatic backups.", ToastLength.Long)?.Show();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Save Both failed: {ex}");
+            Toast.MakeText(Context, $"Save failed: {ex.Message}", ToastLength.Long)?.Show();
+        }
+        finally
+        {
+            _isSavingBoth = false;
+            (Activity as MainActivity)?.SetLoadingOverlay(false);
+            RefreshAll();
+        }
+    }
+
+    private sealed class TradeSlotAdapter(Action<PokemonSlotRef> onSelected) : RecyclerView.Adapter
+    {
+        private SaveSession? _session;
+        private int _boxIndex;
+        private bool _partyMode;
+        private PokemonSlotRef? _selected;
+
+        public override int ItemCount => _session is null ? 0 : (_partyMode ? 6 : _session.BoxSlotCount);
+
+        public void Update(SaveSession? session, int boxIndex, bool partyMode, PokemonSlotRef? selected)
+        {
+            _session = session;
+            _boxIndex = boxIndex;
+            _partyMode = partyMode;
+            _selected = selected;
+            NotifyDataSetChanged();
+        }
+
+        public override RecyclerView.ViewHolder OnCreateViewHolder(ViewGroup parent, int viewType)
+        {
+            var view = LayoutInflater.From(parent.Context)!
+                .Inflate(Resource.Layout.item_box_slot, parent, false)!;
+            return new TradeSlotViewHolder(view, onSelected);
+        }
+
+        public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position)
+        {
+            if (holder is not TradeSlotViewHolder vh || _session is null) return;
+            var slot = _partyMode ? PokemonSlotRef.Party(position) : PokemonSlotRef.Box(_boxIndex, position);
+            var pkm = _session.GetSlot(slot);
+            vh.Bind(slot, pkm, slot == _selected, _partyMode);
+        }
+
+        private sealed class TradeSlotViewHolder : RecyclerView.ViewHolder
+        {
+            private readonly ImageView _sprite;
+            private readonly TextView _shiny;
+            private readonly TextView _level;
+            private PokemonSlotRef _slot;
+
+            public TradeSlotViewHolder(View itemView, Action<PokemonSlotRef> onSelected) : base(itemView)
+            {
+                _sprite = itemView.FindViewById<ImageView>(Resource.Id.ivSlotSprite)!;
+                _shiny = itemView.FindViewById<TextView>(Resource.Id.tvSlotShiny)!;
+                _level = itemView.FindViewById<TextView>(Resource.Id.tvSlotLevel)!;
+
+                itemView.Click += (_, _) => onSelected(_slot);
+                itemView.FocusChange += (_, args) =>
+                {
+                    if (args.HasFocus) onSelected(_slot);
+                };
+            }
+
+            public void Bind(PokemonSlotRef slot, PKM pkm, bool isSelected, bool partyMode)
+            {
+                _slot = slot;
+                var ctx = ItemView.Context!;
+                var heightPx = UiHelpers.DpToPx(ctx.Resources, partyMode ? 76f : 52f);
+                var lp = ItemView.LayoutParameters;
+                if (lp is not null && lp.Height != heightPx)
+                {
+                    lp.Height = heightPx;
+                    ItemView.LayoutParameters = lp;
+                }
+
+                ItemView.SetBackgroundResource(isSelected
+                    ? Resource.Drawable.bg_slot_selected
+                    : Resource.Drawable.bg_slot_normal);
+
+                if (pkm.Species == 0)
+                {
+                    _sprite.SetImageDrawable(null);
+                    _shiny.Visibility = ViewStates.Gone;
+                    _level.Text = string.Empty;
+                }
+                else
+                {
+                    _sprite.SetImageBitmap(SpriteCache.GetBitmap(ctx.Assets, SpritePaths.GetPokemonSprite(pkm)));
+                    _shiny.Visibility = pkm.IsShiny ? ViewStates.Visible : ViewStates.Gone;
+                    _level.Text = pkm.IsEgg ? "Egg" : $"L{pkm.CurrentLevel}";
+                }
+            }
+        }
+    }
+}

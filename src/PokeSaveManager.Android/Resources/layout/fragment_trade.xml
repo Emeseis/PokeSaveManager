@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_primary"
+    android:orientation="vertical"
+    android:padding="5dp">
+
+  <!-- Top Trade Control Strip (32dp) -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="32dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/tvTradeSaveALabel"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_tab_inactive"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:text="Save A: None"
+        android:textColor="@color/accent_focus"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnTradeExecute"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_marginStart="4dp"
+        android:background="@drawable/bg_button_primary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="⇄ Trade (Y)"
+        android:textColor="@color/accent_focus"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnTradeSaveBoth"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_marginStart="4dp"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="Save Both"
+        android:textColor="@color/status_legal"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnTradeLoadSaveB"
+        android:layout_width="0dp"
+        android:layout_height="26dp"
+        android:layout_marginStart="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_button_secondary"
+        android:clickable="true"
+        android:ellipsize="end"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:text="Load Save B..."
+        android:textColor="@color/text_primary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+  </LinearLayout>
+
+  <!-- Dual Panes (Save A | Save B) -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_marginTop="4dp"
+      android:layout_weight="1"
+      android:orientation="horizontal">
+
+    <!-- Pane A -->
+    <LinearLayout
+        android:id="@+id/llTradePaneA"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_slot_selected"
+        android:orientation="vertical"
+        android:padding="4dp">
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="24dp"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnTradeAPrevBox"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="&lt;"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btnTradeAMode"
+            android:layout_width="0dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_tab_inactive"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="Box 1"
+            android:textColor="@color/text_primary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnTradeANextBox"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="&gt;"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+      </LinearLayout>
+
+      <androidx.recyclerview.widget.RecyclerView
+          android:id="@+id/rvTradeGridA"
+          android:layout_width="match_parent"
+          android:layout_height="0dp"
+          android:layout_marginTop="3dp"
+          android:layout_weight="1" />
+
+      <TextView
+          android:id="@+id/tvTradeFooterA"
+          android:layout_width="match_parent"
+          android:layout_height="28dp"
+          android:layout_marginTop="2dp"
+          android:background="@drawable/bg_card"
+          android:ellipsize="end"
+          android:gravity="center_vertical"
+          android:maxLines="1"
+          android:paddingStart="6dp"
+          android:paddingEnd="6dp"
+          android:text="No save loaded"
+          android:textColor="@color/text_secondary"
+          android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- Pane B -->
+    <LinearLayout
+        android:id="@+id/llTradePaneB"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="3dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_slot_normal"
+        android:orientation="vertical"
+        android:padding="4dp">
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="24dp"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnTradeBPrevBox"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="&lt;"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/btnTradeBMode"
+            android:layout_width="0dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_tab_inactive"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="Load Save B"
+            android:textColor="@color/text_primary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnTradeBNextBox"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_button_secondary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="&gt;"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+      </LinearLayout>
+
+      <FrameLayout
+          android:layout_width="match_parent"
+          android:layout_height="0dp"
+          android:layout_marginTop="3dp"
+          android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvTradeGridB"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/tvTradeEmptyB"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:text="Tap 'Load Save B...' above\nto choose a second save."
+            android:textColor="@color/text_muted"
+            android:textSize="11sp" />
+      </FrameLayout>
+
+      <TextView
+          android:id="@+id/tvTradeFooterB"
+          android:layout_width="match_parent"
+          android:layout_height="28dp"
+          android:layout_marginTop="2dp"
+          android:background="@drawable/bg_card"
+          android:ellipsize="end"
+          android:gravity="center_vertical"
+          android:maxLines="1"
+          android:paddingStart="6dp"
+          android:paddingEnd="6dp"
+          android:text="Save B not loaded"
+          android:textColor="@color/text_secondary"
+          android:textSize="10sp" />
+    </LinearLayout>
+  </LinearLayout>
+</LinearLayout>

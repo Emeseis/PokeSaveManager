@@ -74,5 +74,20 @@ if (Test-Path $tSource) {
     }
 }
 
+# 4. Badges (Gen 1-5: 1..42)
+$badgesSource = Join-Path $resolvedSource 'badges'
+$badgesTarget = Join-Path $TargetRoot 'badges'
+if (Test-Path $badgesSource) {
+    New-Item -ItemType Directory -Path $badgesTarget -Force | Out-Null
+    foreach ($file in Get-ChildItem -Path $badgesSource -Filter '*.png' -File) {
+        if ($file.Name -match '^(\d+)\.png$') {
+            $badgeId = [int]$Matches[1]
+            if ($badgeId -ge 1 -and $badgeId -le 42) {
+                Copy-SpriteFile -File $file -DestinationDir $badgesTarget
+            }
+        }
+    }
+}
+
 $totalMb = [Math]::Round($copiedBytes / 1MB, 2)
 Write-Host "Sprites sincronizados para '$TargetRoot': $copiedFiles arquivos ($totalMb MB)."

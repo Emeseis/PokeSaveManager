@@ -1141,6 +1141,8 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         string[] options =
         [
             "Clone to empty slot",
+            "Deposit to Bank (Copy)",
+            "Move to Bank",
             "Delete Pokémon",
             "View Legality",
         ];
@@ -1166,10 +1168,15 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
                     break;
 
                 case 1:
+                case 2:
+                    DepositSlotToBank(session, slot, removeFromSave: args.Which == 2);
+                    break;
+
+                case 3:
                     ConfirmDeleteSlot(slot);
                     break;
 
-                case 2:
+                case 4:
                     OpenSelectedInEditor(5);
                     break;
             }
@@ -1178,6 +1185,49 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         if (moreDlg.Show() is { } shownMoreDlg)
         {
             UiHelpers.AttachGamepadDialogHandlers(shownMoreDlg);
+        }
+    }
+
+    private void DepositSlotToBank(SaveSession session, PokemonSlotRef slot, bool removeFromSave)
+    {
+        if (Context is null) return;
+        var pkm = session.GetSlot(slot);
+        if (pkm.Species == 0) return;
+
+        if (removeFromSave && slot.IsParty && session.PartyCount <= 1)
+        {
+            Toast.MakeText(Context, "Party cannot be empty.", ToastLength.Short)?.Show();
+            return;
+        }
+
+        try
+        {
+            var sourceLabel = $"{session.SaveFile.OT} ({session.GetShortSaveBadge()})";
+            AppSessionHolder.BankService.TryAddPokemon(
+                pkm,
+                PokeSaveManager.Core.Bank.PokemonBankService.DefaultTag,
+                sourceLabel,
+                skipIfDuplicate: false,
+                out _);
+
+            if (removeFromSave && session.TryDeleteSlot(slot, out var delErr))
+            {
+                _swapSource = null;
+                AppSessionHolder.NotifySessionStateChanged();
+                Toast.MakeText(Context, "Moved to Pokémon Bank.", ToastLength.Short)?.Show();
+            }
+            else if (removeFromSave)
+            {
+                Toast.MakeText(Context, "Copied to Bank (could not clear slot).", ToastLength.Short)?.Show();
+            }
+            else
+            {
+                Toast.MakeText(Context, "Copied to Pokémon Bank.", ToastLength.Short)?.Show();
+            }
+        }
+        catch (Exception ex)
+        {
+            Toast.MakeText(Context, $"Bank error: {ex.Message}", ToastLength.Long)?.Show();
         }
     }
 
