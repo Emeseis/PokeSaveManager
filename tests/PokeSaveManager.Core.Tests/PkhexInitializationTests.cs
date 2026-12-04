@@ -10,7 +10,7 @@ public class PkhexInitializationTests
         var snapshot = PkhexRuntimeInfo.InitializeAndProbe();
 
         Assert.False(string.IsNullOrWhiteSpace(snapshot.PkhexVersion));
-        Assert.StartsWith("26.10.18", snapshot.PkhexVersion, StringComparison.Ordinal);
+        Assert.StartsWith("26.12.2", snapshot.PkhexVersion, StringComparison.Ordinal);
         Assert.True(snapshot.TotalSpeciesCount >= 1025);
         Assert.Equal(649, snapshot.SupportedGen1To5SpeciesCount);
         Assert.True(snapshot.MoveCount > 500);

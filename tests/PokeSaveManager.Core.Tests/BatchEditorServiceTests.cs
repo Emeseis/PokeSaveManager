@@ -511,4 +511,31 @@ public sealed class BatchEditorServiceTests : IDisposable
                 AdvancedScript: "=Species=25"));
         Assert.NotEmpty(invalidDry.ValidationErrors);
     }
+
+    [Fact]
+    public async Task AdvancedScript_MathOperatorPrefix_AppliesAdditionInDryRun()
+    {
+        var session = OpenFixture("POKEMON EMER_BPEE-0.sav");
+        var beforeBytes = session.SerializeForExport();
+        var beforeRevision = session.Revision;
+
+        var dryRun = await _service.DryRunAsync(
+            session,
+            new BatchEditRequest(
+                new BatchTargetSelection(BatchEditScope.Party),
+                new PokemonSearchCriteria(Scope: SearchScope.Save),
+                Rules: [],
+                AdvancedScript: "+CurrentLevel=5"));
+
+        Assert.Empty(dryRun.ValidationErrors);
+        Assert.Equal(0, dryRun.FailedCount);
+        Assert.True(dryRun.ModifiedCount > 0);
+        Assert.All(dryRun.Previews.Where(p => p.Outcome == BatchSlotOutcome.Modified), p =>
+        {
+            var expectedLevel = Math.Min(100, p.BeforePokemon.CurrentLevel + 5);
+            Assert.Equal(expectedLevel, p.AfterPokemon.CurrentLevel);
+        });
+        Assert.Equal(beforeRevision, session.Revision);
+        Assert.Equal(beforeBytes, session.SerializeForExport());
+    }
 }

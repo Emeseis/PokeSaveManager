@@ -1,3 +1,4 @@
+using PKHeX.Core;
 using PokeSaveManager.Core.Bank;
 using PokeSaveManager.Core.Saves;
 
@@ -108,5 +109,33 @@ public sealed class PokemonBankServiceTests : IDisposable
         Assert.Equal(exported, imported.AddedCount);
         Assert.Equal(0, imported.FailedCount);
         Assert.Equal(exported, bank2.GetTotalCount());
+    }
+
+    [Fact]
+    public void CrossGenWithdraw_Gen2ToGen3_FailsCleanlyWithoutHanging()
+    {
+        var bank = new PokemonBankService(_dbPath);
+        var emerald = SaveSession.OpenFromBytes(
+            TestFixtures.ReadFixtureBytes("POKEMON EMER_BPEE-0.sav"),
+            "emerald.sav");
+
+        var pk2 = new PK2
+        {
+            Species = (ushort)Species.Pikachu,
+            CurrentLevel = 25,
+            TID16 = 12345,
+            OriginalTrainerName = "GOLD",
+        };
+        pk2.RefreshChecksum();
+
+        Assert.True(bank.TryAddPokemon(pk2, "Johto", "Crystal", skipIfDuplicate: false, out var id));
+
+        var preview = bank.PreviewWithdraw(id, emerald);
+        Assert.False(preview.CanWithdraw);
+        Assert.False(string.IsNullOrWhiteSpace(preview.ErrorMessage));
+
+        var converted = EntityConverter.ConvertToType(pk2, typeof(PK3), out var convResult);
+        Assert.Null(converted);
+        Assert.False(convResult.IsSuccess);
     }
 }
