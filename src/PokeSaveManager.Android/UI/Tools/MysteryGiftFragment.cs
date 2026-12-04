@@ -11,6 +11,7 @@ using PokeSaveManager.Core.MysteryGifts;
 using PokeSaveManager.Core.Runtime;
 using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
 using Fragment = AndroidX.Fragment.App.Fragment;
+using OperationCanceledException = System.OperationCanceledException;
 
 namespace PokeSaveManager.Android.UI.Tools;
 
@@ -45,6 +46,7 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
     private string? _speciesLabel;
     private bool _entityOnly = true;
     private string _textFilter = string.Empty;
+    private CancellationTokenSource? _eventQuery;
 
     public override View? OnCreateView(
         LayoutInflater inflater,
@@ -130,6 +132,11 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     public bool HandleGamepadKey(Keycode keyCode)
     {
+        if (GamepadInputHelper.IsCancel(keyCode) && _eventQuery is { IsCancellationRequested: false } query)
+        {
+            query.Cancel();
+            return true;
+        }
         if (GamepadInputHelper.IsBoxPrev(keyCode))
         {
             SwitchMode(showSaveCards: false);
@@ -166,6 +173,7 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     private void SwitchMode(bool showSaveCards)
     {
+        _eventQuery?.Cancel();
         _showingSaveCards = showSaveCards;
         UpdateModeUi();
         if (_showingSaveCards)
@@ -319,6 +327,10 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     private async Task RefreshEventDbAsync()
     {
+        if (View is not { } view) return;
+        _eventQuery?.Cancel();
+        using var operation = new CancellationTokenSource();
+        _eventQuery = operation;
         if (_pbProgress is not null) _pbProgress.Visibility = ViewStates.Visible;
         if (_tvStatus is not null) _tvStatus.Text = "Querying built-in Mystery Gift database...";
 
@@ -330,8 +342,9 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
         try
         {
-            var items = await Task.Run(() => AppSessionHolder.MysteryGiftService.QueryBuiltInEvents(query));
-            if (!IsAdded || _showingSaveCards)
+            var items = await Task.Run(() => AppSessionHolder.MysteryGiftService.QueryBuiltInEvents(query), operation.Token);
+            if (!ReferenceEquals(View, view) || !ReferenceEquals(_eventQuery, operation) ||
+                operation.IsCancellationRequested || _showingSaveCards)
             {
                 return;
             }
@@ -351,15 +364,34 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
                 }
             }
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to query built-in events: {ex}");
-            if (_tvStatus is not null) _tvStatus.Text = $"Error: {ex.Message}";
+            Log.Error(LogTag, $"Mystery Gift query failed ({ex.GetType().Name}).");
+            if (ReferenceEquals(View, view) && ReferenceEquals(_eventQuery, operation) && _tvStatus is not null)
+                _tvStatus.Text = "Could not load built-in events.";
         }
         finally
         {
-            if (_pbProgress is not null) _pbProgress.Visibility = ViewStates.Gone;
+            if (ReferenceEquals(_eventQuery, operation))
+            {
+                _eventQuery = null;
+                if (ReferenceEquals(View, view) && _pbProgress is not null) _pbProgress.Visibility = ViewStates.Gone;
+                if (operation.IsCancellationRequested && !_showingSaveCards && ReferenceEquals(View, view) && _tvStatus is not null)
+                    _tvStatus.Text = "Event search cancelled.";
+            }
         }
+    }
+
+    public override void OnDestroyView()
+    {
+        _eventQuery?.Cancel();
+        _eventQuery = null;
+        _rvEvents?.SetAdapter(null);
+        _rvSaveCards?.SetAdapter(null);
+        _eventsAdapter = null;
+        _saveCardsAdapter = null;
+        base.OnDestroyView();
     }
 
     private void RefreshSaveCards()
@@ -542,10 +574,10 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     private void LaunchSafImport()
     {
-        (Activity as MainActivity)?.OpenMysteryGiftFilePicker(OnExternalFileImported);
+        (Activity as MainActivity)?.OpenMysteryGiftFilePicker();
     }
 
-    private void OnExternalFileImported(byte[] bytes, string fileName)
+    internal void OnExternalFileImported(byte[] bytes, string fileName)
     {
         if (!IsAdded || Context is null)
         {
@@ -683,16 +715,16 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
         {
             GeneratedPokemonPreviewDialog.Show(
                 Context,
-                () => AppSessionHolder.MysteryGiftService.GeneratePreviewFromEvent(
+                (session, box) => AppSessionHolder.MysteryGiftService.GeneratePreviewFromEvent(
                     entry,
-                    AppSessionHolder.CurrentSession,
-                    preferredBox: AppSessionHolder.CurrentBoxIndex),
+                    session,
+                    preferredBox: box),
                 bankTag: "Events");
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to generate event Pokémon: {ex}");
-            Toast.MakeText(Context, $"Generation failed: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Failed to generate event Pokémon ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
+            Toast.MakeText(Context, "Generation failed.", ToastLength.Long)?.Show();
         }
     }
 
@@ -707,16 +739,16 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
         {
             GeneratedPokemonPreviewDialog.Show(
                 Context,
-                () => AppSessionHolder.MysteryGiftService.GeneratePreviewFromGift(
+                (session, box) => AppSessionHolder.MysteryGiftService.GeneratePreviewFromGift(
                     gift,
-                    AppSessionHolder.CurrentSession,
-                    preferredBox: AppSessionHolder.CurrentBoxIndex),
+                    session,
+                    preferredBox: box),
                 bankTag: "Events");
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to generate gift Pokémon: {ex}");
-            Toast.MakeText(Context, $"Generation failed: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Failed to generate gift Pokémon ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
+            Toast.MakeText(Context, "Generation failed.", ToastLength.Long)?.Show();
         }
     }
 

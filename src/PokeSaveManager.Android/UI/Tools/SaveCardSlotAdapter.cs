@@ -82,22 +82,14 @@ public sealed class SaveCardSlotAdapter : RecyclerView.Adapter
 
             if (item.IsEmpty)
             {
-                _ivSprite.SetImageDrawable(null);
+                SpriteCache.Bind(_ivSprite, null);
                 _tvBadge.Text = "Empty";
                 _tvBadge.SetTextColor(UiHelpers.GetThemeColor(ctx, Resource.Color.text_muted));
                 ItemView.Alpha = 0.72f;
             }
             else
             {
-                var bmp = SpriteCache.GetBitmap(ctx.Assets, item.SpritePath);
-                if (bmp is not null)
-                {
-                    _ivSprite.SetImageBitmap(bmp);
-                }
-                else
-                {
-                    _ivSprite.SetImageDrawable(null);
-                }
+                SpriteCache.Bind(_ivSprite, item.SpritePath);
 
                 _tvBadge.Text = item.GiftUsed ? "Used" : "Active";
                 _tvBadge.SetTextColor(UiHelpers.GetThemeColor(

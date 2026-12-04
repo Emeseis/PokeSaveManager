@@ -84,11 +84,10 @@ public sealed class BankGridAdapter(
         public void Bind(BankEntrySummary entry, bool isSelected)
         {
             _current = entry;
-            var ctx = ItemView.Context!;
             _root.SetBackgroundResource(isSelected
                 ? Resource.Drawable.bg_slot_selected
                 : Resource.Drawable.bg_slot_normal);
-            _sprite.SetImageBitmap(SpriteCache.GetBitmap(ctx.Assets, entry.SpritePath));
+            SpriteCache.Bind(_sprite, entry.SpritePath);
             _gen.Text = $"G{entry.Generation}";
             _shiny.Visibility = entry.IsShiny ? ViewStates.Visible : ViewStates.Gone;
             _level.Text = entry.IsEgg ? "Egg" : $"Lv.{entry.Level}";

@@ -472,8 +472,8 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
             {
                 _rollCts = null;
             }
-            Log.Error(LogTag, $"Failed to generate PID/IV: {ex}");
-            _lastStatusMessage = $"Failed to generate PID/IV: {ex.Message}";
+            Log.Error(LogTag, $"Failed to generate PID/IV ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
+            _lastStatusMessage = "Failed to generate PID/IV.";
             _lastStatusIsError = true;
             if (IsAdded)
             {

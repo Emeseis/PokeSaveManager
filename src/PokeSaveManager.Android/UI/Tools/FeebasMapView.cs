@@ -22,6 +22,7 @@ public sealed class FeebasMapView : View
     private readonly List<(RectF Rect, int SpotIndex)> _hitTargets = [];
     private FeebasLocatorResult? _result;
     private int _selectedSpotIndex;
+    private int? _pressedSpotIndex;
 
     public event Action<int>? SpotTapped;
 
@@ -76,22 +77,45 @@ public sealed class FeebasMapView : View
 
     public override bool OnTouchEvent(MotionEvent? e)
     {
-        if (e?.Action == MotionEventActions.Up && _hitTargets.Count > 0)
+        if (e?.Action is MotionEventActions.Down or MotionEventActions.Up)
         {
             var x = e.GetX();
             var y = e.GetY();
+            int? hit = null;
             foreach (var (rect, spotIdx) in _hitTargets)
             {
                 if (rect.Contains(x, y))
                 {
-                    SpotTapped?.Invoke(spotIdx);
-                    return true;
+                    hit = spotIdx;
+                    break;
                 }
             }
+            if (e.Action == MotionEventActions.Down)
+            {
+                _pressedSpotIndex = hit;
+                return hit.HasValue;
+            }
+            var pressed = _pressedSpotIndex;
+            _pressedSpotIndex = null;
+            if (pressed is { } index && index == hit)
+            {
+                PerformClick();
+                SpotTapped?.Invoke(index);
+            }
+            return pressed.HasValue;
         }
 
+        if (e?.Action == MotionEventActions.Cancel)
+        {
+            var wasPressed = _pressedSpotIndex.HasValue;
+            _pressedSpotIndex = null;
+            return wasPressed;
+        }
+        if (_pressedSpotIndex.HasValue) return true;
         return base.OnTouchEvent(e);
     }
+
+    public override bool PerformClick() => base.PerformClick();
 
     protected override void OnDraw(Canvas canvas)
     {

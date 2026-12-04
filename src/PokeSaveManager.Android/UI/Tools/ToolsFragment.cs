@@ -19,15 +19,20 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
 {
     private const string LogTag = "PokeSaveManager";
     private const string ChildFragmentTag = "active_tool_child";
+    private const string ActiveToolState = "active_tool";
+    private const string LastToolState = "last_tool";
 
     private LinearLayout? _llHubContainer;
     private TextView? _tvContextBadge;
     private RecyclerView? _rvGrid;
     private FrameLayout? _flChildContainer;
+    private TextView? _footer;
 
     private ToolsHubAdapter? _adapter;
     private ToolId? _activeTool;
     private ToolId _lastOpenedTool = ToolId.Pokedex;
+    private int _bankCount;
+    private bool _loadingBankCount;
 
     public override View? OnCreateView(
         LayoutInflater inflater,
@@ -43,8 +48,19 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         _tvContextBadge = view.FindViewById<TextView>(Resource.Id.tvToolsContextBadge);
         _rvGrid = view.FindViewById<RecyclerView>(Resource.Id.rvToolsGrid);
         _flChildContainer = view.FindViewById<FrameLayout>(Resource.Id.flToolsChildContainer);
+        _footer = view.FindViewById<TextView>(Resource.Id.tvToolsFooter);
+        _lastOpenedTool = (ToolId)(savedInstanceState?.GetInt(LastToolState, (int)_lastOpenedTool) ?? (int)_lastOpenedTool);
+        var retainedChild = ChildFragmentManager.FindFragmentByTag(ChildFragmentTag);
+        var activeId = savedInstanceState?.GetInt(ActiveToolState, -1) ?? (int?)_activeTool ?? -1;
+        _activeTool = retainedChild is not null && activeId >= 0 ? (ToolId)activeId : null;
+        if (_llHubContainer is not null) _llHubContainer.Visibility = _activeTool is null ? ViewStates.Visible : ViewStates.Gone;
+        if (_flChildContainer is not null) _flChildContainer.Visibility = _activeTool is null ? ViewStates.Gone : ViewStates.Visible;
 
-        _adapter = new ToolsHubAdapter(OnToolCardClicked);
+        _adapter = new ToolsHubAdapter(OnToolCardClicked, item =>
+        {
+            if (_footer is not null)
+                _footer.Text = item.UnavailableReason ?? "D-Pad: Browse • A: Open • L1/R1: Tabs • Start: Save";
+        });
         if (_rvGrid is not null && Context is not null)
         {
             _rvGrid.SetLayoutManager(new GridLayoutManager(Context, 2));
@@ -54,6 +70,24 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
 
         AppSessionHolder.SessionStateChanged += OnSessionStateChanged;
         RefreshHub();
+        if (_activeTool is null)
+        {
+            FocusHubCard(_lastOpenedTool);
+            _ = RefreshBankCountAsync();
+        }
+    }
+
+    public override void OnSaveInstanceState(Bundle outState)
+    {
+        outState.PutInt(ActiveToolState, (int?)_activeTool ?? -1);
+        outState.PutInt(LastToolState, (int)_lastOpenedTool);
+        base.OnSaveInstanceState(outState);
+    }
+
+    public void DeliverMysteryGift(byte[] bytes, string fileName)
+    {
+        if (!IsHidden && ChildFragmentManager.FindFragmentByTag(ChildFragmentTag) is MysteryGiftFragment gift)
+            gift.OnExternalFileImported(bytes, fileName);
     }
 
     public override void OnHiddenChanged(bool hidden)
@@ -62,6 +96,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         if (!hidden && _activeTool is null)
         {
             RefreshHub();
+            _ = RefreshBankCountAsync();
             FocusHubCard(_lastOpenedTool);
         }
     }
@@ -69,6 +104,13 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
     public override void OnDestroyView()
     {
         AppSessionHolder.SessionStateChanged -= OnSessionStateChanged;
+        _rvGrid?.SetAdapter(null);
+        _adapter = null;
+        _rvGrid = null;
+        _llHubContainer = null;
+        _tvContextBadge = null;
+        _flChildContainer = null;
+        _footer = null;
         base.OnDestroyView();
     }
 
@@ -96,7 +138,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
 
     public void ReturnToHub()
     {
-        if (!IsAdded)
+        if (!IsAdded || ChildFragmentManager.IsStateSaved)
         {
             return;
         }
@@ -106,7 +148,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         {
             ChildFragmentManager.BeginTransaction()
                 .Remove(child)
-                .CommitNowAllowingStateLoss();
+                .CommitNow();
         }
 
         _activeTool = null;
@@ -114,6 +156,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         if (_llHubContainer is not null) _llHubContainer.Visibility = ViewStates.Visible;
 
         RefreshHub();
+        _ = RefreshBankCountAsync();
         FocusHubCard(_lastOpenedTool);
     }
 
@@ -140,7 +183,11 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             return;
         }
 
-        RefreshHub();
+        if (_activeTool is null && !IsHidden)
+        {
+            RefreshHub();
+            _ = RefreshBankCountAsync();
+        }
     }
 
     private void OnToolCardClicked(ToolHubItem item)
@@ -162,7 +209,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
 
     private void OpenTool(ToolId toolId)
     {
-        if (!IsAdded)
+        if (!IsAdded || ChildFragmentManager.IsStateSaved)
         {
             return;
         }
@@ -187,7 +234,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
 
         ChildFragmentManager.BeginTransaction()
             .Replace(Resource.Id.flToolsChildContainer, target, ChildFragmentTag)
-            .CommitNowAllowingStateLoss();
+            .CommitNow();
 
         Log.Info(LogTag, $"Opened tool: {toolId}");
     }
@@ -200,15 +247,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         }
 
         var session = AppSessionHolder.CurrentSession;
-        var bankCount = 0;
-        try
-        {
-            bankCount = AppSessionHolder.BankService.GetTotalCount();
-        }
-        catch (Exception ex)
-        {
-            Log.Warn(LogTag, $"Could not read Bank count for Tools Hub: {ex.Message}");
-        }
+        var bankCount = _bankCount;
 
         if (_tvContextBadge is not null)
         {
@@ -225,7 +264,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             items.Add(new ToolHubItem(
                 Id: ToolId.Pokedex,
                 Title: GetString(Resource.String.tool_pokedex_title),
-                Description: "Edit Seen/Caught flags, Unown/Spinda PIDs, forms, gender, shiny, languages, and batch actions.",
+                Description: "Set Seen/Caught, forms, languages, and PIDs.",
                 StatusBadge: "Needs Save",
                 MetaLine: "Open a save in Saves tab first",
                 IsAvailable: false,
@@ -253,7 +292,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         items.Add(new ToolHubItem(
             Id: ToolId.AdvancedSearch,
             Title: GetString(Resource.String.tool_search_title),
-            Description: "Filter by species, IVs/DVs, shiny, moves, ability, nature, held item, generation, and legality.",
+            Description: "Find Pokémon by stats, moves, and legality.",
             StatusBadge: session is not null ? "All Scopes" : "Bank Only",
             MetaLine: session is not null
                 ? $"Party • Boxes • Bank ({bankCount})"
@@ -265,7 +304,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         items.Add(new ToolHubItem(
             Id: ToolId.EncounterDatabase,
             Title: GetString(Resource.String.tool_encounters_title),
-            Description: "Browse Gen 1–5 Wild, Static, Gift, Trade, and Egg encounters and generate legal Pokémon.",
+            Description: "Browse Gen 1–5 encounters and preview Pokémon.",
             StatusBadge: session is not null ? $"Gen {session.SaveFile.Generation}" : "Bank Only",
             MetaLine: session is not null
                 ? "Insert to Box • Party • Bank"
@@ -286,7 +325,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         items.Add(new ToolHubItem(
             Id: ToolId.MysteryGift,
             Title: GetString(Resource.String.tool_mystery_gift_title),
-            Description: "Generate Gen 1–5 event Pokémon, manage Gen 3–5 Wonder Cards, and import .pcd/.pgt/.pgf/.wc3.",
+            Description: "Browse events, manage Wonder Cards, and import gifts.",
             StatusBadge: mgBadge,
             MetaLine: mgCaps.Summary,
             IsAvailable: true,
@@ -302,7 +341,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             items.Add(new ToolHubItem(
                 Id: ToolId.BatchEditor,
                 Title: GetString(Resource.String.tool_batch_editor_title),
-                Description: "Safe mass editing with presets, typed rules, filters, dry-run diff preview, and auto-backup.",
+                Description: "Edit multiple Pokémon with a dry-run preview.",
                 StatusBadge: "Needs Save",
                 MetaLine: "Open a save in Saves tab first",
                 IsAvailable: false,
@@ -314,7 +353,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             items.Add(new ToolHubItem(
                 Id: ToolId.BatchEditor,
                 Title: GetString(Resource.String.tool_batch_editor_title),
-                Description: "Safe mass editing with presets, typed rules, filters, dry-run diff preview, and auto-backup.",
+                Description: "Edit multiple Pokémon with a dry-run preview.",
                 StatusBadge: $"Gen {session.SaveFile.Generation}",
                 MetaLine: "Party • Boxes • Dry-run preview & auto-backup",
                 IsAvailable: true,
@@ -340,7 +379,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         items.Add(new ToolHubItem(
             Id: ToolId.RtcClock,
             Title: GetString(Resource.String.tool_rtc_title),
-            Description: "Read, adjust, and reset the internal Real-Time Clock for Gen 2 (GSC) and Gen 3 (RSE).",
+            Description: "Read and edit clock fields in GSC and RSE.",
             StatusBadge: rtcCaps.ShortBadge,
             MetaLine: rtcMeta,
             IsAvailable: rtcCaps.IsSupported,
@@ -359,7 +398,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         items.Add(new ToolHubItem(
             Id: ToolId.FeebasLocator,
             Title: GetString(Resource.String.tool_feebas_title),
-            Description: "Locate active Feebas fishing tiles and edit the seed for Gen 3 (RSE) and Gen 4 (DPPt).",
+            Description: "Find fishing tiles and edit the seed in RSE or DPPt.",
             StatusBadge: feebasCaps.ShortBadge,
             MetaLine: feebasMeta,
             IsAvailable: feebasCaps.IsSupported,
@@ -371,7 +410,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         items.Add(new ToolHubItem(
             Id: ToolId.Records,
             Title: GetString(Resource.String.tool_records_title),
-            Description: "Inspect and edit save statistics and records for Gen 3 (Record3), Gen 4 (Record4), and Gen 5 (Record5).",
+            Description: "View and edit Gen 3–5 save records.",
             StatusBadge: recCaps.ShortBadge,
             MetaLine: recCaps.Summary,
             IsAvailable: recCaps.IsSupported,
@@ -383,16 +422,38 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
 
     private void FocusHubCard(ToolId toolId)
     {
-        if (_rvGrid is null || _adapter is null)
+        if (_rvGrid is not { } grid || _adapter is null)
         {
             return;
         }
 
         var idx = Math.Max(0, _adapter.IndexOf(toolId));
-        _rvGrid.Post(() =>
+        grid.ScrollToPosition(idx);
+        grid.Post(() =>
         {
-            var vh = _rvGrid.FindViewHolderForAdapterPosition(idx);
-            vh?.ItemView?.RequestFocus();
+            if (!ReferenceEquals(grid, _rvGrid) || IsHidden || _activeTool is not null) return;
+            var target = grid.FindViewHolderForAdapterPosition(idx)?.ItemView ?? grid.GetChildAt(0);
+            target?.RequestFocus();
         });
+    }
+
+    private async Task RefreshBankCountAsync()
+    {
+        if (_loadingBankCount || View is not { } view) return;
+        _loadingBankCount = true;
+        try
+        {
+            var count = await Task.Run(AppSessionHolder.BankService.GetTotalCount);
+            if (ReferenceEquals(View, view) && _activeTool is null && !IsHidden && _bankCount != count)
+            {
+                _bankCount = count;
+                RefreshHub();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn(LogTag, $"Bank count unavailable ({ex.GetType().Name}).");
+        }
+        finally { _loadingBankCount = false; }
     }
 }

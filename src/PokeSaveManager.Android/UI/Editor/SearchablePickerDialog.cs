@@ -5,6 +5,7 @@ using Android.Views.InputMethods;
 using Android.Widget;
 using AndroidX.Core.Content;
 using PokeSaveManager.Android.Infrastructure;
+using PokeSaveManager.Android.UI.Tools;
 using PokeSaveManager.Core.Editing;
 using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
 
@@ -116,53 +117,38 @@ public static class SearchablePickerDialog
             }
         };
 
-        dialog.KeyPress += (_, args) =>
-        {
-            if (args.Event?.Action != KeyEventActions.Down)
-            {
-                args.Handled = false;
-                return;
-            }
-
-            if (GamepadInputHelper.IsCancel(args.KeyCode))
-            {
-                dialog.Dismiss();
-                args.Handled = true;
-                return;
-            }
-
-            if (args.KeyCode == Keycode.ButtonA && listView.HasFocus)
-            {
-                var pos = listView.SelectedItemPosition;
-                if ((uint)pos < (uint)filtered.Count)
-                {
-                    var chosen = filtered[pos];
-                    dialog.Dismiss();
-                    onSelected(chosen);
-                    args.Handled = true;
-                    return;
-                }
-            }
-
-            args.Handled = false;
-        };
-
+        UiHelpers.AttachGamepadDialogHandlers(dialog, listView);
+        dialog.Window?.SetSoftInputMode(SoftInput.StateAlwaysHidden | SoftInput.AdjustResize);
         if (showFilter)
         {
-            dialog.Window?.SetSoftInputMode(SoftInput.StateAlwaysVisible);
-            dialog.Show();
-            etFilter.RequestFocus();
+            dialog.KeyPress += (_, args) =>
+            {
+                if (args.Event?.Action != KeyEventActions.Down || args.Event.RepeatCount > 0 ||
+                    !GamepadInputHelper.IsSecondaryAction(args.KeyCode)) return;
+                etFilter.RequestFocus();
+                (context.GetSystemService(Context.InputMethodService) as InputMethodManager)
+                    ?.ShowSoftInput(etFilter, ShowFlags.Implicit);
+                args.Handled = true;
+            };
         }
-        else
+        dialog.Show();
+        if (filtered.Count > 0)
         {
-            dialog.Window?.SetSoftInputMode(SoftInput.StateAlwaysHidden);
-            dialog.Show();
+            listView.SetSelection(Math.Max(0, selectedIdx));
             listView.RequestFocus();
-            listView.Post(() => listView.RequestFocus());
         }
     }
 
     public static void ShowNumericInput(
+        Context context,
+        string title,
+        int currentValue,
+        int minValue,
+        int maxValue,
+        Action<int> onConfirm) =>
+        GamepadStepperDialog.Show(context, title, currentValue, minValue, maxValue, onConfirm);
+
+    internal static void ShowExactNumericInput(
         Context context,
         string title,
         int currentValue,
@@ -219,7 +205,15 @@ public static class SearchablePickerDialog
             Hint = hint ?? string.Empty,
             TextSize = 14f,
         };
-        input.SetSingleLine(true);
+        var multiline = inputType.HasFlag(global::Android.Text.InputTypes.TextFlagMultiLine);
+        input.SetSingleLine(!multiline);
+        if (multiline)
+        {
+            input.Gravity = GravityFlags.Top;
+            input.SetMinLines(3);
+            input.SetMaxLines(6);
+            input.ImeOptions = ImeAction.None;
+        }
         input.SetPadding(padH, padV, padH, padV);
         input.SetBackgroundResource(Resource.Drawable.bg_tab_inactive);
         input.SetTextColor(new Color(ContextCompat.GetColor(context, Resource.Color.text_primary)));

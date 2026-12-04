@@ -233,17 +233,13 @@ public sealed class SlotGridAdapter : RecyclerView.Adapter
             if (pkm.Species > 0)
             {
                 var relPath = SpritePaths.GetPokemonSprite(pkm);
-                var drawable = SpriteCache.GetPixelArtDrawable(
-                    ItemView.Context?.Assets,
-                    ItemView.Resources,
-                    relPath);
-                _ivSprite.SetImageDrawable(drawable);
+                SpriteCache.Bind(_ivSprite, relPath);
                 _tvShiny.Visibility = pkm.IsShiny ? ViewStates.Visible : ViewStates.Gone;
                 _tvLevel.Text = pkm.IsEgg ? "Egg" : $"Lv.{pkm.CurrentLevel}";
             }
             else
             {
-                _ivSprite.SetImageDrawable(null);
+                SpriteCache.Bind(_ivSprite, null);
                 _tvShiny.Visibility = ViewStates.Gone;
                 _tvLevel.Text = string.Empty;
             }

@@ -56,6 +56,7 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
         if (_btnFixRibbons is not null) _btnFixRibbons.Click += (_, _) => RunFix(ed => ed.ApplyRemoveInvalidRibbons());
 
         AppSessionHolder.EditorPokemonChanged += OnEditorPokemonChanged;
+        AppSessionHolder.EditorLegalityChanged += OnEditorPokemonChanged;
         Bind();
     }
 
@@ -72,6 +73,7 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
     public override void OnDestroyView()
     {
         AppSessionHolder.EditorPokemonChanged -= OnEditorPokemonChanged;
+        AppSessionHolder.EditorLegalityChanged -= OnEditorPokemonChanged;
         CancelActiveLegalize();
         base.OnDestroyView();
     }
@@ -211,10 +213,10 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
             {
                 _legalizeCts = null;
             }
-            Log.Error(LogTag, $"Auto-Legalize error: {ex}");
+            Log.Error(LogTag, $"Auto-Legalize error ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, $"Auto-Legalize error: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, "Auto-Legalize.", ToastLength.Long)?.Show();
                 Bind();
             }
         }
@@ -264,7 +266,12 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
             return;
         }
 
-        var la = ed.AnalyzeLegality();
+        if (AppSessionHolder.GetEditorLegality() is not { } la)
+        {
+            if (_tvSummary is not null) _tvSummary.Text = "Checking legality…";
+            _llChecks?.RemoveAllViews();
+            return;
+        }
         var status = LegalityUiHelper.GetStatus(la);
 
         if (_tvSummary is not null)

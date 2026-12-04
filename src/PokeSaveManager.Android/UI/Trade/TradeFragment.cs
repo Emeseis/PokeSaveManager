@@ -48,6 +48,7 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
     private bool _paneAPartyMode;
     private bool _paneBPartyMode;
     private bool _isSavingBoth;
+    private bool _isPreparing;
 
     public override View? OnCreateView(
         LayoutInflater inflater,
@@ -242,7 +243,8 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
                 : $"B: {sessionB.GetShortSaveBadge()}{(sessionB.IsDirty ? "*" : string.Empty)}";
         }
 
-        var anyDirty = (sessionA?.IsDirty == true || sessionB?.IsDirty == true) && !_isSavingBoth;
+        var localPair = sessionA?.HasDirectFilePath == true && sessionB?.HasDirectFilePath == true;
+        var anyDirty = localPair && (sessionA?.IsDirty == true || sessionB?.IsDirty == true) && !_isSavingBoth;
         if (_btnSaveBoth is not null)
         {
             _btnSaveBoth.Enabled = anyDirty;
@@ -348,42 +350,78 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
 
     private async Task ExecuteTradeAsync()
     {
-        if (Context is null) return;
+        if (Context is null || _isPreparing || AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade) return;
         var sessionA = AppSessionHolder.CurrentSession;
         var sessionB = AppSessionHolder.SecondarySession;
-        if (sessionA is null || sessionB is null)
+        if (sessionA?.HasDirectFilePath != true || sessionB?.HasDirectFilePath != true)
         {
-            Toast.MakeText(Context, "Load both Save A and Save B first.", ToastLength.Short)?.Show();
+            Toast.MakeText(Context, "Trade requires two local save files. Export a copy of any SAF save first.", ToastLength.Short)?.Show();
             return;
         }
 
         var slotA = AppSessionHolder.SelectedSlot ?? PokemonSlotRef.Box(AppSessionHolder.CurrentBoxIndex, 0);
         var slotB = AppSessionHolder.SecondarySelectedSlot ?? PokemonSlotRef.Box(AppSessionHolder.SecondaryBoxIndex, 0);
 
-        var plan = await Task.Run(() => TradeService.PrepareTrade(sessionA, slotA, sessionB, slotB));
-        if (!IsAdded || Context is null) return;
+        var revisionA = sessionA.Revision;
+        var revisionB = sessionB.Revision;
+        var view = View;
+        bool IsCurrent() => IsAdded && !IsHidden && view is not null && ReferenceEquals(View, view)
+            && ReferenceEquals(AppSessionHolder.CurrentSession, sessionA) && sessionA.Revision == revisionA
+            && ReferenceEquals(AppSessionHolder.SecondarySession, sessionB) && sessionB.Revision == revisionB;
 
-        if (!plan.CanExecute)
+        _isPreparing = true;
+        try
         {
-            Toast.MakeText(Context, plan.ErrorMessage ?? "Trade not possible.", ToastLength.Long)?.Show();
-            return;
-        }
-
-        TradeConfirmDialog.Show(
-            Context,
-            plan,
-            (evolveA, evolveB) =>
+            var bytesA = sessionA.SerializeForExport();
+            var bytesB = sessionB.SerializeForExport();
+            var plan = await Task.Run(() => TradeService.PrepareTrade(
+                SaveSession.OpenFromBytes(bytesA, sessionA.FileName, sessionA.FilePath), slotA,
+                SaveSession.OpenFromBytes(bytesB, sessionB.FileName, sessionB.FilePath), slotB));
+            if (!IsCurrent() || Context is not { } context) return;
+            if (!plan.CanExecute)
             {
-                TradeService.CommitTrade(plan, evolveA, evolveB);
-                AppSessionHolder.NotifySessionStateChanged();
-                AppSessionHolder.NotifySecondarySessionStateChanged();
-                Toast.MakeText(Context, "Trade completed! Press Save Both to write to disk.", ToastLength.Long)?.Show();
+                Toast.MakeText(context, plan.ErrorMessage ?? "Trade not possible.", ToastLength.Long)?.Show();
+                return;
+            }
+
+            TradeConfirmDialog.Show(context, plan, (evolveA, evolveB) =>
+            {
+                if (!IsCurrent() || AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade)
+                {
+                    Toast.MakeText(context, "The saves changed. Preview the trade again.", ToastLength.Short)?.Show();
+                    return;
+                }
+                try
+                {
+                    TradeService.CommitTrade(plan, evolveA, evolveB);
+                    AppSessionHolder.PublishTrade(plan.SessionA, plan.SessionB);
+                    (Activity as MainActivity)?.CheckpointDraft();
+                    Toast.MakeText(context, "Trade staged. Press Save Both to write the two saves.", ToastLength.Long)?.Show();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(LogTag, $"Trade staging failed ({ex.GetType().Name}).");
+                    Toast.MakeText(context, "Trade failed. The open saves were kept.", ToastLength.Long)?.Show();
+                }
             });
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Trade preview failed ({ex.GetType().Name}).");
+            if (IsCurrent() && Context is { } context)
+                Toast.MakeText(context, "Could not preview the trade.", ToastLength.Long)?.Show();
+        }
+        finally { _isPreparing = false; }
     }
 
     private void ShowLoadSaveBDialog()
     {
         if (Context is null) return;
+        if (AppSessionHolder.HasPendingTrade || AppSessionHolder.IsBusyMutatingSession)
+        {
+            Toast.MakeText(Context, "Finish the current operation or use Save Both first.", ToastLength.Short)?.Show();
+            return;
+        }
         if (AppSessionHolder.SecondarySession?.IsDirty == true)
         {
             UiHelpers.ShowConfirmationDialog(
@@ -392,21 +430,32 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
                 "Save B has unsaved trade changes. Discard them and load another save?",
                 "Discard",
                 "Cancel",
-                OpenSaveBPickerList);
+                () => _ = OpenSaveBPickerListAsync());
             return;
         }
 
-        OpenSaveBPickerList();
+        _ = OpenSaveBPickerListAsync();
     }
 
-    private void OpenSaveBPickerList()
+    private async Task OpenSaveBPickerListAsync()
     {
         if (Context is null) return;
         var saves = AppSessionHolder.LastDiscoveredSaves;
         if (saves.Count == 0)
         {
-            saves = AppSessionHolder.DiscoveryService.Discover();
-            AppSessionHolder.LastDiscoveredSaves = saves;
+            try
+            {
+                saves = await Task.Run(() => AppSessionHolder.DiscoveryService.Discover());
+                if (!IsAdded || IsHidden || View is null || Context is null) return;
+                AppSessionHolder.LastDiscoveredSaves = saves;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(LogTag, $"Save B discovery failed ({ex.GetType().Name}).");
+                if (Context is { } context)
+                    Toast.MakeText(context, "Could not scan for local saves.", ToastLength.Long)?.Show();
+                return;
+            }
         }
 
         var saveAPath = AppSessionHolder.CurrentSession?.FilePath;
@@ -447,66 +496,76 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
 
     private async Task LoadSaveBFromPathAsync(string filePath)
     {
-        (Activity as MainActivity)?.SetLoadingOverlay(true, "Loading Save B...");
+        if (AppSessionHolder.HasPendingTrade || AppSessionHolder.IsBusyMutatingSession) return;
+        var view = View;
+        var host = Activity as MainActivity;
+        AppSessionHolder.IsBusyMutatingSession = true;
+        host?.SetLoadingOverlay(true, "Loading Save B...");
         try
         {
             var session = await Task.Run(() => SaveSession.OpenFromFile(filePath));
-            AppSessionHolder.SetSecondarySession(session);
+            if (IsAdded && view is not null && ReferenceEquals(View, view) && host?.IsDestroyed != true)
+            {
+                AppSessionHolder.SetSecondarySession(session);
+                host?.CheckpointDraft();
+            }
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to load Save B: {ex}");
+            Log.Error(LogTag, $"Save B open failed ({ex.GetType().Name}).");
             if (Context is not null)
             {
-                Toast.MakeText(Context, $"Failed to open Save B: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, "Could not open Save B.", ToastLength.Long)?.Show();
             }
         }
         finally
         {
-            (Activity as MainActivity)?.SetLoadingOverlay(false);
+            AppSessionHolder.IsBusyMutatingSession = false;
+            if (host?.IsDestroyed == false) host.SetLoadingOverlay(false);
         }
     }
 
     private async Task SaveBothAsync()
     {
-        if (_isSavingBoth || Context is null) return;
+        if (_isSavingBoth || Context is null || AppSessionHolder.IsBusyMutatingSession) return;
         var sessionA = AppSessionHolder.CurrentSession;
         var sessionB = AppSessionHolder.SecondarySession;
         var saveA = sessionA?.IsDirty == true;
         var saveB = sessionB?.IsDirty == true;
         if (!saveA && !saveB) return;
+        if (sessionA?.HasDirectFilePath != true || sessionB?.HasDirectFilePath != true)
+        {
+            Toast.MakeText(Context, "Save Both requires two local save files.", ToastLength.Short)?.Show();
+            return;
+        }
+        var host = Activity as MainActivity;
+        if (host?.FilesDir?.AbsolutePath is not { } privateDirectory) return;
 
         _isSavingBoth = true;
-        (Activity as MainActivity)?.SetLoadingOverlay(true, "Saving trades...");
+        AppSessionHolder.IsBusyMutatingSession = true;
+        host.SetLoadingOverlay(true, "Saving both files...");
         try
         {
-            var savedCount = 0;
-            if (saveA && sessionA is not null && sessionA.HasDirectFilePath)
-            {
-                await Task.Run(() => sessionA.Save(AppSessionHolder.BackupService));
-                savedCount++;
-            }
-
-            if (saveB && sessionB is not null && sessionB.HasDirectFilePath)
-            {
-                await Task.Run(() => sessionB.Save(AppSessionHolder.BackupService));
-                savedCount++;
-            }
-
-            AppSessionHolder.NotifySessionStateChanged();
-            AppSessionHolder.NotifySecondarySessionStateChanged();
-            Toast.MakeText(Context, $"Saved {savedCount} save file(s) with automatic backups.", ToastLength.Long)?.Show();
+            await Task.Run(() => TradeSaveTransaction.Save(privateDirectory, sessionA, sessionB, AppSessionHolder.BackupService));
+            sessionA.MarkClean();
+            sessionB.MarkClean();
+            AppSessionHolder.CompleteTradeSave();
+            host.CheckpointDraft();
+            if (IsAdded && Context is { } context)
+                Toast.MakeText(context, "Both saves written with backups.", ToastLength.Long)?.Show();
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Save Both failed: {ex}");
-            Toast.MakeText(Context, $"Save failed: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Save Both failed ({ex.GetType().Name}).");
+            if (IsAdded && Context is { } context)
+                Toast.MakeText(context, "Save Both could not finish. Keep both saves and the backups, then retry.", ToastLength.Long)?.Show();
         }
         finally
         {
             _isSavingBoth = false;
-            (Activity as MainActivity)?.SetLoadingOverlay(false);
-            RefreshAll();
+            AppSessionHolder.IsBusyMutatingSession = false;
+            if (!host.IsDestroyed) host.SetLoadingOverlay(false);
+            if (View is not null) RefreshAll();
         }
     }
 
@@ -581,13 +640,13 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
 
                 if (pkm.Species == 0)
                 {
-                    _sprite.SetImageDrawable(null);
+                    SpriteCache.Bind(_sprite, null);
                     _shiny.Visibility = ViewStates.Gone;
                     _level.Text = string.Empty;
                 }
                 else
                 {
-                    _sprite.SetImageBitmap(SpriteCache.GetBitmap(ctx.Assets, SpritePaths.GetPokemonSprite(pkm)));
+                    SpriteCache.Bind(_sprite, SpritePaths.GetPokemonSprite(pkm));
                     _shiny.Visibility = pkm.IsShiny ? ViewStates.Visible : ViewStates.Gone;
                     _level.Text = pkm.IsEgg ? "Egg" : $"L{pkm.CurrentLevel}";
                 }

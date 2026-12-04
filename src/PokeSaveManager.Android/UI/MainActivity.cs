@@ -9,10 +9,10 @@ using Android.Views;
 using Android.Widget;
 using AndroidX.AppCompat.App;
 using AndroidX.Core.Content;
-using PKHeX.Core;
 using PokeSaveManager.Android.Infrastructure;
 using PokeSaveManager.Android.UI.Bag;
 using PokeSaveManager.Android.UI.Bank;
+using PokeSaveManager.Android.UI.Editor;
 using PokeSaveManager.Android.UI.LegalityReport;
 using PokeSaveManager.Android.UI.PartyBox;
 using PokeSaveManager.Android.UI.Saves;
@@ -24,6 +24,7 @@ using PokeSaveManager.Core.Runtime;
 using PokeSaveManager.Core.Saves;
 using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
 using Fragment = AndroidX.Fragment.App.Fragment;
+using OperationCanceledException = System.OperationCanceledException;
 using OnBackPressedCallback = AndroidX.Activity.OnBackPressedCallback;
 
 namespace PokeSaveManager.Android.UI;
@@ -45,7 +46,9 @@ public sealed class MainActivity : AppCompatActivity
     private const int RequestOpenSafDocument = 1001;
     private const int RequestOpenSafDocumentSecondary = 1002;
     private const int RequestImportMysteryGift = 1003;
+    private const int RequestExportSave = 1004;
     private const int MaxMysteryGiftImportBytes = 64 * 1024;
+    private const int MaxSaveImportBytes = 2 * 1024 * 1024;
     private const int TabCount = 8;
     private const string KeyActiveTabIndex = "active_tab_index";
 
@@ -67,7 +70,12 @@ public sealed class MainActivity : AppCompatActivity
     private AlertDialog? _exitDialog;
     private FrameLayout? _flLoadingOverlay;
     private TextView? _tvLoadingMessage;
-    private Action<byte[], string>? _pendingGiftImportCallback;
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly GamepadTrigger _leftTrigger = new();
+    private readonly GamepadTrigger _rightTrigger = new();
+    private CancellationTokenSource? _documentRead;
+    private TaskCompletionSource<global::Android.Net.Uri?>? _exportResult;
+    private bool _ready;
 
     public bool IsLoadingOverlayVisible => _flLoadingOverlay?.Visibility == ViewStates.Visible;
 
@@ -77,12 +85,21 @@ public sealed class MainActivity : AppCompatActivity
         SetContentView(Resource.Layout.activity_main);
         OnBackPressedDispatcher.AddCallback(this, new ExitBackPressedCallback(HandleSystemBackPressed));
 
-        var snapshot = PkhexRuntimeInfo.EnsureInitialized();
-        Log.Info(
-            LogTag,
-            $"Ready v0.1.0 | PKHeX={snapshot.PkhexVersion} | Arch={snapshot.ProcessArchitecture} | ElapsedMs={snapshot.ElapsedMilliseconds}");
-
         _tvGenBadge = FindViewById<TextView>(Resource.Id.tvGenBadge);
+        if (_tvGenBadge is { } badge)
+        {
+            badge.Click += (_, _) =>
+            {
+                if (AppSessionHolder.CurrentSession is not { } session) return;
+                var builder = new AlertDialog.Builder(this);
+                builder.SetTitle("Open Save");
+                builder.SetMessage($"{session.GetShortSaveBadge()}\n{session.FileName}\n{(session.IsDirty ? "Unsaved changes" : "No unsaved changes")}");
+                builder.SetPositiveButton("Close", (_, _) => { });
+                var dialog = builder.Create()!;
+                UiHelpers.AttachGamepadDialogHandlers(dialog);
+                dialog.Show();
+            };
+        }
         _tvDirtyIndicator = FindViewById<TextView>(Resource.Id.tvDirtyIndicator);
         _btnTabSaves = FindViewById<TextView>(Resource.Id.btnTabSaves);
         _btnTabPartyBox = FindViewById<TextView>(Resource.Id.btnTabPartyBox);
@@ -109,23 +126,99 @@ public sealed class MainActivity : AppCompatActivity
         AppSessionHolder.SessionStateChanged += UpdateTopBar;
         UpdateTopBar();
 
-        if (savedInstanceState is null)
+        _ = InitializeAsync(savedInstanceState);
+    }
+
+    private async Task InitializeAsync(Bundle? savedInstanceState)
+    {
+        var restoredTab = savedInstanceState?.GetInt(KeyActiveTabIndex, 0);
+        var privateDirectory = FilesDir?.AbsolutePath;
+        SetLoadingOverlay(true, "Starting PokéSaveManager…");
+        try
+        {
+            if (privateDirectory is null)
+                throw new IOException("App storage is unavailable.");
+
+            if (!AppSessionHolder.IsBusyMutatingSession)
+            {
+                await Task.Run(() => TradeSaveTransaction.Recover(privateDirectory));
+            }
+            var snapshot = await Task.Run(PkhexRuntimeInfo.EnsureInitialized, _lifetime.Token);
+            if (!CanUpdateUi) return;
+            Log.Info(LogTag, $"Ready | PKHeX={snapshot.PkhexVersion} | Arch={snapshot.ProcessArchitecture} | ElapsedMs={snapshot.ElapsedMilliseconds}");
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Startup recovery failed ({ex.GetType().Name}).");
+            if (CanUpdateUi)
+                UiHelpers.ShowConfirmationDialog(this, "Startup could not finish",
+                    "Check storage access and keep the original saves and backups. Reopen the app to retry.",
+                    "Close App", "Cancel", Finish);
+            return;
+        }
+        finally
+        {
+            if (CanUpdateUi) SetLoadingOverlay(false);
+        }
+
+        _ready = true;
+        var recovered = false;
+        try
+        {
+            if (privateDirectory is not null) recovered = SessionDraftStore.Restore(privateDirectory);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn(LogTag, $"Draft source could not be verified ({ex.GetType().Name}).");
+            if (privateDirectory is not null)
+            {
+                try { SessionDraftStore.ArchiveFailedDraft(privateDirectory); }
+                catch (Exception archiveError) { Log.Warn(LogTag, $"Could not archive the draft ({archiveError.GetType().Name})."); }
+            }
+            Toast.MakeText(this, "The previous draft could not be reopened. Its recovery file was kept.", ToastLength.Long)?.Show();
+        }
+        if (restoredTab is null)
         {
             ShowTab(AppSessionHolder.CurrentSession is null ? 0 : 1);
         }
         else
         {
-            _activeTabIndex = Math.Clamp(savedInstanceState.GetInt(KeyActiveTabIndex, 0), 0, TabCount - 1);
+            _activeTabIndex = Math.Clamp(restoredTab.Value, 0, TabCount - 1);
             _activeFragment = SupportFragmentManager.FindFragmentByTag($"tab_{_activeTabIndex}")
                 ?? SupportFragmentManager.FindFragmentById(Resource.Id.fragmentContainer);
             UpdateTabAppearance();
+            if (_activeFragment is null)
+                ShowTab(_activeTabIndex);
         }
+        if (recovered && AppSessionHolder.ActiveEditor is not null)
+            StartActivity(new Intent(this, typeof(PokemonEditorActivity)));
+        else if (recovered)
+            Toast.MakeText(this, "Unsaved changes were recovered.", ToastLength.Short)?.Show();
     }
 
     protected override void OnSaveInstanceState(Bundle outState)
     {
         outState.PutInt(KeyActiveTabIndex, _activeTabIndex);
         base.OnSaveInstanceState(outState);
+    }
+
+    protected override void OnStop()
+    {
+        base.OnStop();
+        _leftTrigger.Reset();
+        _rightTrigger.Reset();
+        if (_ready && !IsFinishing && !AppSessionHolder.IsBusyMutatingSession) CheckpointDraft();
+    }
+
+    internal void CheckpointDraft()
+    {
+        if (FilesDir?.AbsolutePath is not { } directory) return;
+        try { SessionDraftStore.Capture(directory); }
+        catch (Exception ex) { Log.Warn(LogTag, $"Draft checkpoint failed ({ex.GetType().Name})."); }
     }
 
     public override void OnTrimMemory(TrimMemory level)
@@ -139,14 +232,19 @@ public sealed class MainActivity : AppCompatActivity
 
     protected override void OnDestroy()
     {
+        _lifetime.Cancel();
+        _exportResult?.TrySetResult(null);
         _exitDialog?.Dismiss();
         _exitDialog = null;
         AppSessionHolder.SessionStateChanged -= UpdateTopBar;
         base.OnDestroy();
     }
 
+    private bool CanUpdateUi => !_lifetime.IsCancellationRequested && !IsFinishing && !IsDestroyed;
+
     public void ShowTab(int index)
     {
+        if (!_ready || !CanUpdateUi || SupportFragmentManager.IsStateSaved) return;
         _activeTabIndex = Math.Clamp(index, 0, TabCount - 1);
         UpdateTabAppearance();
 
@@ -156,6 +254,7 @@ public sealed class MainActivity : AppCompatActivity
         if (_activeFragment is not null)
         {
             tx.Hide(_activeFragment);
+            tx.SetMaxLifecycle(_activeFragment, AndroidX.Lifecycle.Lifecycle.State.Started!);
         }
 
         var target = SupportFragmentManager.FindFragmentByTag(tag);
@@ -179,8 +278,16 @@ public sealed class MainActivity : AppCompatActivity
             tx.Show(target);
         }
 
+        tx.SetMaxLifecycle(target, AndroidX.Lifecycle.Lifecycle.State.Resumed!);
         _activeFragment = target;
-        tx.CommitNowAllowingStateLoss();
+        tx.CommitNow();
+        var view = target.View;
+        if (target is not PartyBoxFragment)
+            view?.Post(() =>
+            {
+                if (ReferenceEquals(_activeFragment, target) && CanUpdateUi && CurrentFocus?.IsShown != true)
+                    view?.RequestFocus();
+            });
     }
 
     public void NavigateToBankEntry(long entryId)
@@ -221,10 +328,8 @@ public sealed class MainActivity : AppCompatActivity
         StartActivityForResult(intent, RequestOpenSafDocumentSecondary);
     }
 
-    public void OpenMysteryGiftFilePicker(Action<byte[], string> onFileRead)
+    public void OpenMysteryGiftFilePicker()
     {
-        ArgumentNullException.ThrowIfNull(onFileRead);
-        _pendingGiftImportCallback = onFileRead;
         var intent = new Intent(Intent.ActionOpenDocument);
         intent.AddCategory(Intent.CategoryOpenable);
         intent.SetType("*/*");
@@ -235,11 +340,17 @@ public sealed class MainActivity : AppCompatActivity
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode == RequestExportSave)
+        {
+            _exportResult?.TrySetResult(resultCode == Result.Ok ? data?.Data : null);
+            return;
+        }
+
         if (resultCode == Result.Ok && data?.Data is { } uri)
         {
             if (requestCode == RequestOpenSafDocument)
             {
-                _ = OpenFromSafUriAsync(uri, isSecondary: false);
+                ConfirmSessionReplacement(() => _ = OpenFromSafUriAsync(uri, isSecondary: false));
             }
             else if (requestCode == RequestOpenSafDocumentSecondary)
             {
@@ -250,57 +361,21 @@ public sealed class MainActivity : AppCompatActivity
                 _ = ReadMysteryGiftFromSafUriAsync(uri);
             }
         }
-        else if (requestCode == RequestImportMysteryGift)
-        {
-            _pendingGiftImportCallback = null;
-        }
     }
 
     private async Task ReadMysteryGiftFromSafUriAsync(global::Android.Net.Uri uri)
     {
-        var callback = _pendingGiftImportCallback;
-        _pendingGiftImportCallback = null;
-        if (callback is null)
-        {
-            return;
-        }
-
         try
         {
-            var fileName = ResolveDisplayName(uri) ?? "gift.bin";
-            byte[] bytes;
-            using (var input = ContentResolver?.OpenInputStream(uri))
-            {
-                if (input is null)
-                {
-                    Toast.MakeText(this, "Could not read the selected Mystery Gift file.", ToastLength.Long)?.Show();
-                    return;
-                }
-
-                using var ms = new MemoryStream();
-                var buffer = new byte[4096];
-                int read;
-                while ((read = await input.ReadAsync(buffer)) > 0)
-                {
-                    if (ms.Length + read > MaxMysteryGiftImportBytes)
-                    {
-                        Toast.MakeText(
-                            this,
-                            "Selected file is too large to be a Gen 3–5 Mystery Gift (.pcd, .pgt, .pgf, .wc3).",
-                            ToastLength.Long)?.Show();
-                        return;
-                    }
-                    ms.Write(buffer, 0, read);
-                }
-                bytes = ms.ToArray();
-            }
-
-            callback(bytes, fileName);
+            var (bytes, fileName) = await ReadDocumentAsync(uri, MaxMysteryGiftImportBytes, "gift.bin", _lifetime.Token);
+            if (CanUpdateUi && SupportFragmentManager.FindFragmentByTag("tab_7") is ToolsFragment tools)
+                tools.DeliverMysteryGift(bytes, fileName);
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to import Mystery Gift via SAF: {ex}");
-            Toast.MakeText(this, $"Failed to read file: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Mystery Gift import failed ({ex.GetType().Name}).");
+            if (CanUpdateUi) Toast.MakeText(this, "Could not read the selected Gen 3–5 Mystery Gift file.", ToastLength.Long)?.Show();
         }
     }
 
@@ -328,10 +403,21 @@ public sealed class MainActivity : AppCompatActivity
 
     public override bool OnKeyDown(Keycode keyCode, KeyEvent? e)
     {
-        if (IsLoadingOverlayVisible)
+        if (keyCode is Keycode.ButtonL2 or Keycode.ButtonR2)
         {
+            var left = keyCode == Keycode.ButtonL2;
+            if ((left ? _leftTrigger : _rightTrigger).UpdateKey(true) && !IsLoadingOverlayVisible)
+                ShowTab((_activeTabIndex + TabCount + (left ? -1 : 1)) % TabCount);
             return true;
         }
+
+        if (IsLoadingOverlayVisible)
+        {
+            if (GamepadInputHelper.IsCancel(keyCode)) _documentRead?.Cancel();
+            return true;
+        }
+
+        if (e?.RepeatCount > 0 && GamepadInputHelper.IsDiscreteAction(keyCode)) return true;
 
         if (_activeFragment is IGamepadKeyHandler handler && handler.HandleGamepadKey(keyCode))
         {
@@ -373,10 +459,30 @@ public sealed class MainActivity : AppCompatActivity
         return base.OnKeyDown(keyCode, e);
     }
 
+    public override bool OnKeyUp(Keycode keyCode, KeyEvent? e)
+    {
+        if (keyCode is not (Keycode.ButtonL2 or Keycode.ButtonR2)) return base.OnKeyUp(keyCode, e);
+        (keyCode == Keycode.ButtonL2 ? _leftTrigger : _rightTrigger).UpdateKey(false);
+        return true;
+    }
+
+    public override bool OnGenericMotionEvent(MotionEvent? e)
+    {
+        if (e?.Action != MotionEventActions.Move || (e.Source & InputSourceType.Joystick) != InputSourceType.Joystick)
+            return base.OnGenericMotionEvent(e);
+
+        var left = _leftTrigger.UpdateAxis(e.GetAxisValue(Axis.Brake));
+        var right = _rightTrigger.UpdateAxis(e.GetAxisValue(Axis.Gas));
+        if (left == right || IsLoadingOverlayVisible) return base.OnGenericMotionEvent(e);
+        ShowTab((_activeTabIndex + TabCount + (left ? -1 : 1)) % TabCount);
+        return true;
+    }
+
     private void HandleSystemBackPressed()
     {
         if (IsLoadingOverlayVisible)
         {
+            _documentRead?.Cancel();
             return;
         }
 
@@ -394,6 +500,11 @@ public sealed class MainActivity : AppCompatActivity
         {
             return;
         }
+        if (AppSessionHolder.IsBusyMutatingSession)
+        {
+            Toast.MakeText(this, "Wait for the current operation to finish.", ToastLength.Short)?.Show();
+            return;
+        }
 
         var hasUnsaved = AppSessionHolder.CurrentSession?.IsDirty == true
             || AppSessionHolder.SecondarySession?.IsDirty == true;
@@ -408,7 +519,17 @@ public sealed class MainActivity : AppCompatActivity
             message,
             "Exit",
             "Cancel",
-            Finish);
+            () =>
+            {
+                if (AppSessionHolder.IsBusyMutatingSession) return;
+                AppSessionHolder.DiscardOpenSessions();
+                if (FilesDir?.AbsolutePath is { } directory)
+                {
+                    try { SessionDraftStore.Discard(directory); }
+                    catch (Exception ex) { Log.Warn(LogTag, $"Could not clear the draft ({ex.GetType().Name})."); }
+                }
+                Finish();
+            });
         _exitDialog = builder;
     }
 
@@ -426,6 +547,8 @@ public sealed class MainActivity : AppCompatActivity
         if (_tvGenBadge is not null)
         {
             _tvGenBadge.Text = session?.GetShortSaveBadge() ?? "No save";
+            _tvGenBadge.Clickable = hasSession;
+            _tvGenBadge.Focusable = hasSession;
         }
 
         if (_tvDirtyIndicator is not null)
@@ -471,6 +594,11 @@ public sealed class MainActivity : AppCompatActivity
 
     private async Task OpenFromSafUriAsync(global::Android.Net.Uri uri, bool isSecondary)
     {
+        if (!CanUpdateUi || AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade || _documentRead is not null) return;
+        using var read = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _documentRead = read;
+        var original = isSecondary ? AppSessionHolder.SecondarySession : AppSessionHolder.CurrentSession;
+        var revision = original?.Revision;
         SetLoadingOverlay(true, isSecondary ? "Loading Save B..." : "Loading save...");
         try
         {
@@ -485,36 +613,11 @@ public sealed class MainActivity : AppCompatActivity
                 // Non-persistable SAF providers are still readable for the current session.
             }
 
-            var fileName = ResolveDisplayName(uri) ?? "save.sav";
-            byte[] bytes;
-            using (var input = ContentResolver?.OpenInputStream(uri))
-            {
-                if (input is null)
-                {
-                    Toast.MakeText(this, "Could not read the selected file.", ToastLength.Long)?.Show();
-                    return;
-                }
-
-                using var ms = new MemoryStream();
-                await input.CopyToAsync(ms);
-                bytes = ms.ToArray();
-            }
-
-            var session = await Task.Run(() =>
-            {
-                var opened = SaveSession.OpenFromBytes(bytes, fileName);
-                if (!isSecondary)
-                {
-                    opened.ApplyParseSettings();
-                    var firstPkm = opened.GetPartySlot(0);
-                    if (firstPkm.Species > 0)
-                    {
-                        _ = new LegalityAnalysis(firstPkm);
-                    }
-                }
-
-                return opened;
-            });
+            var (bytes, fileName) = await ReadDocumentAsync(uri, MaxSaveImportBytes, "save.sav", read.Token);
+            var session = await Task.Run(() => SaveSession.OpenFromBytes(bytes, fileName), read.Token);
+            if (!CanUpdateUi || read.IsCancellationRequested || original?.Revision != revision ||
+                !ReferenceEquals(original, isSecondary ? AppSessionHolder.SecondarySession : AppSessionHolder.CurrentSession))
+                return;
 
             if (isSecondary)
             {
@@ -525,30 +628,72 @@ public sealed class MainActivity : AppCompatActivity
                 AppSessionHolder.SetSession(session, uri);
                 ShowTab(1);
             }
+            CheckpointDraft();
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to open via SAF: {ex}");
-            Toast.MakeText(this, $"Failed to open save: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"SAF save open failed ({ex.GetType().Name}).");
+            if (CanUpdateUi) Toast.MakeText(this, "Could not open the selected Gen 1–5 save.", ToastLength.Long)?.Show();
         }
         finally
         {
-            SetLoadingOverlay(false);
+            _documentRead = null;
+            if (CanUpdateUi) SetLoadingOverlay(false);
         }
     }
 
-    private async Task SaveCurrentSessionAsync()
+    public void ConfirmSessionReplacement(Action open)
+    {
+        if (AppSessionHolder.HasPendingTrade || AppSessionHolder.IsBusyMutatingSession)
+        {
+            Toast.MakeText(this, "Finish the current save operation or use Save Both in Trade.", ToastLength.Short)?.Show();
+            return;
+        }
+        var session = AppSessionHolder.CurrentSession;
+        if (session is not { IsDirty: true })
+        {
+            open();
+            return;
+        }
+
+        var revision = session.Revision;
+        var builder = new AlertDialog.Builder(this)
+            .SetTitle("Unsaved Changes")
+            .SetMessage("Save your changes before opening a different save?")
+            .SetPositiveButton("Save", (_, _) => _ = SaveBeforeOpenAsync(session, revision, open))
+            .SetNeutralButton("Discard", (_, _) =>
+            {
+                if (CanUpdateUi && ReferenceEquals(session, AppSessionHolder.CurrentSession) && session.Revision == revision)
+                    open();
+            })
+            .SetNegativeButton("Cancel", (_, _) => { });
+        var dialog = builder.Create()!;
+        UiHelpers.AttachGamepadDialogHandlers(dialog);
+        dialog.Show();
+        dialog.GetButton((int)DialogButtonType.Negative)?.RequestFocus();
+    }
+
+    private async Task SaveBeforeOpenAsync(SaveSession session, int revision, Action open)
+    {
+        if (ReferenceEquals(session, AppSessionHolder.CurrentSession) && session.Revision == revision &&
+            await SaveCurrentSessionAsync() && CanUpdateUi &&
+            ReferenceEquals(session, AppSessionHolder.CurrentSession) && !session.IsDirty)
+            open();
+    }
+
+    private async Task<bool> SaveCurrentSessionAsync()
     {
         var session = AppSessionHolder.CurrentSession;
         if (session is null || !session.IsDirty || _isSaving)
         {
-            return;
+            return false;
         }
 
-        if (AppSessionHolder.IsBusyMutatingSession)
+        if (AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade)
         {
-            Toast.MakeText(this, "Wait for or cancel the current operation before saving.", ToastLength.Short)?.Show();
-            return;
+            Toast.MakeText(this, "Finish the current operation or use Save Both in Trade.", ToastLength.Short)?.Show();
+            return false;
         }
 
         _isSaving = true;
@@ -561,77 +706,109 @@ public sealed class MainActivity : AppCompatActivity
             if (session.HasDirectFilePath)
             {
                 var writeResult = await Task.Run(() => session.Save(AppSessionHolder.BackupService));
+                CheckpointDraft();
                 AppSessionHolder.NotifySessionStateChanged();
                 var bakName = writeResult.BackupFilePath is not null
                     ? System.IO.Path.GetFileName(writeResult.BackupFilePath)
                     : "none";
                 Log.Info(LogTag, $"Save written: {writeResult.TargetFilePath} | Backup={writeResult.BackupFilePath}");
-                Toast.MakeText(this, $"Saved successfully! Backup: {bakName}", ToastLength.Long)?.Show();
+                if (CanUpdateUi) Toast.MakeText(this, $"Saved. Backup: {bakName}", ToastLength.Long)?.Show();
+                return true;
             }
             else if (AppSessionHolder.CurrentSafUri is { } safUri)
             {
-                var backupName = await TryBackupSafSourceAsync(safUri, session.FileName);
-                var bytes = await Task.Run(() => session.SerializeForExport());
-                using var output = ContentResolver?.OpenOutputStream(safUri, "wt");
-                if (output is null)
-                {
-                    throw new IOException("Could not open SAF destination for writing.");
-                }
-
-                await output.WriteAsync(bytes);
-                await output.FlushAsync();
-                session.MarkClean();
-                AppSessionHolder.NotifySessionStateChanged();
-                var msg = backupName is not null
-                    ? $"Saved to SAF file! Backup: {backupName}"
-                    : "Saved to SAF file successfully!";
-                Toast.MakeText(this, msg, ToastLength.Long)?.Show();
+                return await ExportSafCopyAsync(session, safUri);
             }
+            return false;
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to save: {ex}");
-            Toast.MakeText(this, $"Failed to save: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Save failed ({ex.GetType().Name}).");
+            if (CanUpdateUi) Toast.MakeText(this, "Save failed. Your changes are still open.", ToastLength.Long)?.Show();
+            return false;
         }
         finally
         {
             _isSaving = false;
             AppSessionHolder.IsBusyMutatingSession = false;
-            SetLoadingOverlay(false);
-            UpdateTopBar();
+            if (CanUpdateUi)
+            {
+                SetLoadingOverlay(false);
+                UpdateTopBar();
+            }
         }
     }
 
-    private async Task<string?> TryBackupSafSourceAsync(global::Android.Net.Uri safUri, string fileName)
+    private async Task<bool> ExportSafCopyAsync(SaveSession session, global::Android.Net.Uri source)
     {
+        if (FilesDir?.AbsolutePath is { } directory)
+            SessionDraftStore.Capture(directory);
+        var intent = new Intent(Intent.ActionCreateDocument);
+        intent.AddCategory(Intent.CategoryOpenable);
+        intent.SetType("application/octet-stream");
+        intent.PutExtra(Intent.ExtraTitle, $"{System.IO.Path.GetFileNameWithoutExtension(session.FileName)}-edited{System.IO.Path.GetExtension(session.FileName)}");
+        var result = new TaskCompletionSource<global::Android.Net.Uri?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _exportResult = result;
+        global::Android.Net.Uri? destination;
         try
         {
-            byte[] existingBytes;
-            using (var input = ContentResolver?.OpenInputStream(safUri))
-            {
-                if (input is null)
-                {
-                    return null;
-                }
-
-                using var ms = new MemoryStream();
-                await input.CopyToAsync(ms);
-                existingBytes = ms.ToArray();
-            }
-
-            if (existingBytes.Length == 0)
-            {
-                return null;
-            }
-
-            var entry = await Task.Run(() => AppSessionHolder.BackupService.CreateBackupFromBytes(fileName, existingBytes));
-            return entry.BackupFileName;
+            StartActivityForResult(intent, RequestExportSave);
+            destination = await result.Task;
         }
-        catch (Exception ex)
+        finally
         {
-            Log.Warn(LogTag, $"Pre-save SAF backup skipped: {ex.Message}");
-            return null;
+            _exportResult = null;
         }
+        if (destination is null || !CanUpdateUi) return false;
+        if (source.Equals(destination)) throw new IOException("Choose a new document.");
+
+        var token = _lifetime.Token;
+        var resolver = ContentResolver ?? throw new IOException("Storage provider is unavailable.");
+        var revision = session.Revision;
+        await Task.Run(async () =>
+        {
+            using (var existing = resolver.OpenInputStream(destination) ?? throw new IOException("Could not verify the destination."))
+            {
+                if (existing.ReadByte() != -1) throw new IOException("Choose an empty document.");
+            }
+            var bytes = session.SerializeForExport();
+            using (var output = resolver.OpenOutputStream(destination, "wt") ?? throw new IOException("Could not open the new document."))
+            {
+                await output.WriteAsync(bytes, token);
+                await output.FlushAsync(token);
+            }
+            using var verify = resolver.OpenInputStream(destination) ?? throw new IOException("Could not verify the exported save.");
+            var exported = await ReadBoundedAsync(verify, MaxSaveImportBytes, token);
+            if (!bytes.AsSpan().SequenceEqual(exported)) throw new IOException("The exported save could not be verified.");
+        }, token);
+
+        if (revision != session.Revision) return false;
+        session.MarkClean();
+        CheckpointDraft();
+        AppSessionHolder.NotifySessionStateChanged();
+        if (CanUpdateUi) Toast.MakeText(this, "Saved to a new copy.", ToastLength.Long)?.Show();
+        return true;
+    }
+
+    private Task<(byte[] Bytes, string Name)> ReadDocumentAsync(global::Android.Net.Uri uri, int limit, string fallback, CancellationToken token) =>
+        Task.Run(async () =>
+        {
+            var name = ResolveDisplayName(uri) ?? fallback;
+            using var input = ContentResolver?.OpenInputStream(uri) ?? throw new IOException("Could not open the selected file.");
+            return (await ReadBoundedAsync(input, limit, token), name);
+        }, token);
+
+    private static async Task<byte[]> ReadBoundedAsync(Stream input, int limit, CancellationToken token)
+    {
+        using var output = new MemoryStream();
+        var buffer = new byte[8192];
+        int read;
+        while ((read = await input.ReadAsync(buffer.AsMemory(), token)) > 0)
+        {
+            if (output.Length + read > limit) throw new InvalidDataException("The selected file is too large.");
+            output.Write(buffer, 0, read);
+        }
+        return output.ToArray();
     }
 
     private string? ResolveDisplayName(global::Android.Net.Uri uri)

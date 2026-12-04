@@ -25,7 +25,7 @@ public static class UiHelpers
             _ => (upperCase ? "✖ ILLEGAL" : "✖ Illegal", Resource.Color.status_illegal),
         };
 
-    public static void AttachGamepadDialogHandlers(AlertDialog dialog)
+    public static void AttachGamepadDialogHandlers(AlertDialog dialog, ListView? customList = null)
     {
         ArgumentNullException.ThrowIfNull(dialog);
 
@@ -37,9 +37,24 @@ public static class UiHelpers
                 return;
             }
 
+            if (args.Event.RepeatCount > 0 && GamepadInputHelper.IsDiscreteAction(args.KeyCode))
+            {
+                args.Handled = true;
+                return;
+            }
+
             if (GamepadInputHelper.IsCancel(args.KeyCode))
             {
                 dialog.Dismiss();
+                args.Handled = true;
+                return;
+            }
+
+            if (args.KeyCode == Keycode.ButtonA && (dialog.CurrentFocus as ListView ?? customList ?? dialog.ListView) is { HasFocus: true } list)
+            {
+                var position = list.SelectedItemPosition;
+                if (position >= 0 && list.GetChildAt(position - list.FirstVisiblePosition) is { } row)
+                    list.PerformItemClick(row, position, list.GetItemIdAtPosition(position));
                 args.Handled = true;
                 return;
             }

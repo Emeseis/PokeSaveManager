@@ -31,10 +31,12 @@ public sealed class ToolsHubAdapter : RecyclerView.Adapter
 {
     private readonly List<ToolHubItem> _items = [];
     private readonly Action<ToolHubItem> _onClick;
+    private readonly Action<ToolHubItem> _onFocus;
 
-    public ToolsHubAdapter(Action<ToolHubItem> onClick)
+    public ToolsHubAdapter(Action<ToolHubItem> onClick, Action<ToolHubItem> onFocus)
     {
         _onClick = onClick;
+        _onFocus = onFocus;
     }
 
     public override int ItemCount => _items.Count;
@@ -58,6 +60,9 @@ public sealed class ToolsHubAdapter : RecyclerView.Adapter
             {
                 _onClick(_items[pos]);
             }
+        }, pos =>
+        {
+            if ((uint)pos < (uint)_items.Count) _onFocus(_items[pos]);
         });
     }
 
@@ -76,7 +81,7 @@ public sealed class ToolsHubAdapter : RecyclerView.Adapter
         private readonly TextView _tvDesc;
         private readonly TextView _tvMeta;
 
-        public ToolCardViewHolder(View itemView, Action<int> onClick)
+        public ToolCardViewHolder(View itemView, Action<int> onClick, Action<int> onFocus)
             : base(itemView)
         {
             _tvTitle = itemView.FindViewById<TextView>(Resource.Id.tvToolTitle)!;
@@ -91,6 +96,10 @@ public sealed class ToolsHubAdapter : RecyclerView.Adapter
                 {
                     onClick(pos);
                 }
+            };
+            itemView.FocusChange += (_, e) =>
+            {
+                if (e.HasFocus) onFocus(BindingAdapterPosition);
             };
         }
 

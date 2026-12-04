@@ -77,15 +77,7 @@ public sealed class EncounterListAdapter : RecyclerView.Adapter
         public void Bind(EncounterEntry item)
         {
             var ctx = ItemView.Context!;
-            var bmp = SpriteCache.GetBitmap(ctx.Assets, item.SpritePath);
-            if (bmp is not null)
-            {
-                _ivSprite.SetImageBitmap(bmp);
-            }
-            else
-            {
-                _ivSprite.SetImageDrawable(null);
-            }
+            SpriteCache.Bind(_ivSprite, item.SpritePath);
 
             var lv = item.LevelMin == item.LevelMax
                 ? $"Lv.{item.LevelMin}"

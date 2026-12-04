@@ -253,6 +253,8 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         _opCts = cts;
         _isScanning = true;
         _lastScannedSession = session;
+        var revision = session.Revision;
+        var view = View;
         _changesBySlot = [];
         _lastBatchResult = null;
         UpdateToolbarButtons();
@@ -287,7 +289,8 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         try
         {
             var summary = await _reportService.ScanAsync(session, progress, cts.Token);
-            if (!IsAdded) return;
+            if (view is null || !ReferenceEquals(View, view) || cts.IsCancellationRequested ||
+                !ReferenceEquals(session, AppSessionHolder.CurrentSession) || revision != session.Revision) return;
 
             _allEntries = summary.Entries.ToList();
             _lastScannedRevision = session.Revision;
@@ -312,7 +315,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         catch (Exception ex)
         {
             _lastScannedRevision = -1;
-            Log.Error(LogTag, $"Failed to scan legality: {ex}");
+            Log.Error(LogTag, $"Failed to scan legality ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
             if (IsAdded && _tvStatus is not null)
             {
                 _tvStatus.Text = "Failed to scan legality.";
@@ -356,6 +359,14 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
             return;
         }
 
+        if (!ReferenceEquals(session, _lastScannedSession) || session.Revision != _lastScannedRevision)
+        {
+            _ = StartScanAsync(session);
+            return;
+        }
+
+        var revision = session.Revision;
+        var view = View;
         var pendingCount = _allEntries.Count(static e => e.Status is LegalityStatus.Illegal or LegalityStatus.Fishy);
         if (pendingCount == 0)
         {
@@ -402,17 +413,21 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
         try
         {
-            var result = await _legalizationService.LegalizeBatchAsync(session, _allEntries, progress, cts.Token);
-            if (!IsAdded) return;
+            var edited = SaveSession.OpenFromBytes(session.SerializeForExport(), session.FileName, session.FilePath);
+            var result = await _legalizationService.LegalizeBatchAsync(edited, _allEntries, progress, cts.Token);
+            if (cts.IsCancellationRequested || result.WasCancelled || view is null || !ReferenceEquals(View, view) ||
+                !ReferenceEquals(session, AppSessionHolder.CurrentSession) || session.Revision != revision)
+                return;
 
             _allEntries = result.UpdatedEntries.ToList();
-            _lastScannedRevision = session.Revision;
+            _lastScannedRevision = edited.IsDirty ? edited.Revision : session.Revision;
             _lastBatchResult = result;
             _changesBySlot = new Dictionary<PokemonSlotRef, LegalizationChanges>(result.ChangesBySlot);
 
-            if (result.LegalizedCount > 0 || result.StillFishyCount > 0)
+            if (edited.IsDirty)
             {
-                AppSessionHolder.NotifySessionStateChanged();
+                _lastScannedSession = edited;
+                AppSessionHolder.PublishEditedSession(edited);
             }
 
             if (_tvStatus is not null)
@@ -427,7 +442,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
             BindEntries();
 
-            if (Context is not null && result.ChangesBySlot.Count > 0)
+            if (!IsHidden && Context is not null && result.ChangesBySlot.Count > 0)
             {
                 LegalizationDiffDialog.ShowForBatch(Context, result);
             }
@@ -442,7 +457,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Batch Auto-Legalize error: {ex}");
+            Log.Error(LogTag, $"Batch Auto-Legalize error ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
             if (IsAdded && _tvStatus is not null)
             {
                 _tvStatus.Text = "Auto-Legalize failed.";
@@ -578,7 +593,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
             return;
         }
 
-        if (session.GetSlot(entry.Slot).Species == 0)
+        if (!ReferenceEquals(session, _lastScannedSession) || session.Revision != _lastScannedRevision || session.GetSlot(entry.Slot).Species == 0)
         {
             RefreshUiState(autoScanIfNeeded: true);
             return;

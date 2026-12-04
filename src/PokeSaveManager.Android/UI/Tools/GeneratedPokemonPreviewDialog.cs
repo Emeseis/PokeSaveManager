@@ -1,8 +1,10 @@
 using Android.Content;
+using Android.Util;
 using Android.Views;
 using Android.Widget;
 using PokeSaveManager.Android.Infrastructure;
 using PokeSaveManager.Core.Generation;
+using PokeSaveManager.Core.Saves;
 using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
 
 namespace PokeSaveManager.Android.UI.Tools;
@@ -11,7 +13,7 @@ public static class GeneratedPokemonPreviewDialog
 {
     public static void Show(
         Context context,
-        Func<GeneratedPokemonPreview> generateFunc,
+        Func<SaveSession?, int, GeneratedPokemonPreview> generateFunc,
         string bankTag,
         Action<PokemonInsertResult>? onInserted = null)
     {
@@ -36,19 +38,16 @@ public static class GeneratedPokemonPreviewDialog
         var btnReroll = view.FindViewById<TextView>(Resource.Id.btnPreviewReroll)!;
         var btnClose = view.FindViewById<TextView>(Resource.Id.btnPreviewClose)!;
 
-        var currentPreview = generateFunc();
+        var session = AppSessionHolder.CurrentSession;
+        var revision = session?.Revision;
+        var box = AppSessionHolder.CurrentBoxIndex;
+        GeneratedPokemonPreview? currentPreview = null;
+        var closed = false;
+        var busy = false;
 
         void Bind(GeneratedPokemonPreview preview)
         {
-            var bmp = SpriteCache.GetBitmap(context.Assets, preview.SpritePath);
-            if (bmp is not null)
-            {
-                ivSprite.SetImageBitmap(bmp);
-            }
-            else
-            {
-                ivSprite.SetImageDrawable(null);
-            }
+            SpriteCache.Bind(ivSprite, preview.SpritePath);
 
             var shiny = preview.IsShiny ? " ★" : string.Empty;
             var egg = preview.IsEgg ? " (Egg)" : string.Empty;
@@ -101,50 +100,90 @@ public static class GeneratedPokemonPreviewDialog
             btnBank.Alpha = preview.CanInsertToBank ? 1f : 0.45f;
         }
 
-        Bind(currentPreview);
-
         var dialog = new AlertDialog.Builder(context)
             .SetView(view)
             .Create()!;
 
-        void PerformInsert(PokemonInsertTarget target)
+        bool IsCurrent() => !closed && dialog.IsShowing && ReferenceEquals(AppSessionHolder.CurrentSession, session) &&
+            session?.Revision == revision;
+
+        void SetBusy(bool value)
         {
-            var res = PokemonInsertionService.Insert(
-                currentPreview,
-                target,
-                AppSessionHolder.CurrentSession,
-                AppSessionHolder.BankService,
-                preferredBox: AppSessionHolder.CurrentBoxIndex,
-                bankTag: bankTag,
-                sourceLabel: currentPreview.Title);
+            busy = value;
+            btnReroll.Enabled = !value;
+            btnBox.Enabled = !value && currentPreview?.CanInsertToBox == true;
+            btnParty.Enabled = !value && currentPreview?.CanInsertToParty == true;
+            btnBank.Enabled = !value && currentPreview?.CanInsertToBank == true;
+        }
 
-            Toast.MakeText(context, res.Message, ToastLength.Short)?.Show();
-            if (res.Success)
+        async Task GenerateAsync()
+        {
+            if (busy || !IsCurrent()) return;
+            SetBusy(true);
+            tvNotice.Text = "Generating Pokémon…";
+            tvNotice.Visibility = ViewStates.Visible;
+            try
             {
-                if (target is PokemonInsertTarget.Box or PokemonInsertTarget.Party)
-                {
-                    AppSessionHolder.NotifySessionStateChanged();
-                }
+                var preview = await Task.Run(() => generateFunc(session, box));
+                if (!IsCurrent()) return;
+                currentPreview = preview;
+                Bind(preview);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("PokeSaveManager", $"Preview generation failed ({ex.GetType().Name}).");
+                if (!closed) tvNotice.Text = "Could not generate this Pokémon. Try Reroll.";
+            }
+            finally { if (!closed) SetBusy(false); }
+        }
 
-                onInserted?.Invoke(res);
-                dialog.Dismiss();
+        async Task PerformInsertAsync(PokemonInsertTarget target)
+        {
+            if (busy || currentPreview is not { } preview) return;
+            if (!IsCurrent() || AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade)
+            {
+                Toast.MakeText(context, "Finish the current operation or reopen the preview.", ToastLength.Short)?.Show();
+                return;
+            }
+            SetBusy(true);
+            AppSessionHolder.IsBusyMutatingSession = true;
+            try
+            {
+                PokemonInsertResult Insert() => PokemonInsertionService.Insert(preview, target, session,
+                    AppSessionHolder.BankService, preferredBox: box, bankTag: bankTag, sourceLabel: preview.Title);
+                var result = target == PokemonInsertTarget.Bank ? await Task.Run(Insert) : Insert();
+                if (result.Success && target is PokemonInsertTarget.Box or PokemonInsertTarget.Party)
+                    AppSessionHolder.NotifySessionStateChanged();
+                if (closed) return;
+                Toast.MakeText(context, result.Message, ToastLength.Short)?.Show();
+                if (result.Success)
+                {
+                    onInserted?.Invoke(result);
+                    dialog.Dismiss();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("PokeSaveManager", $"Preview insertion failed ({ex.GetType().Name}).");
+                if (!closed) tvNotice.Text = "Could not finish the insertion.";
+            }
+            finally
+            {
+                AppSessionHolder.IsBusyMutatingSession = false;
+                if (!closed) SetBusy(false);
             }
         }
 
-        btnBox.Click += (_, _) => PerformInsert(PokemonInsertTarget.Box);
-        btnParty.Click += (_, _) => PerformInsert(PokemonInsertTarget.Party);
-        btnBank.Click += (_, _) => PerformInsert(PokemonInsertTarget.Bank);
-        btnReroll.Click += (_, _) =>
-        {
-            currentPreview = generateFunc();
-            Bind(currentPreview);
-        };
+        btnBox.Click += (_, _) => _ = PerformInsertAsync(PokemonInsertTarget.Box);
+        btnParty.Click += (_, _) => _ = PerformInsertAsync(PokemonInsertTarget.Party);
+        btnBank.Click += (_, _) => _ = PerformInsertAsync(PokemonInsertTarget.Bank);
+        btnReroll.Click += (_, _) => _ = GenerateAsync();
         btnClose.Click += (_, _) => dialog.Dismiss();
+        dialog.DismissEvent += (_, _) => closed = true;
 
-        dialog.Show();
         UiHelpers.AttachGamepadDialogHandlers(dialog);
-
-        var initialFocus = currentPreview.CanInsertToBox ? btnBox : btnBank;
-        initialFocus.RequestFocus();
+        dialog.Show();
+        btnClose.RequestFocus();
+        _ = GenerateAsync();
     }
 }

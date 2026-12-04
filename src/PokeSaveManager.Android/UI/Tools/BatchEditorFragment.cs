@@ -18,7 +18,7 @@ namespace PokeSaveManager.Android.UI.Tools;
 public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
 {
     private const string LogTag = "PokeSaveManager";
-    private static bool _loggedReflectionSelfTest;
+    private static bool? _advancedReflectionAvailable;
 
     private TextView? _btnBack;
     private TextView? _btnScope;
@@ -586,11 +586,24 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
     {
         if (Context is null) return;
 
-        if (!_loggedReflectionSelfTest)
+        if (_advancedReflectionAvailable is null)
         {
-            _loggedReflectionSelfTest = true;
-            var selfTest = BatchEditorService.VerifyAdvancedReflectionSelfTest();
-            Log.Info(LogTag, $"AdvancedReflectionSelfTest: {selfTest.Summary}");
+            try
+            {
+                var selfTest = BatchEditorService.VerifyAdvancedReflectionSelfTest();
+                _advancedReflectionAvailable = selfTest.Passed && CheckInheritedProperties();
+                Log.Info(LogTag, $"Advanced batch reflection available: {_advancedReflectionAvailable}.");
+            }
+            catch (Exception ex)
+            {
+                _advancedReflectionAvailable = false;
+                Log.Error(LogTag, $"Advanced batch reflection failed ({ex.GetType().Name}).");
+            }
+        }
+        if (_advancedReflectionAvailable != true)
+        {
+            Toast.MakeText(Context, "Advanced scripts are unavailable in this build. Presets and typed rules are still available.", ToastLength.Long)?.Show();
+            return;
         }
 
         var templates = BatchEditorService.GetAdvancedScriptTemplates();
@@ -626,7 +639,8 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
                         _advancedScript = text.Trim();
                         RefreshUi();
                     },
-                    hint: ".CurrentLevel=50");
+                    hint: ".CurrentLevel=50",
+                    inputType: global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextFlagMultiLine);
             }
             else if ((uint)chosen.Id < (uint)templates.Count)
             {
@@ -636,6 +650,14 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
             }
         });
     }
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "PKM types and their intermediate base classes are preserved in PreservePkmTypes.xml.")]
+    private static bool CheckInheritedProperties() =>
+        EntityBatchEditor.Instance.TryGetHasProperty(new PK2(), "DV16", out _) &&
+        EntityBatchEditor.Instance.TryGetHasProperty(new PK2(), "Nickname", out _) &&
+        RibbonInfo.GetRibbonInfo(new PK3()).Any(ribbon => ribbon.Name == "RibbonChampionG3") &&
+        RibbonInfo.GetRibbonInfo(new PK4()).Any(ribbon => ribbon.Name == "RibbonChampionSinnoh");
 
     private void OnRuleRowClicked(BatchRuleDisplayItem item)
     {
@@ -704,6 +726,7 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
 
     private async Task RunDryRunAsync()
     {
+        if (View is not { } view) return;
         if (_isRunning)
         {
             CancelDryRun();
@@ -740,7 +763,7 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
 
         var progress = new Progress<BatchExecutionProgress>(p =>
         {
-            if (IsAdded && _tvStatus is not null)
+            if (ReferenceEquals(View, view) && ReferenceEquals(_dryRunCts, cts) && _tvStatus is not null)
             {
                 _tvStatus.Text = $"Dry-run {p.Processed}/{p.Total}: {p.CurrentLabel}";
             }
@@ -760,7 +783,9 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
                 progress,
                 cts.Token);
 
-            if (!IsAdded || Context is null)
+            if (!ReferenceEquals(View, view) || ParentFragment?.IsHidden == true || Context is null ||
+                cts.IsCancellationRequested || !ReferenceEquals(session, AppSessionHolder.CurrentSession) ||
+                session.Revision != dryRun.SourceSessionRevision)
             {
                 return;
             }
@@ -781,7 +806,7 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
                 LogTag,
                 $"Batch dry-run complete: Scanned={dryRun.TotalScanned}, Matched={dryRun.MatchedCount}, Modified={dryRun.ModifiedCount}, Fields={dryRun.TotalFieldChanges}, ElapsedMs={dryRun.ElapsedMs:F0}");
 
-            BatchDryRunDialog.Show(Context, dryRun, () => ApplyConfirmedDryRun(session, dryRun));
+            BatchDryRunDialog.Show(Context, dryRun, () => _ = ApplyConfirmedDryRunAsync(session, dryRun));
         }
         catch (System.OperationCanceledException)
         {
@@ -792,10 +817,10 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Batch dry-run failed: {ex}");
+            Log.Error(LogTag, $"Batch dry-run failed ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, $"Dry-run error: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, "Could not complete the dry-run.", ToastLength.Long)?.Show();
             }
         }
         finally
@@ -816,63 +841,56 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
         }
     }
 
-    private void ApplyConfirmedDryRun(Core.Saves.SaveSession session, BatchDryRunResult dryRun)
+    private async Task ApplyConfirmedDryRunAsync(Core.Saves.SaveSession session, BatchDryRunResult dryRun)
     {
-        if (Context is null) return;
-        if (AppSessionHolder.IsBusyMutatingSession)
+        if (View is not { } view || Context is not { } context || AppSessionHolder.IsBusyMutatingSession) return;
+        if (!ReferenceEquals(AppSessionHolder.CurrentSession, session) || session.Revision != dryRun.SourceSessionRevision)
         {
-            Toast.MakeText(Context, "Wait for the current operation to finish.", ToastLength.Short)?.Show();
+            Toast.MakeText(context, "The save changed. Run a new preview.", ToastLength.Short)?.Show();
             return;
         }
 
         AppSessionHolder.IsBusyMutatingSession = true;
+        var host = Activity as MainActivity;
+        host?.SetLoadingOverlay(true, "Backing up and applying batch edits...");
         try
         {
-            var result = AppSessionHolder.BatchEditorService.Apply(
-                session,
-                dryRun,
-                new BatchApplyOptions(
-                    BackupService: AppSessionHolder.BackupService,
-                    CreatePreApplyBackup: true));
-
-            if (!result.Succeeded)
+            var (edited, result) = await Task.Run(() =>
             {
-                Log.Warn(LogTag, $"Batch apply aborted (RolledBack={result.RolledBack}): {result.ErrorMessage}");
-                var errDlg = new AlertDialog.Builder(Context)
-                    .SetTitle(result.RolledBack ? "Batch Rolled Back" : "Batch Apply Failed")
-                    .SetMessage(result.ErrorMessage ?? "Unknown error.")
-                    .SetPositiveButton("OK", (_, _) => { })
-                    .Create()!;
-                UiHelpers.AttachGamepadDialogHandlers(errDlg);
-                errDlg.Show();
+                var working = Core.Saves.SaveSession.OpenFromBytes(session.SerializeForExport(), session.FileName, session.FilePath);
+                var applied = AppSessionHolder.BatchEditorService.Apply(
+                    working, dryRun with { SourceSessionRevision = working.Revision },
+                    new BatchApplyOptions(BackupService: AppSessionHolder.BackupService, CreatePreApplyBackup: true));
+                return (working, applied);
+            });
+            if (!ReferenceEquals(AppSessionHolder.CurrentSession, session) || session.Revision != dryRun.SourceSessionRevision)
                 return;
-            }
 
-            AppSessionHolder.NotifySessionStateChanged();
-            var bakName = result.BackupFilePath is not null
-                ? System.IO.Path.GetFileName(result.BackupFilePath)
-                : "none";
+            if (result.Succeeded) AppSessionHolder.PublishEditedSession(edited);
+            if (!ReferenceEquals(View, view)) return;
 
-            Log.Info(
-                LogTag,
-                $"Batch apply succeeded: Applied={result.AppliedCount}, FieldChanges={result.TotalFieldChanges}, Backup={bakName}");
-
-            var msg = $"Updated {result.AppliedCount} Pokémon ({result.TotalFieldChanges} field changes).\n"
-                + $"Safety backup: {bakName}\n\n"
-                + "Changes are now in memory (dirty). Press Start or Save to write to disk.";
-
-            var okDlg = new AlertDialog.Builder(Context)
-                .SetTitle("Batch Edit Applied")
-                .SetMessage(msg)
+            var message = result.Succeeded
+                ? $"Updated {result.AppliedCount} Pokémon. Use Save to write the changes."
+                : "The open save was kept. Check backup storage and run the preview again.";
+            var dialog = new AlertDialog.Builder(context)
+                .SetTitle(result.Succeeded ? "Batch Edit Applied" : "Batch Apply Failed")
+                .SetMessage(message)
                 .SetPositiveButton("OK", (_, _) => { })
                 .Create()!;
-            UiHelpers.AttachGamepadDialogHandlers(okDlg);
-            okDlg.Show();
+            UiHelpers.AttachGamepadDialogHandlers(dialog);
+            dialog.Show();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Batch apply failed ({ex.GetType().Name}).");
+            if (ReferenceEquals(View, view))
+                Toast.MakeText(context, "Could not finish the batch edit.", ToastLength.Long)?.Show();
         }
         finally
         {
             AppSessionHolder.IsBusyMutatingSession = false;
-            RefreshUi();
+            if (host?.IsDestroyed == false) host.SetLoadingOverlay(false);
+            if (ReferenceEquals(View, view)) RefreshUi();
         }
     }
 

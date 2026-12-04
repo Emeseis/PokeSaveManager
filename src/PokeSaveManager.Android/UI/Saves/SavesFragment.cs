@@ -173,7 +173,7 @@ public sealed class SavesFragment : Fragment
             }
 
             AppSessionHolder.LastDiscoveredSaves = discovered;
-            _adapter?.SubmitList(discovered);
+            _adapter?.SubmitList(discovered, AppSessionHolder.CurrentSession?.FilePath);
 
             if (_tvSavesHeader is not null)
             {
@@ -210,7 +210,7 @@ public sealed class SavesFragment : Fragment
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to scan saves: {ex}");
+            Log.Error(LogTag, $"Failed to scan saves ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
             if (IsAdded && _tvSavesHeader is not null)
             {
                 _tvSavesHeader.Text = "Failed to scan saves";
@@ -228,55 +228,49 @@ public sealed class SavesFragment : Fragment
 
     private void OnSaveSelected(DiscoveredSave item)
     {
-        _ = OpenSaveFromDiskAsync(item);
+        (Activity as MainActivity)?.ConfirmSessionReplacement(() => _ = OpenSaveFromDiskAsync(item));
     }
 
     private async Task OpenSaveFromDiskAsync(DiscoveredSave item)
     {
-        if (_isOpeningSave || AppSessionHolder.IsBusyMutatingSession)
+        if (_isOpeningSave || AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade)
         {
             return;
         }
 
         _isOpeningSave = true;
         var mainActivity = Activity as MainActivity;
+        var view = View;
+        var original = AppSessionHolder.CurrentSession;
+        var revision = original?.Revision;
         mainActivity?.SetLoadingOverlay(true, $"Loading {item.GameDisplayName}...");
 
         try
         {
-            var session = await Task.Run(() =>
-            {
-                var opened = SaveSession.OpenFromFile(item.FilePath);
-                opened.ApplyParseSettings();
-                var firstPkm = opened.GetPartySlot(0);
-                if (firstPkm.Species > 0)
-                {
-                    _ = new LegalityAnalysis(firstPkm);
-                }
-
-                return opened;
-            });
-            if (!IsAdded)
+            var session = await Task.Run(() => SaveSession.OpenFromFile(item.FilePath));
+            if (!IsAdded || view is null || !ReferenceEquals(View, view) || mainActivity?.IsDestroyed != false ||
+                !ReferenceEquals(original, AppSessionHolder.CurrentSession) || original?.Revision != revision)
             {
                 return;
             }
 
             AppSessionHolder.SetSession(session);
+            mainActivity?.CheckpointDraft();
             Log.Info(LogTag, $"Save opened: {item.FilePath} ({session.GetShortSaveBadge()})");
             mainActivity?.ShowTab(1);
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to open save {item.FilePath}: {ex}");
+            Log.Error(LogTag, $"Local save open failed ({ex.GetType().Name}).");
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, $"Failed to open save: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, "Could not open the selected save.", ToastLength.Long)?.Show();
             }
         }
         finally
         {
             _isOpeningSave = false;
-            mainActivity?.SetLoadingOverlay(false);
+            if (mainActivity?.IsDestroyed == false) mainActivity.SetLoadingOverlay(false);
         }
     }
 
@@ -294,9 +288,10 @@ public sealed class SavesFragment : Fragment
         }
         catch (Exception ex)
         {
+            Log.Error(LogTag, $"Backup listing failed ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, $"Failed to list backups: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, "Failed to list backups.", ToastLength.Long)?.Show();
             }
             return;
         }
@@ -312,7 +307,9 @@ public sealed class SavesFragment : Fragment
             emptyDlg.SetTitle("Backups");
             emptyDlg.SetMessage($"No backups found in:\n{AppSessionHolder.BackupService.BackupDirectory}");
             emptyDlg.SetPositiveButton("OK", (_, _) => { });
-            emptyDlg.Show();
+            var dialog = emptyDlg.Create()!;
+            UiHelpers.AttachGamepadDialogHandlers(dialog);
+            dialog.Show();
             return;
         }
 
@@ -383,6 +380,12 @@ public sealed class SavesFragment : Fragment
 
     private async Task RestoreBackupAsync(SaveBackupEntry backup, string targetPath)
     {
+        if (AppSessionHolder.HasPendingTrade || AppSessionHolder.IsBusyMutatingSession)
+        {
+            if (Context is { } context) Toast.MakeText(context, "Finish the current save operation first.", ToastLength.Short)?.Show();
+            return;
+        }
+        AppSessionHolder.IsBusyMutatingSession = true;
         try
         {
             await Task.Run(() =>
@@ -395,6 +398,7 @@ public sealed class SavesFragment : Fragment
                 if (IsAdded)
                 {
                     AppSessionHolder.SetSession(reloaded);
+                    (Activity as MainActivity)?.CheckpointDraft();
                 }
             }
 
@@ -406,11 +410,12 @@ public sealed class SavesFragment : Fragment
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to restore backup: {ex}");
+            Log.Error(LogTag, $"Failed to restore backup ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
             if (IsAdded && Context is not null)
             {
-                Toast.MakeText(Context, $"Failed to restore: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, "Failed to restore.", ToastLength.Long)?.Show();
             }
         }
+        finally { AppSessionHolder.IsBusyMutatingSession = false; }
     }
 }

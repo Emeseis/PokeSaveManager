@@ -63,6 +63,7 @@ public sealed class MovesTabFragment : Fragment
         }
 
         AppSessionHolder.EditorPokemonChanged += OnEditorPokemonChanged;
+        AppSessionHolder.EditorLegalityChanged += OnEditorPokemonChanged;
         Bind();
     }
 
@@ -79,6 +80,7 @@ public sealed class MovesTabFragment : Fragment
     public override void OnDestroyView()
     {
         AppSessionHolder.EditorPokemonChanged -= OnEditorPokemonChanged;
+        AppSessionHolder.EditorLegalityChanged -= OnEditorPokemonChanged;
         base.OnDestroyView();
     }
 
@@ -222,7 +224,7 @@ public sealed class MovesTabFragment : Fragment
         }
 
         var pkm = ed.Pokemon;
-        var la = ed.AnalyzeLegality();
+        var la = AppSessionHolder.GetEditorLegality();
         var moveNames = GameInfo.Strings.movelist;
 
         for (var i = 0; i < 4; i++)
@@ -234,7 +236,7 @@ public sealed class MovesTabFragment : Fragment
             r.BtnPp.Text = $"PP: {GetMovePp(pkm, i)}";
             r.BtnPpUp.Text = $"Up: {GetMovePpUps(pkm, i)}/3";
 
-            if (moveId == 0)
+            if (moveId == 0 || la is null)
             {
                 r.Status.Text = "—";
                 r.Status.SetTextColor(new Color(ContextCompat.GetColor(Context, Resource.Color.text_muted)));

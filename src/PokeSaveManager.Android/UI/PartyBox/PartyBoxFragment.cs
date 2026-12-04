@@ -544,10 +544,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
 
             if (pkm.Species > 0)
             {
-                views.Sprite.SetImageDrawable(SpriteCache.GetPixelArtDrawable(
-                    Context?.Assets,
-                    Resources,
-                    SpritePaths.GetPokemonSprite(pkm)));
+                SpriteCache.Bind(views.Sprite, SpritePaths.GetPokemonSprite(pkm));
                 views.Shiny.Visibility = pkm.IsShiny ? ViewStates.Visible : ViewStates.Gone;
                 views.Level.Text = pkm.IsEgg ? "Egg" : $"Lv.{pkm.CurrentLevel}";
 
@@ -565,7 +562,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
             }
             else
             {
-                views.Sprite.SetImageDrawable(null);
+                SpriteCache.Bind(views.Sprite, null);
                 views.Shiny.Visibility = ViewStates.Gone;
                 views.Level.Text = string.Empty;
                 views.LegalityDot.Visibility = ViewStates.Gone;
@@ -659,7 +656,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         var pkm = session.GetSlot(slot);
         if (pkm.Species == 0)
         {
-            _ivSelectedSprite?.SetImageDrawable(null);
+            SpriteCache.Bind(_ivSelectedSprite, null);
             if (_tvSelectedName is not null) _tvSelectedName.Text = $"Empty slot ({slot.DisplayLabel})";
             if (_tvSelectedGender is not null)
             {
@@ -679,10 +676,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
             return;
         }
 
-        _ivSelectedSprite?.SetImageDrawable(SpriteCache.GetPixelArtDrawable(
-            Context?.Assets,
-            Resources,
-            SpritePaths.GetPokemonSprite(pkm)));
+        SpriteCache.Bind(_ivSelectedSprite, SpritePaths.GetPokemonSprite(pkm));
 
         var speciesName = pkm.Species < GameInfo.Strings.specieslist.Length
             ? GameInfo.Strings.specieslist[pkm.Species]
@@ -1203,12 +1197,16 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         try
         {
             var sourceLabel = $"{session.SaveFile.OT} ({session.GetShortSaveBadge()})";
-            AppSessionHolder.BankService.TryAddPokemon(
+            if (!AppSessionHolder.BankService.TryAddPokemon(
                 pkm,
                 PokeSaveManager.Core.Bank.PokemonBankService.DefaultTag,
                 sourceLabel,
                 skipIfDuplicate: false,
-                out _);
+                out _))
+            {
+                Toast.MakeText(Context, "Could not deposit this Pokémon. The original slot was kept.", ToastLength.Long)?.Show();
+                return;
+            }
 
             if (removeFromSave && session.TryDeleteSlot(slot, out var delErr))
             {
@@ -1227,7 +1225,8 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         }
         catch (Exception ex)
         {
-            Toast.MakeText(Context, $"Bank error: {ex.Message}", ToastLength.Long)?.Show();
+            global::Android.Util.Log.Error("PokeSaveManager", $"Bank deposit failed ({ex.GetType().Name}).");
+            Toast.MakeText(Context, "Could not finish the deposit.", ToastLength.Long)?.Show();
         }
     }
 

@@ -122,7 +122,7 @@ public sealed class LegalityReportAdapter : RecyclerView.Adapter
         public void Bind(LegalityReportEntry entry, LegalizationChanges? diff)
         {
             var ctx = ItemView.Context!;
-            _ivSprite.SetImageDrawable(SpriteCache.GetPixelArtDrawable(ctx.Assets, ctx.Resources, entry.SpritePath));
+            SpriteCache.Bind(_ivSprite, entry.SpritePath);
 
             var shinyPrefix = entry.IsShiny ? "★ " : string.Empty;
             var nickSuffix = !string.Equals(entry.Nickname, entry.SpeciesName, StringComparison.OrdinalIgnoreCase)

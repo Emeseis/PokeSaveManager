@@ -9,6 +9,7 @@ using PokeSaveManager.Android.Infrastructure;
 using PokeSaveManager.Android.UI.Editor;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Legality;
+using PokeSaveManager.Core.Saves;
 using PokeSaveManager.Core.Search;
 using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
 using Fragment = AndroidX.Fragment.App.Fragment;
@@ -46,6 +47,9 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
     private CancellationTokenSource? _searchCts;
     private bool _isSearching;
     private int _lastEditedRevision = -1;
+    private PokemonSlotRef? _lastEditedSlot;
+    private SaveSession? _searchedSession;
+    private int? _searchedRevision;
     private bool _hasSearchedOnce;
 
     // Criteria state
@@ -140,6 +144,7 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
         if (_btnFilterItem is not null) _btnFilterItem.Click += (_, _) => OpenItemPicker();
 
         UpdateFilterUi();
+        AppSessionHolder.SessionStateChanged += InvalidateResults;
         _btnFilterSpecies?.RequestFocus();
     }
 
@@ -156,8 +161,22 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
 
     public override void OnDestroyView()
     {
+        AppSessionHolder.SessionStateChanged -= InvalidateResults;
         CancelSearch();
+        _searchCts = null;
+        _isSearching = false;
+        _rvResults?.SetAdapter(null);
+        _rvResults = null;
+        _adapter = null;
         base.OnDestroyView();
+    }
+
+    private void InvalidateResults()
+    {
+        if (ReferenceEquals(_searchedSession, AppSessionHolder.CurrentSession) && _searchedRevision == _searchedSession?.Revision) return;
+        CancelSearch();
+        _adapter?.SubmitList([]);
+        if (_tvStatus is not null && _hasSearchedOnce) _tvStatus.Text = "The save changed. Search again.";
     }
 
     public bool HandleGamepadKey(Keycode keyCode)
@@ -269,6 +288,7 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
 
     private async Task RunSearchAsync()
     {
+        if (View is not { } view) return;
         if (_isSearching)
         {
             CancelSearch();
@@ -290,6 +310,10 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
         _searchCts = cts;
         _isSearching = true;
         _hasSearchedOnce = true;
+        var session = AppSessionHolder.CurrentSession;
+        var revision = session?.Revision;
+        _searchedSession = session;
+        _searchedRevision = revision;
 
         if (_pbProgress is not null) _pbProgress.Visibility = ViewStates.Visible;
         if (_btnRun is not null) _btnRun.Text = "Cancel";
@@ -297,7 +321,6 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
 
         try
         {
-            var session = AppSessionHolder.CurrentSession;
             var bank = AppSessionHolder.BankService;
             var result = await AppSessionHolder.SearchService.SearchAsync(
                 criteria,
@@ -306,7 +329,9 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
                 SearchService.DefaultMaxResults,
                 cts.Token);
 
-            if (!IsAdded) return;
+            if (!ReferenceEquals(View, view) || cts.IsCancellationRequested ||
+                !ReferenceEquals(session, AppSessionHolder.CurrentSession) || session?.Revision != revision)
+                return;
 
             _adapter?.SubmitList(result.Results);
             if (_tvEmpty is not null)
@@ -324,22 +349,28 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
 
             if (result.Results.Count > 0)
             {
-                FocusFirstResult();
+                var preferred = _lastEditedSlot;
+                _lastEditedSlot = null;
+                var position = preferred.HasValue
+                    ? result.Results.ToList().FindIndex(entry => entry.Slot == preferred)
+                    : 0;
+                if (Activity?.CurrentFocus?.IsShown != true || preferred.HasValue || !IsHidden)
+                    FocusFirstResult(Math.Max(0, position));
             }
         }
         catch (System.OperationCanceledException)
         {
-            if (IsAdded && _tvStatus is not null)
+            if (ReferenceEquals(View, view) && _tvStatus is not null)
             {
                 _tvStatus.Text = "Search cancelled.";
             }
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Advanced Search failed: {ex}");
-            if (IsAdded && _tvStatus is not null)
+            Log.Error(LogTag, $"Advanced Search failed ({ex.GetType().Name}).");
+            if (ReferenceEquals(View, view) && _tvStatus is not null)
             {
-                _tvStatus.Text = $"Search error: {ex.Message}";
+                _tvStatus.Text = "Search failed.";
             }
         }
         finally
@@ -348,9 +379,9 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
             {
                 _searchCts = null;
             }
-            _isSearching = false;
-            if (IsAdded)
+            if (ReferenceEquals(View, view))
             {
+                _isSearching = false;
                 if (_pbProgress is not null) _pbProgress.Visibility = ViewStates.Gone;
                 if (_btnRun is not null) _btnRun.Text = "Search (Y)";
             }
@@ -369,6 +400,12 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
 
         if (result.Slot is { } slot && AppSessionHolder.CurrentSession is { } session)
         {
+            if (!ReferenceEquals(session, _searchedSession) || session.Revision != _searchedRevision)
+            {
+                InvalidateResults();
+                Toast.MakeText(Context, "The save changed. Search again.", ToastLength.Short)?.Show();
+                return;
+            }
             if (session.GetSlot(slot).Species == 0)
             {
                 Toast.MakeText(Context, "That slot is now empty.", ToastLength.Short)?.Show();
@@ -377,6 +414,7 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
             }
 
             _lastEditedRevision = session.Revision;
+            _lastEditedSlot = slot;
             AppSessionHolder.SelectedSlot = slot;
             if (slot.IsBox)
             {
@@ -718,16 +756,19 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
             active ? Resource.Color.accent_focus : Resource.Color.text_primary));
     }
 
-    private void FocusFirstResult()
+    private void FocusFirstResult(int position = 0)
     {
         if (_rvResults is null || _adapter is null || _adapter.ItemCount == 0)
         {
             return;
         }
 
-        _rvResults.Post(() =>
+        var grid = _rvResults;
+        grid.ScrollToPosition(position);
+        grid.Post(() =>
         {
-            var vh = _rvResults.FindViewHolderForAdapterPosition(0);
+            if (!ReferenceEquals(grid, _rvResults) || IsHidden || ParentFragment?.IsHidden == true) return;
+            var vh = grid.FindViewHolderForAdapterPosition(position);
             vh?.ItemView?.RequestFocus();
         });
     }

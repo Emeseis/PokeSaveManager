@@ -503,8 +503,8 @@ public sealed class EncounterDatabaseFragment : Fragment, IGamepadKeyHandler
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Encounter search failed: {ex}");
-            if (_tvStatus is not null) _tvStatus.Text = $"Search failed: {ex.Message}";
+            Log.Error(LogTag, $"Encounter search failed ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
+            if (_tvStatus is not null) _tvStatus.Text = "Search failed.";
         }
         finally
         {
@@ -525,17 +525,17 @@ public sealed class EncounterDatabaseFragment : Fragment, IGamepadKeyHandler
         {
             GeneratedPokemonPreviewDialog.Show(
                 Context,
-                () => AppSessionHolder.EncounterService.GeneratePreview(
+                (session, box) => AppSessionHolder.EncounterService.GeneratePreview(
                     entry,
-                    AppSessionHolder.CurrentSession,
+                    session,
                     criteria,
-                    preferredBox: AppSessionHolder.CurrentBoxIndex),
+                    preferredBox: box),
                 bankTag: "Encounters");
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Failed to generate encounter preview: {ex}");
-            Toast.MakeText(Context, $"Generation failed: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Failed to generate encounter preview ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
+            Toast.MakeText(Context, "Generation failed.", ToastLength.Long)?.Show();
         }
     }
 

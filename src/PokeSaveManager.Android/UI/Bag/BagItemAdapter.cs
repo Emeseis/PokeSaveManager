@@ -79,9 +79,7 @@ public sealed class BagItemAdapter(
         {
             _current = item;
             var ctx = ItemView.Context!;
-            var bmp = SpriteCache.GetBitmap(ctx.Assets, item.SpritePath)
-                ?? SpriteCache.GetBitmap(ctx.Assets, SpritePaths.ItemFallbackFile);
-            _ivSprite.SetImageBitmap(bmp);
+            SpriteCache.Bind(_ivSprite, item.SpritePath, SpritePaths.ItemFallbackFile);
             _tvName.Text = item.Name;
             _btnQty.Text = $"x{item.Count}";
 

@@ -1,3 +1,5 @@
+using PKHeX.Core;
+using Android.Util;
 using PokeSaveManager.Core.Bank;
 using PokeSaveManager.Core.Batch;
 using PokeSaveManager.Core.Editing;
@@ -41,10 +43,50 @@ public static class AppSessionHolder
     public static PokemonEditorModel? ActiveEditor { get; private set; }
     public static PokemonSlotRef? ActiveEditorSlot { get; private set; }
     public static bool IsBusyMutatingSession { get; set; }
+    public static bool HasPendingTrade { get; private set; }
 
     public static event Action? SessionStateChanged;
     public static event Action? SecondarySessionStateChanged;
     public static event Action? EditorPokemonChanged;
+    public static event Action? EditorLegalityChanged;
+    private static LegalityAnalysis? _editorLegality;
+    private static bool _requestedEditorLegality;
+    private static int _editorRevision;
+
+    public static LegalityAnalysis? GetEditorLegality()
+    {
+        if (!_requestedEditorLegality && ActiveEditor is { } editor)
+        {
+            _requestedEditorLegality = true;
+            _ = AnalyzeEditorAsync(editor, _editorRevision);
+        }
+        return _editorLegality;
+    }
+
+    private static async Task AnalyzeEditorAsync(PokemonEditorModel editor, int revision)
+    {
+        try
+        {
+            var pokemon = editor.Pokemon.Clone();
+            var analysis = await Task.Run(() => new LegalityAnalysis(pokemon));
+            if (ReferenceEquals(ActiveEditor, editor) && revision == _editorRevision)
+            {
+                _editorLegality = analysis;
+                EditorLegalityChanged?.Invoke();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("PokeSaveManager", $"Editor legality check failed ({ex.GetType().Name}).");
+        }
+    }
+
+    private static void InvalidateEditorLegality()
+    {
+        _editorRevision++;
+        _editorLegality = null;
+        _requestedEditorLegality = false;
+    }
 
     public static void SetSession(SaveSession session, global::Android.Net.Uri? safUri = null)
     {
@@ -84,15 +126,61 @@ public static class AppSessionHolder
         NotifySecondarySessionStateChanged();
     }
 
+    public static void PublishTrade(SaveSession a, SaveSession b)
+    {
+        CurrentSession = a;
+        SecondarySession = b;
+        HasPendingTrade = true;
+        NotifySessionStateChanged();
+        NotifySecondarySessionStateChanged();
+    }
+
+    public static void PublishEditedSession(SaveSession session)
+    {
+        CurrentSession = session;
+        NotifySessionStateChanged();
+    }
+
+    internal static void RestoreDraft(
+        SaveSession? primary, global::Android.Net.Uri? primaryUri,
+        SaveSession? secondary, global::Android.Net.Uri? secondaryUri,
+        bool pendingTrade, PokemonEditorModel? editor, PokemonSlotRef? slot)
+    {
+        HasPendingTrade = pendingTrade;
+        if (primary is not null) SetSession(primary, primaryUri);
+        if (secondary is not null) SetSecondarySession(secondary, secondaryUri);
+        InvalidateEditorLegality();
+        ActiveEditor = editor;
+        ActiveEditorSlot = slot;
+    }
+
+    internal static void DiscardOpenSessions()
+    {
+        HasPendingTrade = false;
+        CurrentSession = null;
+        CurrentSafUri = null;
+        EndEdit();
+        ClearSecondarySession();
+    }
+
+    public static void CompleteTradeSave()
+    {
+        HasPendingTrade = false;
+        NotifySessionStateChanged();
+        NotifySecondarySessionStateChanged();
+    }
+
     public static void BeginEdit(SaveSession session, PokemonSlotRef slot)
     {
         ArgumentNullException.ThrowIfNull(session);
+        InvalidateEditorLegality();
         ActiveEditor = new PokemonEditorModel(session.SaveFile, session.GetSlot(slot));
         ActiveEditorSlot = slot;
     }
 
     public static void EndEdit()
     {
+        InvalidateEditorLegality();
         ActiveEditor = null;
         ActiveEditorSlot = null;
     }
@@ -101,5 +189,9 @@ public static class AppSessionHolder
 
     public static void NotifySecondarySessionStateChanged() => SecondarySessionStateChanged?.Invoke();
 
-    public static void NotifyEditorPokemonChanged() => EditorPokemonChanged?.Invoke();
+    public static void NotifyEditorPokemonChanged()
+    {
+        InvalidateEditorLegality();
+        EditorPokemonChanged?.Invoke();
+    }
 }

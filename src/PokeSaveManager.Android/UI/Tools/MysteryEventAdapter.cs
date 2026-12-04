@@ -76,15 +76,7 @@ public sealed class MysteryEventAdapter : RecyclerView.Adapter
         public void Bind(MysteryEventEntry item)
         {
             var ctx = ItemView.Context!;
-            var bmp = SpriteCache.GetBitmap(ctx.Assets, item.SpritePath);
-            if (bmp is not null)
-            {
-                _ivSprite.SetImageBitmap(bmp);
-            }
-            else
-            {
-                _ivSprite.SetImageDrawable(null);
-            }
+            SpriteCache.Bind(_ivSprite, item.SpritePath);
 
             _tvTitle.Text = item.Title;
             _tvGen.Text = $"[G{item.Generation} {item.VersionLabel}]";

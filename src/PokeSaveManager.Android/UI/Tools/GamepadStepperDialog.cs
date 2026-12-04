@@ -36,7 +36,7 @@ public static class GamepadStepperDialog
         var llQuick = view.FindViewById<LinearLayout>(Resource.Id.llStepperQuickRow)!;
 
         var value = Math.Clamp(currentValue, minValue, maxValue);
-        var span = maxValue - minValue;
+        var span = (long)maxValue - minValue;
         var show100 = span >= 100;
         btnM100.Visibility = show100 ? ViewStates.Visible : ViewStates.Gone;
         btnP100.Visibility = show100 ? ViewStates.Visible : ViewStates.Gone;
@@ -52,7 +52,7 @@ public static class GamepadStepperDialog
 
         void Adjust(int delta)
         {
-            value = Math.Clamp(value + delta, minValue, maxValue);
+            value = (int)Math.Clamp((long)value + delta, minValue, maxValue);
             Refresh();
         }
 
@@ -108,7 +108,7 @@ public static class GamepadStepperDialog
         builder.SetPositiveButton("OK", (_, _) => onConfirm(value));
         builder.SetNeutralButton("Type...", (_, _) =>
         {
-            SearchablePickerDialog.ShowNumericInput(
+            SearchablePickerDialog.ShowExactNumericInput(
                 context,
                 title,
                 value,

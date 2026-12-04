@@ -74,7 +74,7 @@ public sealed class BatchPreviewAdapter : RecyclerView.Adapter
         public void Bind(BatchSlotPreview item)
         {
             var ctx = ItemView.Context!;
-            _ivSprite.SetImageDrawable(SpriteCache.GetPixelArtDrawable(ctx.Assets, ctx.Resources, item.SpritePath));
+            SpriteCache.Bind(_ivSprite, item.SpritePath);
             _tvTitle.Text = $"{item.LocationLabel} • {item.SpeciesName} Lv.{item.Level}";
 
             var (badge, colorRes, detail) = item.Outcome switch

@@ -540,8 +540,7 @@ public sealed class TrainerFragment : Fragment, IGamepadKeyHandler
                     ? Resource.Drawable.bg_slot_selected
                     : Resource.Drawable.bg_slot_normal);
 
-                var bmp = SpriteCache.GetBitmap(ctx.Assets, badge.SpritePath);
-                _sprite.SetImageBitmap(bmp);
+                SpriteCache.Bind(_sprite, badge.SpritePath);
                 _sprite.Alpha = badge.IsEarned ? 1.0f : 0.25f;
 
                 _name.Text = badge.Name;

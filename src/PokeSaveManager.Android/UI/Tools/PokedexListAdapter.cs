@@ -118,7 +118,7 @@ public sealed class PokedexListAdapter : RecyclerView.Adapter
         public void Bind(PokedexEntrySummary entry, bool isSelected)
         {
             var ctx = ItemView.Context!;
-            _ivSprite.SetImageDrawable(SpriteCache.GetPixelArtDrawable(ctx.Assets, ctx.Resources, entry.SpritePath));
+            SpriteCache.Bind(_ivSprite, entry.SpritePath);
             _tvName.Text = $"#{entry.Species:000} {entry.SpeciesName}";
             _tvName.SetTextColor(UiHelpers.GetThemeColor(
                 ctx,

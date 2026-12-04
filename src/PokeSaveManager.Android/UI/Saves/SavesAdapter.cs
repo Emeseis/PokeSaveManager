@@ -9,6 +9,7 @@ public sealed class SavesAdapter : RecyclerView.Adapter
 {
     private readonly List<DiscoveredSave> _items = [];
     private readonly Action<DiscoveredSave> _onItemClick;
+    private string? _openPath;
 
     public SavesAdapter(Action<DiscoveredSave> onItemClick)
     {
@@ -17,10 +18,11 @@ public sealed class SavesAdapter : RecyclerView.Adapter
 
     public override int ItemCount => _items.Count;
 
-    public void SubmitList(IReadOnlyList<DiscoveredSave> items)
+    public void SubmitList(IReadOnlyList<DiscoveredSave> items, string? openPath = null)
     {
         _items.Clear();
         _items.AddRange(items);
+        _openPath = openPath;
         NotifyDataSetChanged();
     }
 
@@ -41,7 +43,8 @@ public sealed class SavesAdapter : RecyclerView.Adapter
     {
         if (holder is SaveViewHolder vh && (uint)position < (uint)_items.Count)
         {
-            vh.Bind(_items[position]);
+            var item = _items[position];
+            vh.Bind(item, string.Equals(item.FilePath, _openPath, StringComparison.Ordinal));
         }
     }
 
@@ -71,7 +74,7 @@ public sealed class SavesAdapter : RecyclerView.Adapter
             };
         }
 
-        public void Bind(DiscoveredSave item)
+        public void Bind(DiscoveredSave item, bool isOpen)
         {
             var platformText = item.Platform switch
             {
@@ -83,7 +86,7 @@ public sealed class SavesAdapter : RecyclerView.Adapter
             };
 
             _tvPlatformBadge.Text = $"{platformText} G{item.Generation}";
-            _tvGameName.Text = item.GameDisplayName;
+            _tvGameName.Text = isOpen ? $"{item.GameDisplayName} • Open" : item.GameDisplayName;
             _tvFileName.Text = item.FileName;
             _tvTrainerInfo.Text = $"OT: {item.TrainerName}";
             _tvModifiedDate.Text = item.LastModifiedUtc.ToLocalTime().ToString("MM/dd HH:mm");

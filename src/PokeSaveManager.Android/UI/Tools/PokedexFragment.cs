@@ -278,7 +278,7 @@ public sealed class PokedexFragment : Fragment, IGamepadKeyHandler
     {
         if (Context is null || _overview is null) return;
 
-        _ivDetailSprite?.SetImageDrawable(SpriteCache.GetPixelArtDrawable(Context.Assets, Context.Resources, detail.SpritePath));
+        SpriteCache.Bind(_ivDetailSprite, detail.SpritePath);
         if (_tvDetailTitle is not null) _tvDetailTitle.Text = $"#{detail.Species:000} {detail.SpeciesName}";
         if (_tvDetailMode is not null) _tvDetailMode.Text = _overview.Capabilities.ModeSummary;
 

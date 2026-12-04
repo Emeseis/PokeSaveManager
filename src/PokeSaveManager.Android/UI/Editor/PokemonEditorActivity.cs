@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Content.PM;
 using Android.Graphics;
 using Android.OS;
+using Android.Util;
 using Android.Views;
 using Android.Widget;
 using AndroidX.AppCompat.App;
@@ -48,6 +49,16 @@ public sealed class PokemonEditorActivity : AppCompatActivity
     {
         base.OnCreate(savedInstanceState);
 
+        if (AppSessionHolder.CurrentSession is null && FilesDir?.AbsolutePath is { } directory)
+        {
+            try { SessionDraftStore.Restore(directory); }
+            catch (Exception ex)
+            {
+                Log.Warn("PokeSaveManager", $"Editor draft source could not be verified ({ex.GetType().Name}).");
+                Toast.MakeText(this, "Could not reopen the editor draft. Its recovery file was kept.", ToastLength.Long)?.Show();
+            }
+        }
+
         if (AppSessionHolder.ActiveEditor is null || AppSessionHolder.CurrentSession is null)
         {
             Finish();
@@ -85,6 +96,7 @@ public sealed class PokemonEditorActivity : AppCompatActivity
         if (_btnCancel is not null) _btnCancel.Click += (_, _) => RequestClose();
 
         AppSessionHolder.EditorPokemonChanged += RefreshHeader;
+        AppSessionHolder.EditorLegalityChanged += RefreshHeader;
         RefreshHeader();
 
         var initialTab = Intent?.GetIntExtra(ExtraInitialTab, 0) ?? 0;
@@ -107,20 +119,39 @@ public sealed class PokemonEditorActivity : AppCompatActivity
         base.OnSaveInstanceState(outState);
     }
 
+    protected override void OnStop()
+    {
+        base.OnStop();
+        if (!IsFinishing) CheckpointDraft();
+    }
+
+    private void CheckpointDraft()
+    {
+        if (FilesDir?.AbsolutePath is not { } directory) return;
+        try { SessionDraftStore.Capture(directory); }
+        catch (Exception ex)
+        {
+            Log.Warn("PokeSaveManager", $"Editor draft checkpoint failed ({ex.GetType().Name}).");
+        }
+    }
+
     protected override void OnDestroy()
     {
         _closeDialog?.Dismiss();
         _closeDialog = null;
         AppSessionHolder.EditorPokemonChanged -= RefreshHeader;
+        AppSessionHolder.EditorLegalityChanged -= RefreshHeader;
         if (IsFinishing)
         {
             AppSessionHolder.EndEdit();
+            CheckpointDraft();
         }
         base.OnDestroy();
     }
 
     public void ShowSubTab(int index)
     {
+        if (IsDestroyed || IsFinishing || SupportFragmentManager.IsStateSaved) return;
         _activeSubTab = Math.Clamp(index, 0, SubTabCount - 1);
         UpdateSubTabStyles();
 
@@ -130,6 +161,7 @@ public sealed class PokemonEditorActivity : AppCompatActivity
         if (_activeFragment is not null)
         {
             tx.Hide(_activeFragment);
+            tx.SetMaxLifecycle(_activeFragment, AndroidX.Lifecycle.Lifecycle.State.Started!);
         }
 
         var target = SupportFragmentManager.FindFragmentByTag(tag);
@@ -151,12 +183,14 @@ public sealed class PokemonEditorActivity : AppCompatActivity
             tx.Show(target);
         }
 
+        tx.SetMaxLifecycle(target, AndroidX.Lifecycle.Lifecycle.State.Resumed!);
         _activeFragment = target;
-        tx.CommitNowAllowingStateLoss();
+        tx.CommitNow();
     }
 
     public override bool OnKeyDown(Keycode keyCode, KeyEvent? e)
     {
+        if (e?.RepeatCount > 0 && GamepadInputHelper.IsDiscreteAction(keyCode)) return true;
         if (_activeFragment is IGamepadKeyHandler gamepadHandler && gamepadHandler.HandleGamepadKey(keyCode))
         {
             return true;
@@ -204,10 +238,7 @@ public sealed class PokemonEditorActivity : AppCompatActivity
         }
 
         var pkm = editor.Pokemon;
-        _ivSprite?.SetImageDrawable(SpriteCache.GetPixelArtDrawable(
-            Assets,
-            Resources,
-            SpritePaths.GetPokemonSprite(pkm)));
+        SpriteCache.Bind(_ivSprite, SpritePaths.GetPokemonSprite(pkm));
 
         var speciesName = editor.GetSpeciesDisplayName();
         var shinyPrefix = pkm.IsShiny ? "★ " : string.Empty;
@@ -227,7 +258,14 @@ public sealed class PokemonEditorActivity : AppCompatActivity
 
         if (_tvLegalityBadge is not null)
         {
-            var status = LegalityUiHelper.GetStatus(editor.AnalyzeLegality());
+            if (AppSessionHolder.GetEditorLegality() is not { } analysis)
+            {
+                _tvLegalityBadge.Text = "Checking…";
+                _tvLegalityBadge.SetTextColor(UiHelpers.GetThemeColor(this, Resource.Color.text_muted));
+                return;
+            }
+
+            var status = LegalityUiHelper.GetStatus(analysis);
             var (label, colorRes) = UiHelpers.GetLegalityDisplay(status);
             _tvLegalityBadge.Text = label;
             _tvLegalityBadge.SetTextColor(UiHelpers.GetThemeColor(this, colorRes));

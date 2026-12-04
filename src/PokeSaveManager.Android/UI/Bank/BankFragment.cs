@@ -178,10 +178,10 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Bank reload failed: {ex}");
+            Log.Error(LogTag, $"Bank reload failed ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
             if (Context is not null)
             {
-                Toast.MakeText(Context, $"Bank error: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, "Bank.", ToastLength.Long)?.Show();
             }
         }
     }
@@ -289,7 +289,7 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         var sel = _selectedEntry;
         if (sel is null)
         {
-            _ivSelSprite?.SetImageDrawable(null);
+            SpriteCache.Bind(_ivSelSprite, null);
             if (_tvSelName is not null) _tvSelName.Text = "No selection";
             if (_tvSelMeta is not null) _tvSelMeta.Text = "—";
             if (_tvSelTag is not null) _tvSelTag.Text = string.Empty;
@@ -297,7 +297,7 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
             return;
         }
 
-        _ivSelSprite?.SetImageBitmap(SpriteCache.GetBitmap(Context.Assets, sel.SpritePath));
+        SpriteCache.Bind(_ivSelSprite, sel.SpritePath);
         var displayName = string.IsNullOrWhiteSpace(sel.Nickname) || sel.Nickname.Equals(sel.SpeciesName, StringComparison.OrdinalIgnoreCase)
             ? sel.SpeciesName
             : $"{sel.Nickname} ({sel.SpeciesName})";
@@ -434,7 +434,7 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
 
     private async Task StartWithdrawAsync()
     {
-        if (_selectedEntry is null || Context is null) return;
+        if (_selectedEntry is null || Context is null || AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade) return;
         var session = AppSessionHolder.CurrentSession;
         if (session is null)
         {
@@ -443,8 +443,22 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         }
 
         var entry = _selectedEntry;
-        var preview = await Task.Run(() => AppSessionHolder.BankService.PreviewWithdraw(entry.Id, session));
-        if (!IsAdded || Context is null) return;
+        var revision = session.Revision;
+        var view = View;
+        BankWithdrawPreview preview;
+        try
+        {
+            preview = await Task.Run(() => AppSessionHolder.BankService.PreviewWithdraw(entry.Id, session));
+        }
+        catch (Exception ex)
+        {
+            Log.Error(LogTag, $"Bank withdrawal preview failed ({ex.GetType().Name}).");
+            if (ReferenceEquals(View, view) && Context is { } ctx)
+                Toast.MakeText(ctx, "Could not preview the withdrawal.", ToastLength.Long)?.Show();
+            return;
+        }
+        if (!IsAdded || IsHidden || view is null || !ReferenceEquals(View, view) ||
+            !ReferenceEquals(AppSessionHolder.CurrentSession, session) || session.Revision != revision || Context is null) return;
 
         if (!preview.CanWithdraw)
         {
@@ -473,8 +487,9 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         var builder = new AlertDialog.Builder(Context);
         builder.SetTitle("Withdraw from Bank");
         builder.SetMessage(sb.ToString().TrimEnd());
-        builder.SetPositiveButton("Copy to Box", (_, _) => CommitWithdraw(preview, session, removeFromBank: false));
-        builder.SetNeutralButton("Move to Box", (_, _) => CommitWithdraw(preview, session, removeFromBank: true));
+        builder.SetPositiveButton("Copy to Box", (_, _) => _ = CommitWithdrawAsync(preview, session, revision, removeFromBank: false));
+        if (session.HasDirectFilePath)
+            builder.SetNeutralButton("Move and Save", (_, _) => _ = CommitWithdrawAsync(preview, session, revision, removeFromBank: true));
         builder.SetNegativeButton("Cancel", (_, _) => { });
         if (builder.Show() is { } dlg)
         {
@@ -482,28 +497,51 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         }
     }
 
-    private void CommitWithdraw(BankWithdrawPreview preview, SaveSession session, bool removeFromBank)
+    private async Task CommitWithdrawAsync(BankWithdrawPreview preview, SaveSession session, int revision, bool removeFromBank)
     {
-        if (Context is null) return;
-        if (AppSessionHolder.BankService.CommitWithdraw(
-                preview,
-                session,
-                AppSessionHolder.CurrentBoxIndex,
-                removeFromBank,
-                out var dest,
-                out var error))
+        if (Context is not { } context || AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade) return;
+        if (!ReferenceEquals(AppSessionHolder.CurrentSession, session) || session.Revision != revision)
         {
-            AppSessionHolder.NotifySessionStateChanged();
-            Toast.MakeText(Context, $"Placed in {dest.DisplayLabel}.", ToastLength.Short)?.Show();
+            Toast.MakeText(context, "The save changed. Preview the withdrawal again.", ToastLength.Short)?.Show();
+            return;
+        }
+
+        var host = Activity as MainActivity;
+        var saved = false;
+        AppSessionHolder.IsBusyMutatingSession = true;
+        try
+        {
+            if (!AppSessionHolder.BankService.CommitWithdraw(
+                    preview, session, AppSessionHolder.CurrentBoxIndex, removeFromBank: false, out var dest, out var error))
+            {
+                Toast.MakeText(context, error, ToastLength.Long)?.Show();
+                return;
+            }
             if (removeFromBank)
             {
+                host?.SetLoadingOverlay(true, "Saving withdrawal...");
+                await Task.Run(() => session.Save(AppSessionHolder.BackupService));
+                saved = true;
+                host?.CheckpointDraft();
+                await Task.Run(() => AppSessionHolder.BankService.Delete(preview.EntryId));
                 _selectedEntry = null;
-                _ = ReloadBankAsync();
+                if (View is not null) _ = ReloadBankAsync();
             }
+            if (host?.IsDestroyed != true)
+                Toast.MakeText(context, $"Placed in {dest.DisplayLabel}.", ToastLength.Short)?.Show();
         }
-        else
+        catch (Exception ex)
         {
-            Toast.MakeText(Context, error, ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Bank withdrawal failed ({ex.GetType().Name}).");
+            if (host?.IsDestroyed != true)
+                Toast.MakeText(context, saved ? "The save was written. The Bank entry could not be removed."
+                    : "The withdrawal could not finish. The Bank entry was kept.", ToastLength.Long)?.Show();
+        }
+        finally
+        {
+            AppSessionHolder.IsBusyMutatingSession = false;
+            AppSessionHolder.NotifySessionStateChanged();
+            if (host?.IsDestroyed == false) host.SetLoadingOverlay(false);
         }
     }
 
@@ -592,10 +630,10 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         }
         catch (Exception ex)
         {
-            Log.Error(LogTag, $"Bank import failed: {ex}");
+            Log.Error(LogTag, $"Bank import failed ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
             if (Context is not null)
             {
-                Toast.MakeText(Context, $"Import failed: {ex.Message}", ToastLength.Long)?.Show();
+                Toast.MakeText(Context, "Import failed.", ToastLength.Long)?.Show();
             }
         }
         finally
@@ -645,7 +683,8 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         }
         catch (Exception ex)
         {
-            Toast.MakeText(Context, $"Export failed: {ex.Message}", ToastLength.Long)?.Show();
+            Log.Error(LogTag, $"Bank export failed ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
+            Toast.MakeText(Context, "Export failed.", ToastLength.Long)?.Show();
         }
     }
 
@@ -687,7 +726,8 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
                 }
                 catch (Exception ex)
                 {
-                    Toast.MakeText(Context, $"Import failed: {ex.Message}", ToastLength.Long)?.Show();
+                    Log.Error(LogTag, $"Bank import failed ({ex.GetType().Name}, 0x{ex.HResult:X8}).");
+                    Toast.MakeText(Context, "Import failed.", ToastLength.Long)?.Show();
                 }
             });
     }

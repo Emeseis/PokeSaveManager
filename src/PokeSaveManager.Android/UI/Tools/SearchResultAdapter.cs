@@ -76,7 +76,7 @@ public sealed class SearchResultAdapter : RecyclerView.Adapter
         public void Bind(PokemonSearchResult item)
         {
             var ctx = ItemView.Context!;
-            _ivSprite.SetImageDrawable(SpriteCache.GetPixelArtDrawable(ctx.Assets, ctx.Resources, item.SpritePath));
+            SpriteCache.Bind(_ivSprite, item.SpritePath);
 
             var shiny = item.IsShiny ? "★ " : string.Empty;
             var nick = !string.Equals(item.Nickname, item.SpeciesName, StringComparison.OrdinalIgnoreCase)
