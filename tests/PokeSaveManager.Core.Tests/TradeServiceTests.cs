@@ -8,6 +8,28 @@ namespace PokeSaveManager.Core.Tests;
 public sealed class TradeServiceTests
 {
     [Fact]
+    public void TimeCapsule_UsesBothDirectionsAndRejectsEggsMovesAndIncompatibleLanguage()
+    {
+        var gen1 = SaveSession.OpenFromBytes(TestFixtures.ReadFixtureBytes("POKEMON RED-0.sav"), "red.sav");
+        var gen2 = SaveSession.OpenFromBytes(
+            TestFixtures.ReadFixtureBytes("Pokemon - Silver Version (UE) [C][!].sav"), "silver.sav");
+        var classic = new PK1 { Species = (ushort)Species.Pikachu, Move1 = (ushort)Move.ThunderShock };
+        var modern = (PK2)classic.ConvertToPK2();
+
+        Assert.True(TradeService.CheckEligibility(classic, gen1.SaveFile, gen2.SaveFile).CanTransfer);
+        Assert.True(TradeService.CheckEligibility(modern, gen2.SaveFile, gen1.SaveFile).CanTransfer);
+
+        modern.IsEgg = true;
+        Assert.False(TradeService.CheckEligibility(modern, gen2.SaveFile, gen1.SaveFile).CanTransfer);
+        modern.IsEgg = false;
+        modern.Move1 = (ushort)Move.Return;
+        Assert.False(TradeService.CheckEligibility(modern, gen2.SaveFile, gen1.SaveFile).CanTransfer);
+
+        var japanese = SaveSession.OpenFromBytes(TestFixtures.ReadFixtureBytes("PM_CRYSTAL_BXTJ-0.sav"), "crystal.sav");
+        Assert.False(TradeService.CheckEligibility(classic, gen1.SaveFile, japanese.SaveFile).CanTransfer);
+    }
+
+    [Fact]
     public void CommitTrade_RejectsStalePreviewAndPreservesBothSessions()
     {
         var a = SaveSession.OpenFromBytes(TestFixtures.ReadFixtureBytes("POKEMON EMER_BPEE-0.sav"), "emerald.sav");

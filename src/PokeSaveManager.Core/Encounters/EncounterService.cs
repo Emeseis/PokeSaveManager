@@ -329,7 +329,7 @@ public sealed class EncounterService
         }
 
         var title = $"{entry.TypeBadge} • {entry.VersionLabel} • {entry.LocationName}";
-        return PokemonInsertionService.BuildPreview(generated, title, saveSession, preferredBox);
+        return PokemonInsertionService.BuildPreview(generated, title, saveSession, preferredBox, criteria);
     }
 
     public static string GetShortVersionLabel(GameVersion version) => version switch

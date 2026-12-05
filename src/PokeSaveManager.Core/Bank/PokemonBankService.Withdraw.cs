@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using PKHeX.Core;
+using PokeSaveManager.Core.Generation;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Saves;
 
@@ -108,9 +109,8 @@ public sealed partial class PokemonBankService
         {
             throw new InvalidOperationException("The save or Bank entry changed. Preview the withdrawal again.");
         }
-        if (pokemon.GetType() != session.SaveFile.PKMType ||
-            !session.SaveFile.Personal.IsPresentInGame(pokemon.Species, pokemon.Form))
-            throw new InvalidOperationException("This Pokémon is not compatible with the selected save.");
+        if (PokemonTransferService.GetDestinationError(pokemon, session.SaveFile) is { } error)
+            throw new InvalidOperationException(error);
         if (!session.TryFindFirstEmptyBoxSlot(preferredBox, out var destination))
             throw new InvalidOperationException("All Boxes in the open save are full.");
         return destination;

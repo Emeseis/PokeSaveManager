@@ -156,6 +156,25 @@ public sealed class EncounterServiceTests
     }
 
     [Fact]
+    public void Insert_RejectsDifferentDestinationAndMismatchedFilters()
+    {
+        var session = OpenFixtureInMemory("Pokemon Platinum.sav");
+        var other = OpenFixtureInMemory("Pokemon Platinum.sav");
+        var criteria = new PokemonSearchCriteria(Species: (ushort)Species.Pikachu);
+        var entry = _service.Search(new EncounterQuery(criteria, EncounterSearchScope.CurrentSaveVersion),
+            session.SaveFile, maxResults: 1).Items[0];
+        var preview = _service.GeneratePreview(entry, session, criteria);
+        Assert.False(PokemonInsertionService.Insert(preview, PokemonInsertTarget.Box, other, null).Success);
+        Assert.False(other.IsDirty);
+
+        var impossible = _service.GeneratePreview(entry, session, criteria with { MaxLevel = 1, MoveIds = [559] });
+        Assert.False(impossible.CanInsertToBox);
+        Assert.False(impossible.CanInsertToBank);
+        Assert.False(PokemonInsertionService.Insert(impossible, PokemonInsertTarget.Box, session, null).Success);
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
     public void Insert_BoxPartyAndBank_WorksSafelyAndRejectsFullParty()
     {
         var session = OpenFixtureInMemory("Pokemon Platinum.sav");

@@ -1,4 +1,5 @@
 using PKHeX.Core;
+using PokeSaveManager.Core.Generation;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Legality;
 using PokeSaveManager.Core.Saves;
@@ -47,19 +48,7 @@ public static class TradeService
             return (true, null);
         }
 
-        if (pkm.GetType() != destSave.PKMType && !EntityConverter.IsConvertibleToFormat(pkm, destSave.Generation))
-        {
-            return (false, $"Cannot convert Gen {pkm.Format} Pokémon to Gen {destSave.Generation}.");
-        }
-
-        if (!destSave.Personal.IsPresentInGame(pkm.Species, pkm.Form))
-        {
-            var names = GameInfo.Strings.specieslist;
-            var name = pkm.Species < names.Length ? names[pkm.Species] : $"#{pkm.Species}";
-            return (false, $"{name} is not available in {destSave.Version}.");
-        }
-
-        return (true, null);
+        return (PokemonTransferService.TryConvert(pkm, destSave, out _, out var reason), reason);
     }
 
     public static bool CanReturnItemToBag(SaveFile save, ushort itemId)
@@ -194,7 +183,7 @@ public static class TradeService
                 }
             }
 
-            if (!TryConvert(cloneA, sessionB.SaveFile, out convertedA, out var errA))
+            if (!PokemonTransferService.TryConvert(cloneA, sessionB.SaveFile, out convertedA, out var errA))
             {
                 return FailedPlan(sessionA, slotA, sessionB, slotB, errA ?? "Conversion A → B failed.");
             }
@@ -218,7 +207,7 @@ public static class TradeService
                 }
             }
 
-            if (!TryConvert(cloneB, sessionA.SaveFile, out convertedB, out var errB))
+            if (!PokemonTransferService.TryConvert(cloneB, sessionA.SaveFile, out convertedB, out var errB))
             {
                 return FailedPlan(sessionA, slotA, sessionB, slotB, errB ?? "Conversion B → A failed.");
             }
@@ -319,6 +308,8 @@ public static class TradeService
                 TradeEvolutionService.Apply(toB, plan.EvolutionA);
             }
 
+            if (PokemonTransferService.GetDestinationError(toB, plan.SessionB.SaveFile) is { } error)
+                throw new InvalidOperationException(error);
             plan.SessionB.SaveFile.AdaptToSaveFile(toB, plan.SlotB.IsParty);
             toB.RefreshChecksum();
             plan.SessionB.SetSlot(plan.SlotB, toB, EntityImportSettings.None);
@@ -336,6 +327,8 @@ public static class TradeService
                 TradeEvolutionService.Apply(toA, plan.EvolutionB);
             }
 
+            if (PokemonTransferService.GetDestinationError(toA, plan.SessionA.SaveFile) is { } error)
+                throw new InvalidOperationException(error);
             plan.SessionA.SaveFile.AdaptToSaveFile(toA, plan.SlotA.IsParty);
             toA.RefreshChecksum();
             plan.SessionA.SetSlot(plan.SlotA, toA, EntityImportSettings.None);
@@ -354,26 +347,6 @@ public static class TradeService
         {
             ReturnItemToBag(plan.SessionB.SaveFile, plan.StrippedItemFromB);
         }
-    }
-
-    private static bool TryConvert(PKM source, SaveFile destSave, out PKM? converted, out string? error)
-    {
-        error = null;
-        if (source.GetType() == destSave.PKMType)
-        {
-            converted = source;
-            return true;
-        }
-
-        converted = EntityConverter.ConvertToType(source, destSave.PKMType, out var result);
-        if (converted is not null && result.IsSuccess)
-        {
-            return true;
-        }
-
-        error = result.GetDisplayString(source, destSave.PKMType);
-        converted = null;
-        return false;
     }
 
     private static TradeLegalitySummary EvaluateLegalityIsolated(PKM pkm, SaveFile targetSave, SaveFile restoreSave)

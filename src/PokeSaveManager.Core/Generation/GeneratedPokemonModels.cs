@@ -1,6 +1,8 @@
 using PKHeX.Core;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Legality;
+using PokeSaveManager.Core.Saves;
+using PokeSaveManager.Core.Search;
 
 namespace PokeSaveManager.Core.Generation;
 
@@ -42,6 +44,10 @@ public sealed record GeneratedPokemonPreview(
     PokemonSlotRef? SuggestedPartySlot,
     string? SaveIncompatibilityReason)
 {
+    internal SaveSession? TargetSession { get; init; }
+    internal int TargetRevision { get; init; }
+    internal PokemonSearchCriteria? Criteria { get; init; }
+
     public LegalityStatus EffectiveLegalityStatus => SaveLegalityStatus ?? NativeLegalityStatus;
 
     public IReadOnlyList<string> EffectiveLegalityIssues =>

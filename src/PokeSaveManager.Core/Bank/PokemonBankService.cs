@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 using PKHeX.Core;
+using PokeSaveManager.Core.Generation;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Legality;
 using PokeSaveManager.Core.Saves;
@@ -525,63 +526,20 @@ public sealed partial class PokemonBankService
 
         var destSave = targetSession.SaveFile;
         var clone = detail.Pokemon.Clone();
-        var wasConverted = false;
+        var wasConverted = clone.GetType() != destSave.PKMType;
         string? strippedItem = null;
 
-        if (clone.GetType() != destSave.PKMType)
+        if (wasConverted && clone.HeldItem > 0)
         {
-            if (!EntityConverter.IsConvertibleToFormat(clone, destSave.Generation))
-            {
-                return new BankWithdrawPreview(
-                    id,
-                    null,
-                    false,
-                    null,
-                    LegalityStatus.Illegal,
-                    [],
-                    false,
-                    $"Cannot convert Gen {clone.Format} Pokémon to Gen {destSave.Generation}.");
-            }
-
-            if (clone.HeldItem > 0)
-            {
-                var srcItems = GameInfo.Strings.GetItemStrings(clone.Context, clone.Version);
-                strippedItem = (uint)clone.HeldItem < (uint)srcItems.Length
-                    ? srcItems[clone.HeldItem]
-                    : $"Item #{clone.HeldItem}";
-                clone.HeldItem = 0;
-            }
-
-            var converted = EntityConverter.ConvertToType(clone, destSave.PKMType, out var convResult);
-            if (converted is null || !convResult.IsSuccess)
-            {
-                return new BankWithdrawPreview(
-                    id,
-                    null,
-                    false,
-                    strippedItem,
-                    LegalityStatus.Illegal,
-                    [],
-                    false,
-                    convResult.GetDisplayString(clone, destSave.PKMType));
-            }
-
-            clone = converted;
-            wasConverted = true;
+            var items = GameInfo.Strings.GetItemStrings(clone.Context, clone.Version);
+            strippedItem = (uint)clone.HeldItem < (uint)items.Length ? items[clone.HeldItem] : $"Item #{clone.HeldItem}";
+            clone.HeldItem = 0;
         }
 
-        if (!destSave.Personal.IsPresentInGame(clone.Species, clone.Form))
-        {
-            return new BankWithdrawPreview(
-                id,
-                null,
-                wasConverted,
-                strippedItem,
-                LegalityStatus.Illegal,
-                [],
-                false,
-                $"{detail.Summary.SpeciesName} is not present in {destSave.Version}.");
-        }
+        if (!PokemonTransferService.TryConvert(clone, destSave, out var converted, out var error) || converted is null)
+            return new BankWithdrawPreview(id, null, false, strippedItem, LegalityStatus.Illegal, [], false, error);
+
+        clone = converted;
 
         destSave.AdaptToSaveFile(clone, isParty: false);
         clone.RefreshChecksum();

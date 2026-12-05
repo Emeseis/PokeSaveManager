@@ -4,6 +4,7 @@ using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Legality;
 using PokeSaveManager.Core.Runtime;
 using PokeSaveManager.Core.Saves;
+using PokeSaveManager.Core.Search;
 using PokeSaveManager.Core.Sprites;
 
 namespace PokeSaveManager.Core.Generation;
@@ -108,9 +109,11 @@ public static class PokemonInsertionService
         PKM nativePokemon,
         string title,
         SaveSession? saveSession,
-        int preferredBox = 0)
+        int preferredBox = 0,
+        PokemonSearchCriteria? criteria = null)
     {
         ArgumentNullException.ThrowIfNull(nativePokemon);
+        criteria = criteria is null ? null : criteria with { TextQuery = null, Generation = null, MoveIds = criteria.MoveIds?.ToArray() };
         PkhexRuntimeInfo.EnsureInitialized();
 
         var native = nativePokemon.Clone();
@@ -141,64 +144,29 @@ public static class PokemonInsertionService
         if (saveSession is not null)
         {
             var destSave = saveSession.SaveFile;
-            var candidate = native.Clone();
-
-            if (candidate.GetType() != destSave.PKMType)
+            if (PokemonTransferService.TryConvert(native, destSave, out var candidate, out incompatibilityReason) &&
+                candidate is not null)
             {
-                if (!EntityConverter.IsConvertibleToFormat(candidate, destSave.Generation))
-                {
-                    incompatibilityReason =
-                        $"Cannot transfer Gen {candidate.Format} Pokémon into a Gen {destSave.Generation} save. You can still store it in Bank.";
-                }
-                else
-                {
-                    var converted = EntityConverter.ConvertToType(candidate, destSave.PKMType, out var convResult);
-                    if (converted is null || !convResult.IsSuccess)
-                    {
-                        incompatibilityReason = convResult.GetDisplayString(candidate, destSave.PKMType);
-                    }
-                    else
-                    {
-                        candidate = converted;
-                        wasConverted = true;
-                    }
-                }
-            }
+                wasConverted = candidate.GetType() != native.GetType();
+                destSave.AdaptToSaveFile(candidate, isParty: false);
+                candidate.RefreshChecksum();
+                var saveLa = new LegalityAnalysis(candidate);
+                saveAdapted = candidate;
+                saveStatus = LegalityUiHelper.GetStatus(saveLa);
+                saveIssues = ExtractTopIssues(saveLa);
 
-            if (incompatibilityReason is null)
-            {
-                if (!destSave.Personal.IsPresentInGame(candidate.Species, candidate.Form))
+                incompatibilityReason = GetGenerationError(candidate, saveStatus.Value, criteria);
+                if (incompatibilityReason is null)
                 {
-                    var spName = GetSpeciesName(candidate.Species);
-                    incompatibilityReason = $"{spName} is not present in {destSave.Version}. You can still store it in Bank.";
-                }
-                else
-                {
-                    destSave.AdaptToSaveFile(candidate, isParty: false);
-                    candidate.RefreshChecksum();
-
-                    ParseSettings.InitFromSaveFileData(destSave);
-                    var saveLa = new LegalityAnalysis(candidate);
-                    saveAdapted = candidate;
-                    saveStatus = LegalityUiHelper.GetStatus(saveLa);
-                    saveIssues = ExtractTopIssues(saveLa);
-
                     if (saveSession.TryFindFirstEmptyBoxSlot(preferredBox, out var boxSlot))
-                    {
                         suggestedBox = boxSlot;
-                        canInsertBox = true;
-                    }
-
                     if (saveSession.TryFindFirstEmptyPartySlot(out var partySlot))
-                    {
                         suggestedParty = partySlot;
-                        canInsertParty = true;
-                    }
 
+                    canInsertBox = suggestedBox.HasValue;
+                    canInsertParty = suggestedParty.HasValue;
                     if (!canInsertBox && !canInsertParty)
-                    {
-                        incompatibilityReason = "Party and all Boxes in the open save are full. You can still store it in Bank.";
-                    }
+                        incompatibilityReason = "Party and all Boxes in the open save are full.";
                 }
             }
         }
@@ -258,10 +226,15 @@ public static class PokemonInsertionService
             WasConvertedForSave: wasConverted,
             CanInsertToBox: canInsertBox,
             CanInsertToParty: canInsertParty,
-            CanInsertToBank: native.Species > 0,
+            CanInsertToBank: GetGenerationError(native, nativeStatus, criteria) is null,
             SuggestedBoxSlot: suggestedBox,
             SuggestedPartySlot: suggestedParty,
-            SaveIncompatibilityReason: incompatibilityReason);
+            SaveIncompatibilityReason: incompatibilityReason ?? GetGenerationError(native, nativeStatus, criteria))
+        {
+            TargetSession = saveSession,
+            TargetRevision = saveSession?.Revision ?? 0,
+            Criteria = criteria,
+        };
     }
 
     public static PokemonInsertResult Insert(
@@ -274,6 +247,10 @@ public static class PokemonInsertionService
         string? sourceLabel = null)
     {
         ArgumentNullException.ThrowIfNull(preview);
+
+        if (target is PokemonInsertTarget.Box or PokemonInsertTarget.Party &&
+            (!ReferenceEquals(preview.TargetSession, saveSession) || preview.TargetRevision != saveSession?.Revision))
+            return new PokemonInsertResult(false, target, null, null, "The save changed. Generate a new preview.");
 
         switch (target)
         {
@@ -300,6 +277,8 @@ public static class PokemonInsertionService
 
                 var boxClone = preview.SaveAdaptedPokemon.Clone();
                 saveSession.SaveFile.AdaptToSaveFile(boxClone, isParty: false);
+                if (GetInsertError(boxClone, saveSession.SaveFile, preview.Criteria, isParty: false) is { } boxError)
+                    return new PokemonInsertResult(false, target, null, null, boxError);
                 saveSession.SetBoxSlot(boxSlot.BoxIndex, boxSlot.SlotIndex, boxClone, EntityImportSettings.None);
                 return new PokemonInsertResult(
                     true,
@@ -331,6 +310,8 @@ public static class PokemonInsertionService
 
                 var partyClone = preview.SaveAdaptedPokemon.Clone();
                 saveSession.SaveFile.AdaptToSaveFile(partyClone, isParty: true);
+                if (GetInsertError(partyClone, saveSession.SaveFile, preview.Criteria, isParty: true) is { } partyError)
+                    return new PokemonInsertResult(false, target, null, null, partyError);
                 saveSession.SetPartySlot(partySlot.SlotIndex, partyClone, EntityImportSettings.None);
                 return new PokemonInsertResult(
                     true,
@@ -345,8 +326,12 @@ public static class PokemonInsertionService
                     return new PokemonInsertResult(false, target, null, null, "Pokémon Bank service is unavailable.");
                 }
 
+                var native = preview.NativePokemon.Clone();
+                var nativeStatus = LegalityUiHelper.GetStatus(new LegalityAnalysis(native));
+                if (GetGenerationError(native, nativeStatus, preview.Criteria) is { } error)
+                    return new PokemonInsertResult(false, target, null, null, error);
                 var added = bankService.TryAddPokemon(
-                    preview.NativePokemon.Clone(),
+                    native,
                     boxTag: bankTag,
                     sourceSave: sourceLabel ?? preview.Title,
                     skipIfDuplicate: false,
@@ -359,6 +344,25 @@ public static class PokemonInsertionService
             default:
                 return new PokemonInsertResult(false, target, null, null, "Unsupported insert target.");
         }
+    }
+
+    private static string? GetInsertError(PKM pokemon, SaveFile save, PokemonSearchCriteria? criteria, bool isParty)
+    {
+        if (PokemonTransferService.GetDestinationError(pokemon, save) is { } error)
+            return error;
+        var status = LegalityUiHelper.GetStatus(LegalityReportService.AnalyzeSlot(save, pokemon, isParty));
+        return GetGenerationError(pokemon, status, criteria);
+    }
+
+    private static string? GetGenerationError(PKM pokemon, LegalityStatus status, PokemonSearchCriteria? criteria)
+    {
+        if (pokemon.Species == 0 || status == LegalityStatus.Illegal)
+            return "The generated Pokémon failed legality validation.";
+        if (criteria is not null &&
+            (criteria.Legality is { } requested && requested != status ||
+             !new SearchService().Matches(pokemon, criteria with { Legality = null }, null, false, out _)))
+            return $"The generated Pokémon does not satisfy the requested filters ({criteria.BuildSummary()}).";
+        return null;
     }
 
     private static IReadOnlyList<string> ExtractTopIssues(LegalityAnalysis la)
