@@ -1,4 +1,5 @@
 using PKHeX.Core;
+using PokeSaveManager.Core.Legality;
 
 namespace PokeSaveManager.Core.Editing;
 
@@ -77,7 +78,7 @@ public static class ClassicPidIvGenerator
             candidate.RefreshAbility(Math.Clamp((int)(pair.Pid & 1u), 0, candidate.PersonalInfo.AbilityCount - 1));
         }
 
-        var analysis = new LegalityAnalysis(candidate);
+        var analysis = PkhexLegalityContext.AnalyzeActive(candidate);
         return analysis.EncounterMatch is not EncounterInvalid
                && analysis.Info is { PIDParsed: true, PIDIVMatches: true, FrameMatches: true }
                && !analysis.Results.Any(r => r is { Valid: false, Identifier: CheckIdentifier.Encounter });

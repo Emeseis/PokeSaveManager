@@ -35,6 +35,27 @@ public sealed class SearchServiceTests : IDisposable
     private static SaveSession OpenFixture(string fileName) =>
         SaveSession.OpenFromBytes(TestFixtures.ReadFixtureBytes(fileName), fileName);
 
+    [Fact]
+    public void BankSearch_StopsReadingAtTheLimitAndObservesCancellationInsideTheCursor()
+    {
+        var bank = new PokemonBankService(Path.Combine(_tempDir, "stream.db"));
+        var pokemon = new PK3 { Species = (ushort)Species.Pikachu };
+        for (var i = 0; i < 40; i++)
+            Assert.True(bank.TryAddPokemon(pokemon, "test", null, false, out _));
+
+        var result = _search.Search(new PokemonSearchCriteria(Scope: SearchScope.Bank), null, bank, maxResults: 3);
+        Assert.Equal(3, result.Results.Count);
+        Assert.True(result.WasTruncated);
+        Assert.Equal(4, result.TotalScanned);
+
+        using var cancellation = new CancellationTokenSource();
+        using var cursor = bank.EnumerateDetails(null, null, null, null, false, cancellation.Token).GetEnumerator();
+        Assert.True(cursor.MoveNext());
+        Assert.Empty(cursor.Current.Summary.SpritePath);
+        cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() => cursor.MoveNext());
+    }
+
     [Theory]
     [InlineData("POKEMON RED-0.sav", 1)]
     [InlineData("PM_CRYSTAL_BXTJ-0.sav", 2)]

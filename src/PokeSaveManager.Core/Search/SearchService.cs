@@ -111,7 +111,7 @@ public sealed class SearchService
         {
             var la = saveContext is not null
                 ? LegalityReportService.AnalyzeSlot(saveContext, pokemon, isParty)
-                : new LegalityAnalysis(pokemon);
+                : LegalityReportService.AnalyzePokemon(pokemon);
             var status = LegalityUiHelper.GetStatus(la);
             computedLegality = status;
             if (status != targetLegality)
@@ -156,11 +156,6 @@ public sealed class SearchService
         if (saveSession is not null)
         {
             var save = saveSession.SaveFile;
-            if (criteria.Legality.HasValue)
-            {
-                ParseSettings.InitFromSaveFileData(save);
-            }
-
             if (criteria.Scope.HasFlag(SearchScope.Party) && save.HasParty)
             {
                 for (var i = 0; i < saveSession.PartyCount; i++)
@@ -219,11 +214,13 @@ public sealed class SearchService
 
         if (!truncated && criteria.Scope.HasFlag(SearchScope.Bank) && bankService is not null)
         {
-            var bankEntries = bankService.QueryDetails(
+            var bankEntries = bankService.EnumerateDetails(
                 species: criteria.Species,
                 generation: criteria.Generation,
                 isShiny: criteria.IsShiny,
-                isEgg: criteria.IsEgg);
+                isEgg: criteria.IsEgg,
+                includeSprites: false,
+                cancellationToken);
 
             foreach (var entry in bankEntries)
             {

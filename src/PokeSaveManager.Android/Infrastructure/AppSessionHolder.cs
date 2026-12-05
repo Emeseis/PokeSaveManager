@@ -5,6 +5,7 @@ using PokeSaveManager.Core.Batch;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Encounters;
 using PokeSaveManager.Core.Feebas;
+using PokeSaveManager.Core.Legality;
 using PokeSaveManager.Core.MysteryGifts;
 using PokeSaveManager.Core.Pokedex;
 using PokeSaveManager.Core.Records;
@@ -68,7 +69,8 @@ public static class AppSessionHolder
         try
         {
             var pokemon = editor.Pokemon.Clone();
-            var analysis = await Task.Run(() => new LegalityAnalysis(pokemon));
+            var save = CurrentSession?.SaveFile;
+            var analysis = await Task.Run(() => LegalityReportService.AnalyzePokemon(pokemon, save));
             if (ReferenceEquals(ActiveEditor, editor) && revision == _editorRevision)
             {
                 _editorLegality = analysis;
@@ -77,7 +79,7 @@ public static class AppSessionHolder
         }
         catch (Exception ex)
         {
-            Log.Warn("PokeSaveManager", $"Editor legality check failed ({ex.GetType().Name}).");
+            Log.Warn("PokeSaveManager", $"Editor legality check failed. {ex}");
         }
     }
 

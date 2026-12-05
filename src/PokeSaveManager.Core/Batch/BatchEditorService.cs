@@ -320,7 +320,6 @@ public sealed class BatchEditorService
         ArgumentNullException.ThrowIfNull(request);
 
         PkhexRuntimeInfo.EnsureInitialized();
-        session.ApplyParseSettings();
 
         var sw = Stopwatch.StartNew();
         var sourceRevision = session.Revision;
@@ -1182,7 +1181,8 @@ public sealed class BatchEditorService
         }
         catch (Exception ex)
         {
-            error = $"Invalid advanced script: {ex.Message}";
+            Trace.TraceError("Invalid advanced batch script: {0}", ex);
+            error = "The advanced batch script has invalid syntax.";
             return false;
         }
     }

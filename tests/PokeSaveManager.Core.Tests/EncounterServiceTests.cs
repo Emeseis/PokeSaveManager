@@ -11,6 +11,22 @@ namespace PokeSaveManager.Core.Tests;
 
 public sealed class EncounterServiceTests
 {
+    [Fact]
+    public void Search_PreservesDistinctSlotsWithTheSameLabelAndStopsAtTheLimit()
+    {
+        var criteria = new PokemonSearchCriteria(Species: (ushort)Species.Sandshrew, Generation: 3);
+        var query = new EncounterQuery(criteria, EncounterSearchScope.AllGen1To5,
+            Groups: EncounterTypeGroup.Slot, SpecificVersion: GameVersion.E);
+        var result = _service.Search(query, null, maxResults: 100);
+        var grouped = result.Items.GroupBy(item =>
+            (item.EncounterName, item.LocationName, item.LevelMin, item.LevelMax));
+        Assert.Contains(grouped, group => group.Select(item => item.Encounter).Distinct().Count() > 1);
+
+        var limited = _service.Search(query, null, maxResults: 1);
+        Assert.Single(limited.Items);
+        Assert.True(limited.Truncated);
+    }
+
     private readonly EncounterService _service = new();
 
     private static SaveSession OpenFixtureInMemory(string fileName)

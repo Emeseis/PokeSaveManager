@@ -20,7 +20,7 @@ public sealed record BatchLegalizationResult(
     IReadOnlyList<LegalityReportEntry> UpdatedEntries,
     IReadOnlyDictionary<PokemonSlotRef, LegalizationChanges> ChangesBySlot);
 
-/// <summary>Motor nativo de Auto-Legalize (preserve-details + fallback rebuild) para saves Gen 1–5.</summary>
+/// <summary>Legalizes Gen 1–5 Pokémon with a shared budget for preserving details and rebuilding.</summary>
 public sealed class LegalizationService
 {
     public const int DefaultTimeoutSeconds = 12;
@@ -99,7 +99,8 @@ public sealed class LegalizationService
             }
             catch (Exception ex)
             {
-                outcome = new LegalizationFailure(entry.Pokemon, ex.Message);
+                Trace.TraceError("Could not legalize a batch entry: {0}", ex);
+                outcome = new LegalizationFailure(entry.Pokemon, "Could not legalize this Pokémon.");
             }
 
             processed++;
@@ -168,12 +169,23 @@ public sealed class LegalizationService
             return new LegalizationFailure(sav.BlankPKM, "Invalid species.");
         }
 
-        ct.ThrowIfCancellationRequested();
-        ParseSettings.InitFromSaveFileData(sav);
+        var timer = Stopwatch.StartNew();
+        var budget = TimeSpan.FromSeconds(Math.Max(2, budgetSeconds));
+        using var overall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        overall.CancelAfter(budget);
+        PkhexLegalityContext lockScope;
+        try
+        {
+            lockScope = new PkhexLegalityContext(sav, overall.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new LegalizationTimeout(pk.Clone(), "Legalization budget exhausted waiting for PKHeX.");
+        }
+        using var context = lockScope;
 
         var original = pk.Clone();
-        var budget = Math.Max(2, budgetSeconds);
-        var preserveBudget = Math.Max(1, budget / 2);
+        var preserveBudget = budget / 2;
         var origLa = new LegalityAnalysis(original);
         var hasValidEncounterMatch = origLa.EncounterMatch is not EncounterInvalid;
 
@@ -181,7 +193,21 @@ public sealed class LegalizationService
         {
             // 1) Ajuste cirúrgico rápido sobre o próprio PKM mantendo detalhes originais.
             progress?.Report("Trying surgical fix (preserve-details)...");
-            var surgical = TrySurgicalPreserveFix(original, sav, ct);
+            PKM? surgical = null;
+            using var surgicalDeadline = CancellationTokenSource.CreateLinkedTokenSource(overall.Token);
+            var surgicalTime = preserveBudget - timer.Elapsed;
+            if (surgicalTime > TimeSpan.Zero)
+            {
+                surgicalDeadline.CancelAfter(surgicalTime);
+                try
+                {
+                    surgical = TrySurgicalPreserveFix(original, sav, surgicalDeadline.Token, origLa);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    // Continue with the remaining budget.
+                }
+            }
             if (surgical is not null)
             {
                 return new LegalizationSuccess(surgical)
@@ -203,7 +229,7 @@ public sealed class LegalizationService
                 sav,
                 progress,
                 ct,
-                preserveBudget,
+                preserveBudget - timer.Elapsed,
                 preserveDetails: true);
 
             if (preserveOutcome is LegalizationSuccess preserveSuccess)
@@ -223,7 +249,7 @@ public sealed class LegalizationService
 
         // 3) Pass 2: fallback rebuild a partir do encontro legal compatível.
         progress?.Report("Rebuilding from compatible encounter (fallback)...");
-        var rebuildBudget = hasValidEncounterMatch ? Math.Max(1, budget - preserveBudget) : budget;
+        var rebuildBudget = budget - timer.Elapsed;
         var rebuildOutcome = RunEncounterLoop(
             set,
             original,
@@ -242,7 +268,7 @@ public sealed class LegalizationService
             : rebuildOutcome;
     }
 
-    private static PKM? TrySurgicalPreserveFix(PKM original, SaveFile sav, CancellationToken ct)
+    private static PKM? TrySurgicalPreserveFix(PKM original, SaveFile sav, CancellationToken ct, LegalityAnalysis originalAnalysis)
     {
         var destType = sav.PKMType;
         var candidate = EntityConverter.ConvertToType(original.Clone(), destType, out _);
@@ -251,7 +277,7 @@ public sealed class LegalizationService
             return null;
         }
 
-        var la0 = new LegalityAnalysis(candidate);
+        var la0 = original.GetType() == destType ? originalAnalysis : new LegalityAnalysis(candidate);
         if (la0.Valid && LegalityUiHelper.GetStatus(la0) == LegalityStatus.Legal)
         {
             candidate.RefreshChecksum();
@@ -429,10 +455,20 @@ public sealed class LegalizationService
         SaveFile sav,
         IProgress<string>? progress,
         CancellationToken ct,
-        int timeoutSeconds,
+        TimeSpan timeout,
         bool preserveDetails)
     {
+        var timer = Stopwatch.StartNew();
         var blank = sav.BlankPKM;
+        if (ct.IsCancellationRequested)
+            return new LegalizationFailure(existingPkm ?? blank, "Legalization cancelled.");
+        if (timeout <= TimeSpan.Zero)
+            return new LegalizationTimeout(existingPkm ?? blank, "Legalization budget exhausted.");
+
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(timeout);
+        var budgetCt = timeoutCts.Token;
+
         var destType = blank.GetType();
 
         var probe = blank.Clone();
@@ -455,14 +491,9 @@ public sealed class LegalizationService
 
         var encounters = GetAllEncounters(probe, searchMoves, versions);
 
-        var timer = Stopwatch.StartNew();
         PKM? bestAttempt = null;
         PKM? bestFishyAttempt = null;
         var attemptCount = 0;
-
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
-        var budgetCt = timeoutCts.Token;
 
         foreach (var enc in encounters)
         {
@@ -473,7 +504,7 @@ public sealed class LegalizationService
                     "Legalization cancelled.");
             }
 
-            if (timer.Elapsed.TotalSeconds >= timeoutSeconds)
+            if (timer.Elapsed >= timeout)
             {
                 if (bestFishyAttempt is not null)
                 {
@@ -482,7 +513,7 @@ public sealed class LegalizationService
 
                 return new LegalizationTimeout(
                     bestAttempt ?? existingPkm?.Clone() ?? blank,
-                    $"Timeout ({timeoutSeconds}s) reached after {attemptCount} encounters.");
+                    $"Legalization budget exhausted after {attemptCount} encounters.");
             }
 
             attemptCount++;
@@ -574,9 +605,9 @@ public sealed class LegalizationService
             {
                 // Timeout por tentativa ou cancelamento será tratado na iteração seguinte.
             }
-            catch
+            catch (Exception ex)
             {
-                // Encontro incompatível na conversão; prossegue para o próximo.
+                Trace.TraceWarning("Failed to use encounter {0}: {1}", enc.GetType().Name, ex);
             }
         }
 
@@ -585,9 +616,12 @@ public sealed class LegalizationService
             return new LegalizationSuccess(bestFishyAttempt);
         }
 
-        return new LegalizationFailure(
-            bestAttempt ?? existingPkm?.Clone() ?? blank,
-            $"No legal encounter found after {attemptCount} attempt(s).");
+        var fallback = bestAttempt ?? existingPkm?.Clone() ?? blank;
+        if (ct.IsCancellationRequested)
+            return new LegalizationFailure(fallback, "Legalization cancelled.");
+        return timeoutCts.IsCancellationRequested
+            ? new LegalizationTimeout(fallback, $"Legalization budget exhausted after {attemptCount} encounters.")
+            : new LegalizationFailure(fallback, $"No legal encounter found after {attemptCount} attempt(s).");
     }
 
     private static void ApplySafeEncounterMetadataFixes(PKM pk, IEncounterable enc)

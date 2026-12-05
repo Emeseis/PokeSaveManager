@@ -97,7 +97,7 @@ public static class PidIvLiveGenerator
             return new PidIvMethodSuggestion(PIDType.None, "Gen 5 (PID independent of IVs)", HasCorrelatedRng: false);
         }
 
-        var la = new LegalityAnalysis(pokemon);
+        var la = PkhexLegalityContext.AnalyzeActive(pokemon);
         var detected = la.Info.PIDIV.Type;
         if (detected is PIDType.Method_1 or PIDType.Method_2 or PIDType.Method_4)
         {
@@ -189,7 +189,7 @@ public static class PidIvLiveGenerator
             hpDisplay = $"{typeName} • {pkm.HPPower}";
         }
 
-        var la = existingAnalysis ?? new LegalityAnalysis(pkm);
+        var la = existingAnalysis ?? PkhexLegalityContext.AnalyzeActive(pkm);
         var status = LegalityUiHelper.GetStatus(la);
         var issue = status == LegalityStatus.Legal
             ? "Legal!"
@@ -408,7 +408,7 @@ public static class PidIvLiveGenerator
             ? source.Nature
             : (Nature)Random.Shared.Next(25);
 
-        var sourceHasEncounter = new LegalityAnalysis(source).EncounterMatch is not EncounterInvalid;
+        var sourceHasEncounter = PkhexLegalityContext.AnalyzeActive(source).EncounterMatch is not EncounterInvalid;
         uint pid = 0;
         var found = false;
         var attempts = 0;
@@ -536,7 +536,7 @@ public static class PidIvLiveGenerator
             check.RefreshAbility((int)((candidatePid >> 16) & 1u));
         }
 
-        var la = new LegalityAnalysis(check);
+        var la = PkhexLegalityContext.AnalyzeActive(check);
         return la.EncounterMatch is not EncounterInvalid
                && la.Info.PIDIVMatches
                && !la.Results.Any(r => r is { Valid: false, Identifier: CheckIdentifier.PID or CheckIdentifier.Encounter });

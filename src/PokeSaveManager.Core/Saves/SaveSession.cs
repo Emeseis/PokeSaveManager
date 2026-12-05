@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using PKHeX.Core;
 using PokeSaveManager.Core.Editing;
+using PokeSaveManager.Core.Legality;
 
 namespace PokeSaveManager.Core.Saves;
 
@@ -48,7 +49,7 @@ public sealed class SaveSession
         return counts;
     }
 
-    public void ApplyParseSettings() => ParseSettings.InitFromSaveFileData(SaveFile);
+    public void ApplyParseSettings() => PkhexLegalityContext.SetActiveSave(SaveFile);
 
     public static SaveSession OpenFromFile(string filePath)
     {

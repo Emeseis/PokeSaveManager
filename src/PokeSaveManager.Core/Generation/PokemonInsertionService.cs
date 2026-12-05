@@ -92,7 +92,7 @@ public static class PokemonInsertionService
             return;
         }
 
-        var la = new LegalityAnalysis(pokemon);
+        var la = PkhexLegalityContext.AnalyzeActive(pokemon);
         if (la.Valid)
         {
             return;
@@ -122,12 +122,10 @@ public static class PokemonInsertionService
             native.RefreshChecksum();
         }
 
-        if (saveSession is not null)
-        {
-            ParseSettings.InitFromSaveFileData(saveSession.SaveFile);
-        }
-
-        var nativeLa = new LegalityAnalysis(native);
+        var trainerContext = saveSession?.SaveFile is { } sourceSave && sourceSave.Generation == native.Format
+            ? sourceSave
+            : null;
+        var nativeLa = LegalityReportService.AnalyzePokemon(native, trainerContext);
         var nativeStatus = LegalityUiHelper.GetStatus(nativeLa);
         var nativeIssues = ExtractTopIssues(nativeLa);
 
@@ -150,7 +148,7 @@ public static class PokemonInsertionService
                 wasConverted = candidate.GetType() != native.GetType();
                 destSave.AdaptToSaveFile(candidate, isParty: false);
                 candidate.RefreshChecksum();
-                var saveLa = new LegalityAnalysis(candidate);
+                var saveLa = LegalityReportService.AnalyzePokemon(candidate, destSave);
                 saveAdapted = candidate;
                 saveStatus = LegalityUiHelper.GetStatus(saveLa);
                 saveIssues = ExtractTopIssues(saveLa);
@@ -327,7 +325,7 @@ public static class PokemonInsertionService
                 }
 
                 var native = preview.NativePokemon.Clone();
-                var nativeStatus = LegalityUiHelper.GetStatus(new LegalityAnalysis(native));
+                var nativeStatus = LegalityUiHelper.GetStatus(LegalityReportService.AnalyzePokemon(native, preview.TargetSession?.SaveFile is { } source && source.Generation == native.Format ? source : null));
                 if (GetGenerationError(native, nativeStatus, preview.Criteria) is { } error)
                     return new PokemonInsertResult(false, target, null, null, error);
                 var added = bankService.TryAddPokemon(

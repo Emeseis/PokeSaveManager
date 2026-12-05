@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using PKHeX.Core;
 using PokeSaveManager.Core.Generation;
+using PokeSaveManager.Core.Legality;
 using PokeSaveManager.Core.Runtime;
 using PokeSaveManager.Core.Saves;
 using PokeSaveManager.Core.Search;
@@ -13,7 +14,6 @@ public sealed class EncounterService
     public const int DefaultMaxResults = 500;
 
     private static readonly object MgdbInitLock = new();
-    private static readonly object MovesetGeneratorLock = new();
     private static bool _mgdbInitialized;
 
     public static void EnsureMgdbInitialized()
@@ -144,7 +144,7 @@ public sealed class EncounterService
         }
 
         var results = new List<EncounterEntry>(Math.Min(limit, 128));
-        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+        var seenKeys = new HashSet<(GameVersion Version, IEncounterable Template)>();
         var totalMatched = 0;
         var truncated = false;
 
@@ -192,7 +192,7 @@ public sealed class EncounterService
                 IEnumerable<IEncounterable> encounters;
                 if (hasMoves)
                 {
-                    encounters = EnumerateWithMoves(blank, version, requiredMoves, groups);
+                    encounters = EnumerateWithMoves(blank, version, requiredMoves, criteria.MatchAllMoves, groups);
                 }
                 else
                 {
@@ -213,8 +213,10 @@ public sealed class EncounterService
                     ? speciesNames[sp]
                     : $"#{sp}";
 
+                using var context = new PkhexLegalityContext(save, cancellationToken);
                 foreach (var enc in encounters)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (enc.Species != sp)
                     {
                         continue;
@@ -242,8 +244,7 @@ public sealed class EncounterService
                         continue;
                     }
 
-                    var dedupKey = $"{gen}|{version}|{enc.Species}|{enc.Form}|{encGroup}|{enc.Location}|{enc.LevelMin}|{enc.LevelMax}|{enc.LongName}";
-                    if (!seenKeys.Add(dedupKey))
+                    if (!seenKeys.Add((version, enc)))
                     {
                         continue;
                     }
@@ -303,6 +304,7 @@ public sealed class EncounterService
             entry.Version,
             out _);
 
+        using var context = new PkhexLegalityContext(saveSession?.SaveFile);
         var encCriteria = BuildEncounterCriteria(criteria, entry.Encounter);
         PKM generated;
         try
@@ -322,8 +324,9 @@ public sealed class EncounterService
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Trace.TraceWarning("Constrained encounter generation failed: {0}", ex);
             generated = entry.Encounter.ConvertToPKM(trainer, EncounterCriteria.Unrestricted);
             PokemonInsertionService.NormalizeGen5EggIfNeeded(generated);
         }
@@ -395,24 +398,19 @@ public sealed class EncounterService
         return EncounterTypeGroup.Static;
     }
 
-    private static IReadOnlyList<IEncounterable> EnumerateWithMoves(
-        PKM blank,
-        GameVersion version,
-        ushort[] requiredMoves,
-        EncounterTypeGroup groups)
+    private static IEnumerable<IEncounterable> EnumerateWithMoves(
+        PKM blank, GameVersion version, ushort[] requiredMoves, bool matchAll, EncounterTypeGroup groups)
     {
-        lock (MovesetGeneratorLock)
+        var requests = matchAll
+            ? new[] { requiredMoves.AsMemory() }
+            : Enumerable.Range(0, requiredMoves.Length).Select(index => requiredMoves.AsMemory(index, 1));
+        foreach (var moves in requests)
         {
-            var list = new List<IEncounterable>();
-            var movesMem = new ReadOnlyMemory<ushort>(requiredMoves);
-            foreach (var enc in EncounterMovesetGenerator.GenerateEncounters(blank, movesMem, [version]))
+            foreach (var encounter in EncounterMovesetGenerator.GenerateEncounters(blank, moves, [version]))
             {
-                if ((groups & ClassifyGroup(enc)) != 0)
-                {
-                    list.Add(enc);
-                }
+                if ((groups & ClassifyGroup(encounter)) != 0)
+                    yield return encounter;
             }
-            return list;
         }
     }
 

@@ -394,8 +394,14 @@ public sealed partial class PokemonBankService
         ushort? species = null,
         int? generation = null,
         bool? isShiny = null,
-        bool? isEgg = null)
+        bool? isEgg = null) =>
+        EnumerateDetails(species, generation, isShiny, isEgg, includeSprites: true, CancellationToken.None).ToArray();
+
+    internal IEnumerable<BankEntryDetail> EnumerateDetails(
+        ushort? species, int? generation, bool? isShiny, bool? isEgg,
+        bool includeSprites, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         EnsureInitialized();
         using var conn = OpenConnection();
         using var cmd = conn.CreateCommand();
@@ -435,11 +441,12 @@ public sealed partial class PokemonBankService
         cmd.CommandText = sb.ToString();
 
         var speciesNames = GameInfo.Strings.specieslist;
-        var results = new List<BankEntryDetail>();
-
         using var reader = cmd.ExecuteReader();
-        while (reader.Read())
+        while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!reader.Read())
+                yield break;
             var ext = reader.GetString(8);
             var blob = (byte[])reader.GetValue(14);
             if (!FileUtil.TryGetPKM(blob, out var pkm, ext) || pkm is null || pkm.Species == 0)
@@ -481,13 +488,11 @@ public sealed partial class PokemonBankService
                 OtName: otName,
                 SourceSave: sourceSave,
                 BoxTag: boxTag,
-                SpritePath: SpritePaths.GetPokemonSprite(pkm),
+                SpritePath: includeSprites ? SpritePaths.GetPokemonSprite(pkm) : string.Empty,
                 AddedUtc: addedUtc);
 
-            results.Add(new BankEntryDetail(summary, pkm));
+            yield return new BankEntryDetail(summary, pkm);
         }
-
-        return results;
     }
 
     public void UpdateTag(long id, string newTag)
@@ -544,8 +549,7 @@ public sealed partial class PokemonBankService
         destSave.AdaptToSaveFile(clone, isParty: false);
         clone.RefreshChecksum();
 
-        ParseSettings.InitFromSaveFileData(destSave);
-        var la = new LegalityAnalysis(clone);
+        var la = LegalityReportService.AnalyzePokemon(clone, destSave);
         var status = LegalityUiHelper.GetStatus(la);
         var issues = ExtractIssues(la);
 

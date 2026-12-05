@@ -30,14 +30,21 @@ public sealed record LegalityReportSummary(
     int IllegalCount,
     double ElapsedMs);
 
-/// <summary>Executa auditoria completa de legalidade (Party + Boxes) fora da UI thread.</summary>
+/// <summary>Scans Party and Box legality outside the UI thread.</summary>
 public sealed class LegalityReportService
 {
+    public static LegalityAnalysis AnalyzePokemon(PKM pokemon, SaveFile? saveFile = null)
+    {
+        using var context = new PkhexLegalityContext(saveFile);
+        return new LegalityAnalysis(pokemon);
+    }
+
     public static LegalityAnalysis AnalyzeSlot(SaveFile saveFile, PKM pokemon, bool isParty)
     {
         ArgumentNullException.ThrowIfNull(saveFile);
         ArgumentNullException.ThrowIfNull(pokemon);
 
+        using var context = new PkhexLegalityContext(saveFile);
         if (pokemon.GetType() != saveFile.PKMType)
         {
             return new LegalityAnalysis(pokemon);
@@ -97,7 +104,6 @@ public sealed class LegalityReportService
 
         var sw = Stopwatch.StartNew();
         var saveFile = session.SaveFile;
-        ParseSettings.InitFromSaveFileData(saveFile);
 
         var entries = new List<LegalityReportEntry>();
         var legal = 0;
@@ -132,6 +138,7 @@ public sealed class LegalityReportService
                 cancellationToken.ThrowIfCancellationRequested();
                 for (var slot = 0; slot < slotCount; slot++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var pkm = saveFile.GetBoxSlotAtIndex(box, slot);
                     if (pkm is not { Species: > 0 })
                     {

@@ -640,7 +640,7 @@ public sealed class PokemonEditorModel
         FinalizeMutation();
     }
 
-    public LegalityAnalysis AnalyzeLegality() => _cachedLegality ??= new LegalityAnalysis(Pokemon);
+    public LegalityAnalysis AnalyzeLegality() => _cachedLegality ??= PkhexLegalityContext.AnalyzeActive(Pokemon);
 
     public string GetNatureDisplayName()
     {

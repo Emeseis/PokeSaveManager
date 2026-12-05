@@ -231,7 +231,7 @@ public static class TradeService
             }
 
             sessionB.SaveFile.AdaptToSaveFile(previewA, slotB.IsParty);
-            legalityInB = EvaluateLegalityIsolated(previewA, sessionB.SaveFile, sessionA.SaveFile);
+            legalityInB = EvaluateLegality(previewA, sessionB.SaveFile);
         }
 
         if (convertedB is not null)
@@ -243,7 +243,7 @@ public static class TradeService
             }
 
             sessionA.SaveFile.AdaptToSaveFile(previewB, slotA.IsParty);
-            legalityInA = EvaluateLegalityIsolated(previewB, sessionA.SaveFile, sessionA.SaveFile);
+            legalityInA = EvaluateLegality(previewB, sessionA.SaveFile);
         }
 
         return new TradePlan(
@@ -349,42 +349,25 @@ public static class TradeService
         }
     }
 
-    private static TradeLegalitySummary EvaluateLegalityIsolated(PKM pkm, SaveFile targetSave, SaveFile restoreSave)
+    private static TradeLegalitySummary EvaluateLegality(PKM pkm, SaveFile targetSave)
     {
-        var needsSwitch = !ReferenceEquals(targetSave, restoreSave);
-        if (needsSwitch)
+        var la = LegalityReportService.AnalyzePokemon(pkm, targetSave);
+        var status = LegalityUiHelper.GetStatus(la);
+        var issues = new List<string>(3);
+        var ctx = LegalityLocalizationContext.Create(la);
+        foreach (var result in la.Results)
         {
-            ParseSettings.InitFromSaveFileData(targetSave);
+            if (result.Judgement is not (Severity.Invalid or Severity.Fishy))
+                continue;
+            var message = LegalityUiHelper.GetDisplayMessage(ctx, in result);
+            if (string.IsNullOrWhiteSpace(message))
+                continue;
+            issues.Add(message);
+            if (issues.Count >= 3)
+                break;
         }
 
-        try
-        {
-            var la = new LegalityAnalysis(pkm);
-            var status = LegalityUiHelper.GetStatus(la);
-            var issues = new List<string>(3);
-            var ctx = LegalityLocalizationContext.Create(la);
-            foreach (var r in la.Results)
-            {
-                if (r.Judgement is Severity.Invalid or Severity.Fishy)
-                {
-                    var msg = LegalityUiHelper.GetDisplayMessage(ctx, in r);
-                    if (!string.IsNullOrWhiteSpace(msg))
-                    {
-                        issues.Add(msg);
-                        if (issues.Count >= 3) break;
-                    }
-                }
-            }
-
-            return new TradeLegalitySummary(status, issues);
-        }
-        finally
-        {
-            if (needsSwitch)
-            {
-                ParseSettings.InitFromSaveFileData(restoreSave);
-            }
-        }
+        return new TradeLegalitySummary(status, issues);
     }
 
     private static string DescribeItem(EntityContext ctx, GameVersion version, ushort itemId)
