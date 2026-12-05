@@ -334,6 +334,10 @@ public sealed class PokedexService
             case SAV3 sav3:
                 sav3.SetSeen(species, seen);
                 sav3.SetCaught(species, caught);
+                if (!seen && species == (ushort)Species.Unown)
+                    sav3.SmallBlock.DexPIDUnown = 0;
+                if (!seen && species == (ushort)Species.Spinda)
+                    sav3.SmallBlock.DexPIDSpinda = 0;
                 sav3.MirrorSeenFlags();
                 break;
 
@@ -357,9 +361,7 @@ public sealed class PokedexService
             case SAV5 sav5:
                 if (!seen)
                 {
-                    sav5.Zukan.SetCaught(species, false);
-                    sav5.Zukan.ClearSeen(species);
-                    sav5.Zukan.ClearDisplayed(species);
+                    ClearGen5Entry(sav5, species);
                 }
                 else
                 {
@@ -367,11 +369,10 @@ public sealed class PokedexService
                     {
                         sav5.Zukan.SetSeen(species, defaultGender, isShiny: false, value: true);
                     }
-                    if (!sav5.Zukan.GetDisplayedAny(species))
-                    {
-                        sav5.Zukan.SetDisplayed(species, defaultGender, isShiny: false, value: true);
-                    }
+                    RefreshGen5Display(sav5.Zukan, species);
                     sav5.Zukan.SetCaught(species, caught);
+                    if (!caught)
+                        sav5.Zukan.SetAllLanguage(species, false);
                     if (caught && species <= Gen5MaxLanguageSpecies && !HasAnyGen5Language(sav5, species))
                     {
                         var lang = ResolveGen5Language(sav5.Language);
@@ -403,7 +404,7 @@ public sealed class PokedexService
 
         var currentlyCaught = save.GetCaught(species);
         return currentlyCaught
-            ? SetSpeciesState(session, species, seen: false, caught: false)
+            ? SetSpeciesState(session, species, seen: true, caught: false)
             : SetSpeciesState(session, species, seen: true, caught: true);
     }
 
@@ -488,9 +489,7 @@ public sealed class PokedexService
             var any = mNorm || fNorm || mShiny || fShiny;
             if (!any)
             {
-                sav5.Zukan.SetCaught(species, false);
-                sav5.Zukan.ClearSeen(species);
-                sav5.Zukan.ClearDisplayed(species);
+                ClearGen5Entry(sav5, species);
             }
             else
             {
@@ -505,13 +504,7 @@ public sealed class PokedexService
                     sav5.Zukan.SetSeen(species, 1, true, fShiny);
                 }
 
-                if (!sav5.Zukan.GetDisplayedAny(species))
-                {
-                    if (mNorm) sav5.Zukan.SetDisplayed(species, 0, false, true);
-                    else if (fNorm) sav5.Zukan.SetDisplayed(species, 1, false, true);
-                    else if (mShiny) sav5.Zukan.SetDisplayed(species, 0, true, true);
-                    else if (fShiny) sav5.Zukan.SetDisplayed(species, 1, true, true);
-                }
+                RefreshGen5Display(sav5.Zukan, species);
             }
 
             session.MarkDirty();
@@ -583,10 +576,7 @@ public sealed class PokedexService
                 sav5.Zukan.SetFormSeen(absIdx, isShiny: false, seenNormal);
                 sav5.Zukan.SetFormSeen(absIdx, isShiny: true, seenShiny);
 
-                if ((seenNormal || seenShiny) && !sav5.Zukan.GetFormDisplayed(baseIdx, count))
-                {
-                    sav5.Zukan.SetFormDisplayed(absIdx, isShiny: !seenNormal && seenShiny, true);
-                }
+                RefreshGen5FormDisplay(sav5.Zukan, baseIdx, count);
 
                 if ((seenNormal || seenShiny) && !sav5.Zukan.GetSeen(species))
                 {
@@ -654,10 +644,7 @@ public sealed class PokedexService
                     sav5.Zukan.SetFormSeen(baseIdx + f, isShiny: true, seen && includeShiny);
                 }
 
-                if (seen && !sav5.Zukan.GetFormDisplayed(baseIdx, count))
-                {
-                    sav5.Zukan.SetFormDisplayed(baseIdx, isShiny: false, true);
-                }
+                RefreshGen5FormDisplay(sav5.Zukan, baseIdx, count);
 
                 if (seen && !sav5.Zukan.GetSeen(species))
                 {
@@ -862,13 +849,20 @@ public sealed class PokedexService
 
             case SAV4 sav4:
                 sav4.Dex.CaughtAll(includeShiny);
+                if (allLanguages)
+                {
+                    for (ushort species = 1; species <= max; species++)
+                    {
+                        if (!sav4.Dex.HasLanguage(species))
+                            continue;
+                        for (var bit = 0; bit < 6; bit++)
+                            sav4.Dex.SetLanguageBitIndex(species, bit, true);
+                    }
+                }
                 break;
 
             case SAV5 sav5:
-                if (includeShiny)
-                {
-                    sav5.Zukan.SeenAll(shinyToo: true);
-                }
+                sav5.Zukan.SeenAll(includeShiny);
                 sav5.Zukan.CaughtAll(ResolveGen5Language(sav5.Language), allLanguages);
                 break;
         }
@@ -900,13 +894,14 @@ public sealed class PokedexService
                     break;
 
                 case SAV3 sav3:
+                    var firstSeen = !sav3.GetSeen(pkm.Species);
                     sav3.SetSeen(pkm.Species, true);
                     sav3.SetCaught(pkm.Species, true);
-                    if (pkm.Species == (ushort)Species.Unown && sav3.SmallBlock.DexPIDUnown == 0)
+                    if (firstSeen && pkm.Species == (ushort)Species.Unown)
                     {
                         sav3.SmallBlock.DexPIDUnown = pkm.PID;
                     }
-                    else if (pkm.Species == (ushort)Species.Spinda && sav3.SmallBlock.DexPIDSpinda == 0)
+                    else if (firstSeen && pkm.Species == (ushort)Species.Spinda)
                     {
                         sav3.SmallBlock.DexPIDSpinda = pkm.PID;
                     }
@@ -986,6 +981,8 @@ public sealed class PokedexService
                 // Avoid Zukan5.Reset() which clears IsNationalDexUnlocked.
                 sav5.Zukan.CaughtNone();
                 sav5.Zukan.SeenNone();
+                for (ushort species = 1; species <= max; species++)
+                    sav5.Zukan.ClearDisplayed(species);
                 sav5.Zukan.ClearFormSeen();
                 sav5.Zukan.Spinda = 0;
                 break;
@@ -993,6 +990,67 @@ public sealed class PokedexService
 
         session.MarkDirty();
         return BuildBatchResult(save, max);
+    }
+
+    private static void ClearGen5Entry(SAV5 save, ushort species)
+    {
+        var dex = save.Zukan;
+        dex.SetCaught(species, false);
+        dex.ClearSeen(species);
+        dex.ClearDisplayed(species);
+        dex.SetAllLanguage(species, false);
+        if (species == (ushort)Species.Spinda)
+            dex.Spinda = 0;
+
+        var (start, count) = dex.GetFormIndex(species);
+        for (var index = start; index < start + count; index++)
+        {
+            dex.SetFormSeen(index, false, false);
+            dex.SetFormSeen(index, true, false);
+            dex.SetFormDisplayed(index, false, false);
+            dex.SetFormDisplayed(index, true, false);
+        }
+    }
+
+    private static void RefreshGen5Display(Zukan5 dex, ushort species)
+    {
+        var firstSeen = -1;
+        for (var region = 0; region < 4; region++)
+        {
+            if (!dex.GetSeen(species, region))
+                dex.SetDisplayed(species, region, false);
+            else if (firstSeen == -1)
+                firstSeen = region;
+        }
+        if (firstSeen >= 0 && !dex.GetDisplayedAny(species))
+            dex.SetDisplayed(species, firstSeen);
+    }
+
+    private static void RefreshGen5FormDisplay(Zukan5 dex, int start, int count)
+    {
+        var firstSeen = -1;
+        var firstSeenShiny = false;
+        var hasDisplayed = false;
+        for (var index = start; index < start + count; index++)
+        {
+            for (var region = 0; region < 2; region++)
+            {
+                var shiny = region == 1;
+                if (!dex.GetFormSeen(index, shiny))
+                {
+                    dex.SetFormDisplayed(index, shiny, false);
+                    continue;
+                }
+                hasDisplayed |= dex.GetFormFlag(index, region + 2);
+                if (firstSeen == -1)
+                {
+                    firstSeen = index;
+                    firstSeenShiny = shiny;
+                }
+            }
+        }
+        if (!hasDisplayed && firstSeen >= 0)
+            dex.SetFormDisplayed(firstSeen, firstSeenShiny);
     }
 
     private static PokedexBatchResult BuildBatchResult(SaveFile save, int affectedCount) =>

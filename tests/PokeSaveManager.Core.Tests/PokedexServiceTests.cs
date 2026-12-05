@@ -48,6 +48,10 @@ public sealed class PokedexServiceTests
         Assert.True(caughtDetail.Caught);
         Assert.True(session.IsDirty);
 
+        var uncaughtDetail = _service.ToggleCaught(session, (ushort)Species.Pikachu);
+        Assert.True(uncaughtDetail.Seen);
+        Assert.False(uncaughtDetail.Caught);
+
         var clearedDetail = _service.SetSpeciesState(session, (ushort)Species.Pikachu, seen: false, caught: false);
         Assert.False(clearedDetail.Seen);
         Assert.False(clearedDetail.Caught);
@@ -114,6 +118,30 @@ public sealed class PokedexServiceTests
         Assert.Equal(4, deoxys.Forms.Count);
         Assert.True(deoxys.Forms[2].SeenNormal);
         Assert.False(deoxys.Forms[1].SeenNormal);
+    }
+
+    [Theory]
+    [InlineData("Black - Full Completion.sav")]
+    [InlineData("Test-Save-White-2.sav")]
+    public void Gen5_RefreshesDisplayedVariantAndPersistsSeenForBulkCaught(string fixture)
+    {
+        const ushort species = (ushort)Species.Pikachu;
+        var session = OpenFixture(fixture);
+        _service.ClearAll(session);
+        _service.SetGenderShinyFlags(session, species, true, false);
+        _service.SetGenderShinyFlags(session, species, false, false, seenShinyFemale: true);
+
+        var copy = SaveSession.OpenFromBytes(session.SerializeForExport(), "copy.sav");
+        var save = Assert.IsAssignableFrom<SAV5>(copy.SaveFile);
+        Assert.False(save.Zukan.GetDisplayed(species, 0, false));
+        Assert.True(save.Zukan.GetDisplayed(species, 1, true));
+
+        _service.ClearAll(copy);
+        Assert.False(save.Zukan.GetDisplayedAny(species));
+        _service.MarkCaughtAll(copy);
+        Assert.True(save.Zukan.GetCaught(species));
+        Assert.True(save.Zukan.GetSeen(species));
+        Assert.False(save.Zukan.GetSeen(species, 1, true));
     }
 
     [Fact]
