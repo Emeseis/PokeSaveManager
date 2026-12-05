@@ -10,7 +10,7 @@ public sealed class SaveSession
 
     private readonly int[] _boxOccupiedCounts;
 
-    public SaveFile SaveFile { get; }
+    public SaveFile SaveFile { get; private set; }
     public string? FilePath { get; }
     public string FileName { get; }
     internal string? SourceHash { get; private set; }
@@ -134,10 +134,11 @@ public sealed class SaveSession
             throw new ArgumentOutOfRangeException(nameof(slotIndex), "Party index must be between 0 and 5.");
         }
 
+        if (GetPartyReplacementError(slotIndex, pokemon) is { } error)
+            throw new InvalidOperationException(error);
+
         if (pokemon.Species != 0)
-        {
             pokemon.RefreshChecksum();
-        }
 
         SaveFile.SetPartySlotAtIndex(pokemon, slotIndex, settings);
         CompactParty();
@@ -145,17 +146,25 @@ public sealed class SaveSession
         Revision++;
     }
 
-    public void ClearPartySlot(int slotIndex)
-    {
-        if ((uint)slotIndex >= MaxPartySize)
-        {
-            throw new ArgumentOutOfRangeException(nameof(slotIndex), "Party index must be between 0 and 5.");
-        }
+    public void ClearPartySlot(int slotIndex) =>
+        SetPartySlot(slotIndex, SaveFile.BlankPKM, EntityImportSettings.None);
 
-        SaveFile.SetPartySlotAtIndex(SaveFile.BlankPKM, slotIndex);
-        CompactParty();
-        IsDirty = true;
-        Revision++;
+    internal string? GetPartyReplacementError(int index, PKM? replacement)
+    {
+        var current = GetPartySlot(index);
+        if (current.Species == 0)
+            return null;
+        if (replacement is not { Species: > 0 } && PartyCount <= 1)
+            return "Party cannot be empty.";
+        if (current.IsEgg || replacement is { Species: > 0, IsEgg: false })
+            return null;
+
+        for (var i = 0; i < PartyCount; i++)
+        {
+            if (i != index && GetPartySlot(i) is { Species: > 0, IsEgg: false })
+                return null;
+        }
+        return "Party must keep at least one Pokémon that is not an Egg.";
     }
 
     public void SetBoxSlot(
@@ -209,18 +218,30 @@ public sealed class SaveSession
             return false;
         }
 
-        if ((source.IsParty && target.IsBox && targetPkm.Species == 0 && PartyCount <= 1) ||
-            (target.IsParty && source.IsBox && sourcePkm.Species == 0 && PartyCount <= 1))
-        {
-            error = "Party cannot be empty.";
-            return false;
-        }
-
         var sourceClone = sourcePkm.Clone();
         var targetClone = targetPkm.Clone();
-
-        SetSlot(source, targetClone, EntityImportSettings.None);
-        SetSlot(target, sourceClone, EntityImportSettings.None);
+        if (source.IsParty && target.IsParty)
+        {
+            SaveFile.SetPartySlotAtIndex(targetClone, source.SlotIndex, EntityImportSettings.None);
+            SaveFile.SetPartySlotAtIndex(sourceClone, target.SlotIndex, EntityImportSettings.None);
+            CompactParty();
+            MarkDirty();
+        }
+        else
+        {
+            if (source.IsParty && GetPartyReplacementError(source.SlotIndex, targetClone) is { } sourceError)
+            {
+                error = sourceError;
+                return false;
+            }
+            if (target.IsParty && GetPartyReplacementError(target.SlotIndex, sourceClone) is { } targetError)
+            {
+                error = targetError;
+                return false;
+            }
+            SetSlot(source, targetClone, EntityImportSettings.None);
+            SetSlot(target, sourceClone, EntityImportSettings.None);
+        }
 
         error = null;
         return true;
@@ -315,9 +336,9 @@ public sealed class SaveSession
             return false;
         }
 
-        if (slot.IsParty && PartyCount <= 1)
+        if (slot.IsParty && GetPartyReplacementError(slot.SlotIndex, null) is { } partyError)
         {
-            error = "Party cannot be empty.";
+            error = partyError;
             return false;
         }
 
@@ -405,6 +426,24 @@ public sealed class SaveSession
         SaveFile.State.Edited = true;
         IsDirty = true;
         Revision++;
+    }
+
+    internal void PublishWorkingCopy(SaveSession working)
+    {
+        SaveFile = working.SaveFile;
+        Array.Fill(_boxOccupiedCounts, -1);
+        MarkDirty();
+    }
+
+    internal byte[] GetSlotSnapshot(PokemonSlotRef slot)
+    {
+        var pokemon = GetSlot(slot);
+        var bytes = new byte[slot.IsParty ? pokemon.SIZE_PARTY : pokemon.SIZE_STORED];
+        if (slot.IsParty)
+            pokemon.WriteDecryptedDataParty(bytes);
+        else
+            pokemon.WriteDecryptedDataStored(bytes);
+        return bytes;
     }
 
     public string? GetSourceHash() => SourceHash;

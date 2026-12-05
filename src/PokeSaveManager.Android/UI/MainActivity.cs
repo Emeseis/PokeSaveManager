@@ -22,6 +22,7 @@ using PokeSaveManager.Android.UI.Trainer;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Runtime;
 using PokeSaveManager.Core.Saves;
+using PokeSaveManager.Core.Trade;
 using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
 using Fragment = AndroidX.Fragment.App.Fragment;
 using OperationCanceledException = System.OperationCanceledException;

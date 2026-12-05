@@ -374,24 +374,7 @@ public sealed partial class SaveBackupService
         var tempPath = $"{fullTarget}.{Guid.NewGuid():N}.tmp";
         try
         {
-            using (var stream = new FileStream(
-                tempPath,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None,
-                bufferSize: 81920,
-                FileOptions.WriteThrough))
-            {
-                stream.Write(bytes, 0, bytes.Length);
-                stream.Flush(flushToDisk: true);
-            }
-
-            var writtenLength = new FileInfo(tempPath).Length;
-            if (writtenLength != bytes.Length)
-            {
-                throw new IOException(
-                    $"Atomic write failed: wrote {writtenLength} of {bytes.Length} expected bytes.");
-            }
+            WriteStage(tempPath, bytes);
 
             validateStage?.Invoke(tempPath);
             File.Move(tempPath, fullTarget, overwrite);
@@ -412,6 +395,16 @@ public sealed partial class SaveBackupService
 
             throw;
         }
+    }
+
+    internal static void WriteStage(string path, byte[] bytes)
+    {
+        using var stream = new FileStream(
+            path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.WriteThrough);
+        stream.Write(bytes);
+        stream.Flush(flushToDisk: true);
+        if (stream.Length != bytes.Length)
+            throw new IOException("The staged file has an unexpected size.");
     }
 
     private static (string OriginalFileName, DateTimeOffset CreatedUtc) ParseBackupMetadata(FileInfo info)

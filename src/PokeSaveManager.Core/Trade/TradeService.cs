@@ -25,10 +25,18 @@ public sealed record TradePlan(
     TradeEvolutionCandidate? EvolutionB,
     TradeLegalitySummary? LegalityInB,
     TradeLegalitySummary? LegalityInA,
-    IReadOnlyList<string> HeldItemWarnings);
+    IReadOnlyList<string> HeldItemWarnings)
+{
+    internal TradePlanOrigin? Origin { get; init; }
+}
+
+internal sealed record TradePlanOrigin(
+    SaveSession A, PokemonSlotRef SlotA, int RevisionA, byte[] BytesA,
+    SaveSession B, PokemonSlotRef SlotB, int RevisionB, byte[] BytesB);
 
 public static class TradeService
 {
+    private static readonly object CommitLock = new();
     public static (bool CanTransfer, string? Reason) CheckEligibility(PKM? pkm, SaveFile srcSave, SaveFile destSave)
     {
         ArgumentNullException.ThrowIfNull(srcSave);
@@ -126,6 +134,9 @@ public static class TradeService
             return FailedPlan(sessionA, slotA, sessionB, slotB, "Save A and Save B must be different save files.");
         }
 
+        var origin = new TradePlanOrigin(
+            sessionA, slotA, sessionA.Revision, sessionA.GetSlotSnapshot(slotA),
+            sessionB, slotB, sessionB.Revision, sessionB.GetSlotSnapshot(slotB));
         var pkmA = sessionA.GetSlot(slotA);
         var pkmB = sessionB.GetSlot(slotB);
         var hasA = pkmA.Species > 0;
@@ -136,16 +147,11 @@ public static class TradeService
             return FailedPlan(sessionA, slotA, sessionB, slotB, "Both selected slots are empty.");
         }
 
-        // Protect last non-Egg party member on 1-way moves out of Party.
-        if (hasA && !hasB && slotA.IsParty && CountOtherBattleReadyParty(sessionA, slotA.SlotIndex) == 0)
-        {
-            return FailedPlan(sessionA, slotA, sessionB, slotB, "Save A's Party cannot be left without a battle-ready Pokémon.");
-        }
+        if (slotA.IsParty && sessionA.GetPartyReplacementError(slotA.SlotIndex, pkmB) is { } errorA)
+            return FailedPlan(sessionA, slotA, sessionB, slotB, $"Save A: {errorA}");
 
-        if (hasB && !hasA && slotB.IsParty && CountOtherBattleReadyParty(sessionB, slotB.SlotIndex) == 0)
-        {
-            return FailedPlan(sessionA, slotA, sessionB, slotB, "Save B's Party cannot be left without a battle-ready Pokémon.");
-        }
+        if (slotB.IsParty && sessionB.GetPartyReplacementError(slotB.SlotIndex, pkmA) is { } errorB)
+            return FailedPlan(sessionA, slotA, sessionB, slotB, $"Save B: {errorB}");
 
         if (hasA)
         {
@@ -267,7 +273,7 @@ public static class TradeService
             EvolutionB: evoB,
             LegalityInB: legalityInB,
             LegalityInA: legalityInA,
-            HeldItemWarnings: heldItemWarnings);
+            HeldItemWarnings: heldItemWarnings) { Origin = origin };
     }
 
     public static void CommitTrade(TradePlan plan, bool evolveA = true, bool evolveB = true)
@@ -278,6 +284,33 @@ public static class TradeService
             throw new InvalidOperationException(plan.ErrorMessage ?? "Trade plan cannot be executed.");
         }
 
+        lock (CommitLock)
+        {
+            VerifyTradeOrigin(plan);
+            var workingA = plan.SessionA.CreateWorkingCopy();
+            var workingB = plan.SessionB.CreateWorkingCopy();
+            ApplyPreparedTrade(plan with { SessionA = workingA, SessionB = workingB }, evolveA, evolveB);
+            VerifyTradeOrigin(plan);
+            plan.SessionA.PublishWorkingCopy(workingA);
+            plan.SessionB.PublishWorkingCopy(workingB);
+        }
+    }
+
+    private static void VerifyTradeOrigin(TradePlan plan)
+    {
+        if (plan.Origin is not { } origin ||
+            !ReferenceEquals(origin.A, plan.SessionA) || !ReferenceEquals(origin.B, plan.SessionB) ||
+            origin.SlotA != plan.SlotA || origin.SlotB != plan.SlotB ||
+            origin.A.Revision != origin.RevisionA || origin.B.Revision != origin.RevisionB ||
+            !origin.A.GetSlotSnapshot(origin.SlotA).AsSpan().SequenceEqual(origin.BytesA) ||
+            !origin.B.GetSlotSnapshot(origin.SlotB).AsSpan().SequenceEqual(origin.BytesB))
+        {
+            throw new InvalidOperationException("The saves changed. Preview the trade again.");
+        }
+    }
+
+    private static void ApplyPreparedTrade(TradePlan plan, bool evolveA, bool evolveB)
+    {
         if (plan.ConvertedAToB is not null)
         {
             var toB = plan.ConvertedAToB.Clone();

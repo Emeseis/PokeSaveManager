@@ -8,6 +8,47 @@ namespace PokeSaveManager.Core.Tests;
 public sealed class TradeServiceTests
 {
     [Fact]
+    public void CommitTrade_RejectsStalePreviewAndPreservesBothSessions()
+    {
+        var a = SaveSession.OpenFromBytes(TestFixtures.ReadFixtureBytes("POKEMON EMER_BPEE-0.sav"), "emerald.sav");
+        var b = SaveSession.OpenFromBytes(TestFixtures.ReadFixtureBytes("POKEMON SAPP_AXPE-0.sav"), "sapphire.sav");
+        var slot = PokemonSlotRef.Party(0);
+        var plan = TradeService.PrepareTrade(a, slot, b, slot);
+        Assert.True(plan.CanExecute, plan.ErrorMessage);
+
+        var replacement = a.GetSlot(slot);
+        replacement.CurrentLevel = replacement.CurrentLevel == 19 ? (byte)20 : (byte)19;
+        a.SetSlot(slot, replacement);
+        var expectedA = a.SerializeForExport();
+        var expectedB = b.SerializeForExport();
+
+        Assert.Throws<InvalidOperationException>(() => TradeService.CommitTrade(plan));
+        Assert.Equal(expectedA, a.SerializeForExport());
+        Assert.Equal(expectedB, b.SerializeForExport());
+        Assert.False(b.IsDirty);
+    }
+
+    [Fact]
+    public void PrepareTrade_RejectsReplacingLastBattleReadyPokemonWithEgg()
+    {
+        var bytes = TestFixtures.ReadFixtureBytes("POKEMON EMER_BPEE-0.sav");
+        var a = SaveSession.OpenFromBytes((byte[])bytes.Clone(), "emerald-a.sav");
+        var b = SaveSession.OpenFromBytes(bytes, "emerald-b.sav");
+        while (a.PartyCount > 1)
+            a.ClearPartySlot(a.PartyCount - 1);
+        var egg = b.GetPartySlot(0);
+        egg.IsEgg = true;
+        b.SetBoxSlot(0, 0, egg);
+
+        var plan = TradeService.PrepareTrade(a, PokemonSlotRef.Party(0), b, PokemonSlotRef.Box(0, 0));
+        Assert.False(plan.CanExecute);
+        Assert.Contains("Party", plan.ErrorMessage);
+        Assert.Throws<InvalidOperationException>(() => a.ClearPartySlot(0));
+        Assert.Throws<InvalidOperationException>(() => a.SetPartySlot(0, egg));
+        Assert.False(a.GetPartySlot(0).IsEgg);
+    }
+
+    [Fact]
     public void SameGenTrade_KadabraEvolvesToAlakazam_AndRespectsOptOut()
     {
         var emerald = SaveSession.OpenFromBytes(
