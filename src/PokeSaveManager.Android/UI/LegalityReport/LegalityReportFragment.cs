@@ -413,7 +413,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
         try
         {
-            var edited = SaveSession.OpenFromBytes(session.SerializeForExport(), session.FileName, session.FilePath);
+            var edited = session.CreateWorkingCopy();
             var result = await _legalizationService.LegalizeBatchAsync(edited, _allEntries, progress, cts.Token);
             if (cts.IsCancellationRequested || result.WasCancelled || view is null || !ReferenceEquals(View, view) ||
                 !ReferenceEquals(session, AppSessionHolder.CurrentSession) || session.Revision != revision)

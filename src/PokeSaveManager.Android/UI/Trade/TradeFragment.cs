@@ -372,11 +372,9 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
         _isPreparing = true;
         try
         {
-            var bytesA = sessionA.SerializeForExport();
-            var bytesB = sessionB.SerializeForExport();
-            var plan = await Task.Run(() => TradeService.PrepareTrade(
-                SaveSession.OpenFromBytes(bytesA, sessionA.FileName, sessionA.FilePath), slotA,
-                SaveSession.OpenFromBytes(bytesB, sessionB.FileName, sessionB.FilePath), slotB));
+            var workingA = sessionA.CreateWorkingCopy();
+            var workingB = sessionB.CreateWorkingCopy();
+            var plan = await Task.Run(() => TradeService.PrepareTrade(workingA, slotA, workingB, slotB));
             if (!IsCurrent() || Context is not { } context) return;
             if (!plan.CanExecute)
             {

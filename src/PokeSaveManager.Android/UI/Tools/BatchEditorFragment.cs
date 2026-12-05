@@ -857,7 +857,7 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
         {
             var (edited, result) = await Task.Run(() =>
             {
-                var working = Core.Saves.SaveSession.OpenFromBytes(session.SerializeForExport(), session.FileName, session.FilePath);
+                var working = session.CreateWorkingCopy();
                 var applied = AppSessionHolder.BatchEditorService.Apply(
                     working, dryRun with { SourceSessionRevision = working.Revision },
                     new BatchApplyOptions(BackupService: AppSessionHolder.BackupService, CreatePreApplyBackup: true));

@@ -357,7 +357,10 @@ public sealed class SavesFragment : Fragment
         UiHelpers.ShowConfirmationDialog(
             Context,
             "Restore backup?",
-            $"Restore:\n{backup.BackupFileName}\n\nTo:\n{targetPath}\n\n(A safety backup of the current file will be created.)",
+            $"Restore {backup.BackupFileName} to:\n{targetPath}\n\n" +
+            (backup.OriginalPath is null
+                ? "Backup origin is unknown. Confirm that this is the original save. A safety backup will be created."
+                : "A safety backup of the current file will be created."),
             "Restore",
             "Cancel",
             () => _ = RestoreBackupAsync(backup, targetPath));
@@ -365,6 +368,9 @@ public sealed class SavesFragment : Fragment
 
     private static string? ResolveRestoreTargetPath(SaveBackupEntry backup)
     {
+        if (backup.OriginalPath is { } originalPath)
+            return originalPath;
+
         var current = AppSessionHolder.CurrentSession;
         if (current is not null &&
             current.HasDirectFilePath &&
@@ -373,9 +379,7 @@ public sealed class SavesFragment : Fragment
             return current.FilePath;
         }
 
-        var match = AppSessionHolder.LastDiscoveredSaves
-            .FirstOrDefault(s => string.Equals(s.FileName, backup.OriginalFileName, StringComparison.OrdinalIgnoreCase));
-        return match?.FilePath;
+        return null;
     }
 
     private async Task RestoreBackupAsync(SaveBackupEntry backup, string targetPath)
@@ -389,7 +393,8 @@ public sealed class SavesFragment : Fragment
         try
         {
             await Task.Run(() =>
-                AppSessionHolder.BackupService.RestoreBackup(backup.BackupFilePath, targetPath));
+                AppSessionHolder.BackupService.RestoreBackup(
+                    backup.BackupFilePath, targetPath, confirmUnknownOrigin: backup.OriginalPath is null));
 
             if (AppSessionHolder.CurrentSession is { HasDirectFilePath: true, FilePath: { } activePath } &&
                 string.Equals(Path.GetFullPath(activePath), Path.GetFullPath(targetPath), StringComparison.Ordinal))

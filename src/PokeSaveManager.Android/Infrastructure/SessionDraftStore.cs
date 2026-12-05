@@ -98,7 +98,7 @@ internal static class SessionDraftStore
         writer.Write(session.FilePath ?? string.Empty);
         writer.Write(uri?.ToString() ?? string.Empty);
         writer.Write(session.IsDirty);
-        writer.Write(session.FilePath is { } path ? Fingerprint(path) : string.Empty);
+        writer.Write(session.GetSourceHash() ?? string.Empty);
         WriteBytes(writer, session.SerializeForExport());
     }
 
@@ -113,7 +113,7 @@ internal static class SessionDraftStore
         if (path.Length != 0 && Fingerprint(path) != fingerprint)
             throw new IOException("The original save changed since the draft was captured.");
 
-        var session = SaveSession.OpenFromBytes(ReadBytes(reader), name, path.Length == 0 ? null : path);
+        var session = SaveSession.OpenFromBytes(ReadBytes(reader), name, path.Length == 0 ? null : path, fingerprint);
         if (dirty) session.MarkDirty();
         return (session, uri.Length == 0 ? null : global::Android.Net.Uri.Parse(uri));
     }

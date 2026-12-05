@@ -29,6 +29,24 @@ public class SaveDiscoveryServiceTests : IDisposable
     }
 
     [Fact]
+    public void Discover_RecursiveTraversalNeverEntersDrasticBackup()
+    {
+        var saves = Directory.CreateDirectory(Path.Combine(_tempRoot, "DrAsTiC", "saves")).FullName;
+        var backup = Directory.CreateDirectory(Path.Combine(_tempRoot, "DrAsTiC", "BaCkUp")).FullName;
+        var nested = Directory.CreateDirectory(Path.Combine(backup, "nested")).FullName;
+        File.WriteAllBytes(Path.Combine(saves, "active.sav"), [1]);
+        File.WriteAllBytes(Path.Combine(nested, "snapshot.sav"), [2]);
+
+        var visited = new List<string>();
+        var root = new SaveSearchRoot(_tempRoot, SavePlatform.Unknown, Recursive: true);
+        var expected = Path.Combine(saves, "active.sav");
+        Assert.Equal(expected, Assert.Single(SaveDiscoveryService.EnumerateCandidateFiles(root, default, visited.Add)));
+        Assert.Contains(saves, visited);
+        Assert.DoesNotContain(backup, visited);
+        Assert.DoesNotContain(nested, visited);
+    }
+
+    [Fact]
     public void Discover_RgdsLikeDirectoryLayout_FiltersInvalidSavesExcludesDrasticBackupAndSortsNewestFirst()
     {
         var gbaDir = Directory.CreateDirectory(Path.Combine(_tempRoot, "ROMs", "gba")).FullName;

@@ -1,3 +1,4 @@
+using System.IO.Enumeration;
 using PKHeX.Core;
 
 namespace PokeSaveManager.Core.Saves;
@@ -124,57 +125,54 @@ public sealed class SaveDiscoveryService
             .ToList();
     }
 
-    private static IEnumerable<string> EnumerateCandidateFiles(
-        SaveSearchRoot root,
-        CancellationToken cancellationToken)
+    internal static IEnumerable<string> EnumerateCandidateFiles(
+        SaveSearchRoot root, CancellationToken cancellationToken, Action<string>? visitingDirectory = null)
     {
+        var directory = Path.GetFullPath(root.DirectoryPath);
+        if (IsExcludedPath(directory, root))
+            yield break;
+
         var options = new EnumerationOptions
         {
             RecurseSubdirectories = root.Recursive,
             IgnoreInaccessible = true,
-            ReturnSpecialDirectories = false,
+            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
         };
-
-        IEnumerator<string>? enumerator;
-        try
+        visitingDirectory?.Invoke(directory);
+        var files = new FileSystemEnumerable<string>(
+            directory, (ref FileSystemEntry entry) => entry.ToFullPath(), options)
         {
-            enumerator = Directory.EnumerateFiles(root.DirectoryPath, "*.*", options).GetEnumerator();
-        }
-        catch
-        {
-            yield break;
-        }
-
-        using (enumerator)
-        {
-            while (true)
+            ShouldIncludePredicate = (ref FileSystemEntry entry) =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                string file;
-                try
-                {
-                    if (!enumerator.MoveNext())
-                    {
-                        yield break;
-                    }
+                return !entry.IsDirectory &&
+                    SaveFileLoader.SupportedExtensions.Contains(Path.GetExtension(entry.FileName).ToString());
+            },
+            ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var path = entry.ToFullPath();
+                if (IsExcludedPath(path, root))
+                    return false;
+                visitingDirectory?.Invoke(path);
+                return true;
+            },
+        };
 
-                    file = enumerator.Current;
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch
-                {
+        using var enumerator = files.GetEnumerator();
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string path;
+            try
+            {
+                if (!enumerator.MoveNext())
                     yield break;
-                }
-
-                var ext = Path.GetExtension(file);
-                if (SaveFileLoader.SupportedExtensions.Contains(ext))
-                {
-                    yield return file;
-                }
+                path = enumerator.Current;
             }
+            catch (IOException) { yield break; }
+            catch (UnauthorizedAccessException) { yield break; }
+            yield return path;
         }
     }
 

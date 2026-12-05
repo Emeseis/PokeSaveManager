@@ -19,8 +19,8 @@ internal static class TradeSaveTransaction
         var writes = new List<Write>(2);
         try
         {
-            writes.Add(Prepare(first, a.SerializeForExport(), backups));
-            writes.Add(Prepare(second, b.SerializeForExport(), backups));
+            writes.Add(Prepare(first, a.SerializeForExport(), backups, a.GetSourceHash()));
+            writes.Add(Prepare(second, b.SerializeForExport(), backups, b.GetSourceHash()));
             PublishJournal(journal, writes);
             for (var index = 0; index < writes.Count; index++)
             {
@@ -32,6 +32,8 @@ internal static class TradeSaveTransaction
             }
 
             File.Delete(journal);
+            a.MarkPersisted(writes[0].After);
+            b.MarkPersisted(writes[1].After);
         }
         catch
         {
@@ -85,15 +87,19 @@ internal static class TradeSaveTransaction
             DeleteStage(write.Stage);
     }
 
-    private static Write Prepare(string target, byte[] bytes, SaveBackupService backups)
+    private static Write Prepare(string target, byte[] bytes, SaveBackupService backups, string? expectedHash)
     {
         var original = File.ReadAllBytes(target);
-        var backup = backups.CreateBackupFromBytes(Path.GetFileName(target), original).BackupFilePath;
+        var before = Hash(original);
+        if (before != expectedHash)
+            throw new IOException("The save file changed on disk. Reopen the original before saving again.");
+        var backup = backups.CreateBackupFromBytes(
+            Path.GetFileName(target), original, originalPath: target).BackupFilePath;
         var stage = $"{target}.{Guid.NewGuid():N}.tmp";
         try
         {
             WriteStage(stage, bytes);
-            return new Write(target, backup, stage, Hash(original), Hash(bytes));
+            return new Write(target, backup, stage, before, Hash(bytes));
         }
         catch
         {

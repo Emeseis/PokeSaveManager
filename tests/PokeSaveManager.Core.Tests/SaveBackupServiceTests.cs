@@ -183,6 +183,61 @@ public class SaveBackupServiceTests : IDisposable
         Assert.Equal(entry.BackupFilePath, listedEntry.BackupFilePath);
     }
 
+    [Fact]
+    public void Save_RejectsExternalChangeEvenFromAWorkingCopyAndKeepsTheSessionDirty()
+    {
+        var path = Path.Combine(_savesDir, "emerald.sav");
+        File.Copy(TestFixtures.GetFixturePath("POKEMON EMER_BPEE-0.sav"), path);
+        var session = SaveSession.OpenFromFile(path).CreateWorkingCopy();
+        session.MarkDirty();
+        var changed = File.ReadAllBytes(path);
+        changed[^1] ^= 1;
+        File.WriteAllBytes(path, changed);
+
+        Assert.Throws<IOException>(() => session.Save(_backupService));
+        Assert.Equal(changed, File.ReadAllBytes(path));
+        Assert.True(session.IsDirty);
+        Assert.Empty(_backupService.ListBackups());
+    }
+
+    [Fact]
+    public async Task CreateBackup_ConcurrentNames_DoNotOverwriteEitherBackup()
+    {
+        var bytes = TestFixtures.ReadFixtureBytes("POKEMON EMER_BPEE-0.sav");
+        var time = DateTimeOffset.UtcNow;
+        var copies = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+            Task.Run(() => _backupService.CreateBackupFromBytes("emerald.sav", bytes, time))));
+
+        Assert.Equal(copies.Length, copies.Select(x => x.BackupFilePath).Distinct().Count());
+        Assert.Equal(copies.Length, _backupService.ListBackups().Count);
+        Assert.All(copies, entry => Assert.Equal(bytes, File.ReadAllBytes(entry.BackupFilePath)));
+    }
+
+    [Fact]
+    public void Restore_RejectsUnconfirmedLegacyWrongFormatAndTamperedBackups()
+    {
+        var path = Path.Combine(_savesDir, "emerald.sav");
+        var original = TestFixtures.ReadFixtureBytes("POKEMON EMER_BPEE-0.sav");
+        var wrong = TestFixtures.ReadFixtureBytes("Pokemon Platinum.sav");
+        File.WriteAllBytes(path, original);
+        var legacyBytes = SaveSession.OpenFromBytes((byte[])original.Clone(), "emerald.sav").SerializeForExport();
+        var legacy = _backupService.CreateBackupFromBytes("emerald.sav", legacyBytes);
+        File.Delete(legacy.BackupFilePath + ".meta");
+        Assert.Throws<InvalidOperationException>(() => _backupService.RestoreBackup(legacy.BackupFilePath, path));
+
+        var incompatible = _backupService.CreateBackupFromBytes("emerald.sav", wrong);
+        Assert.Throws<InvalidDataException>(() => _backupService.RestoreBackup(
+            incompatible.BackupFilePath, path, confirmUnknownOrigin: true));
+
+        var tampered = _backupService.CreateBackup(path);
+        File.WriteAllBytes(tampered.BackupFilePath, wrong);
+        Assert.Throws<InvalidDataException>(() => _backupService.RestoreBackup(tampered.BackupFilePath, path));
+        Assert.Equal(original, File.ReadAllBytes(path));
+
+        _backupService.RestoreBackup(legacy.BackupFilePath, path, confirmUnknownOrigin: true);
+        Assert.Equal(legacyBytes, File.ReadAllBytes(path));
+    }
+
     private static (bool IsParty, int Box, int Slot, PKM Pkm) FindFirstOccupiedSlot(SaveSession session)
     {
         for (var i = 0; i < session.PartyCount; i++)

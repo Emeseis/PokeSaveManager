@@ -13,6 +13,7 @@ public sealed class SaveSession
     public SaveFile SaveFile { get; }
     public string? FilePath { get; }
     public string FileName { get; }
+    internal string? SourceHash { get; private set; }
     public bool HasDirectFilePath => !string.IsNullOrWhiteSpace(FilePath);
     public bool IsDirty { get; private set; }
     public int Revision { get; private set; }
@@ -28,6 +29,7 @@ public sealed class SaveSession
         SaveFile = saveFile;
         FilePath = Path.GetFullPath(filePath);
         FileName = Path.GetFileName(FilePath);
+        SourceHash = SaveBackupService.GetFileHash(FilePath);
         _boxOccupiedCounts = CreateBoxOccupancyCache(saveFile.BoxCount);
     }
 
@@ -50,21 +52,18 @@ public sealed class SaveSession
 
     public static SaveSession OpenFromFile(string filePath)
     {
-        var result = SaveFileLoader.LoadFromFile(filePath);
-        if (!result.Success || result.SaveFile is null)
-        {
-            throw new InvalidOperationException(
-                result.ErrorMessage ?? $"Could not open save '{filePath}'.");
-        }
-
-        return new SaveSession(result.SaveFile, filePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        var fullPath = Path.GetFullPath(filePath);
+        return OpenFromBytes(File.ReadAllBytes(fullPath), Path.GetFileName(fullPath), fullPath);
     }
 
-    public static SaveSession OpenFromBytes(byte[] data, string fileName, string? filePath = null)
+    public static SaveSession OpenFromBytes(
+        byte[] data, string fileName, string? filePath = null, string? sourceHash = null)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
 
+        var hash = filePath is null ? null : sourceHash ?? SaveBackupService.HashBytes(data);
         var result = SaveFileLoader.Load(data, filePath ?? fileName);
         if (!result.Success || result.SaveFile is null)
         {
@@ -72,7 +71,12 @@ public sealed class SaveSession
                 result.ErrorMessage ?? $"Could not open save '{fileName}'.");
         }
 
-        return new SaveSession(result.SaveFile, fileName, filePath);
+        return new SaveSession(result.SaveFile, fileName, filePath) { SourceHash = hash };
+    }
+
+    public SaveSession CreateWorkingCopy()
+    {
+        return OpenFromBytes(SerializeForExport(), FileName, FilePath, SourceHash);
     }
 
     public PKM GetSlot(PokemonSlotRef slot) => slot.IsParty
@@ -403,6 +407,15 @@ public sealed class SaveSession
         Revision++;
     }
 
+    public string? GetSourceHash() => SourceHash;
+
+    public void MarkPersisted(string hash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(hash);
+        SourceHash = hash;
+        IsDirty = false;
+    }
+
     public void MarkClean() => IsDirty = false;
 
     public SaveWriteResult Save(SaveBackupService backupService, DateTimeOffset? timestampUtc = null)
@@ -413,8 +426,8 @@ public sealed class SaveSession
             throw new InvalidOperationException("Session has no direct disk path; export via SAF instead.");
         }
 
-        var result = backupService.SaveWithBackup(SaveFile, FilePath, timestampUtc);
-        IsDirty = false;
+        var result = backupService.SaveWithBackup(SaveFile, FilePath, SourceHash, timestampUtc);
+        MarkPersisted(result.ContentHash!);
         return result;
     }
 
