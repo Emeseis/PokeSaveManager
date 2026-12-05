@@ -175,6 +175,11 @@ public static class PkmDiffer
 
     private static void AddBattle(PKM b, PKM a, List<LegalizationChange> changes)
     {
+        if (b.PartyStatsPresent && a.PartyStatsPresent)
+        {
+            AddIntDiff(changes, LegalizationChangeCategory.Battle, "Current HP", b.Stat_HPCurrent, a.Stat_HPCurrent);
+            AddIntDiff(changes, LegalizationChangeCategory.Battle, "Status condition", b.Status_Condition, a.Status_Condition);
+        }
         AddMoveDiff(changes, "Move 1", b.Move1, a.Move1, b.Move1_PPUps, a.Move1_PPUps, b.Move1_PP, a.Move1_PP);
         AddMoveDiff(changes, "Move 2", b.Move2, a.Move2, b.Move2_PPUps, a.Move2_PPUps, b.Move2_PP, a.Move2_PP);
         AddMoveDiff(changes, "Move 3", b.Move3, a.Move3, b.Move3_PPUps, a.Move3_PPUps, b.Move3_PP, a.Move3_PP);

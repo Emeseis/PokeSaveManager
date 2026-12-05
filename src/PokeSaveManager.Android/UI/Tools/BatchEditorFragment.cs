@@ -855,23 +855,21 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
         host?.SetLoadingOverlay(true, "Backing up and applying batch edits...");
         try
         {
-            var (edited, result) = await Task.Run(() =>
-            {
-                var working = session.CreateWorkingCopy();
-                var applied = AppSessionHolder.BatchEditorService.Apply(
-                    working, dryRun with { SourceSessionRevision = working.Revision },
-                    new BatchApplyOptions(BackupService: AppSessionHolder.BackupService, CreatePreApplyBackup: true));
-                return (working, applied);
-            });
-            if (!ReferenceEquals(AppSessionHolder.CurrentSession, session) || session.Revision != dryRun.SourceSessionRevision)
+            var result = await Task.Run(() => AppSessionHolder.BatchEditorService.Apply(
+                session, dryRun, new BatchApplyOptions(AppSessionHolder.BackupService)));
+            if (!ReferenceEquals(AppSessionHolder.CurrentSession, session))
                 return;
 
-            if (result.Succeeded) AppSessionHolder.PublishEditedSession(edited);
+            if (result.Succeeded)
+            {
+                AppSessionHolder.PublishEditedSession(session);
+                host?.CheckpointDraft();
+            }
             if (!ReferenceEquals(View, view)) return;
 
             var message = result.Succeeded
                 ? $"Updated {result.AppliedCount} Pokémon. Use Save to write the changes."
-                : "The open save was kept. Check backup storage and run the preview again.";
+                : result.ErrorMessage ?? "The batch could not be applied.";
             var dialog = new AlertDialog.Builder(context)
                 .SetTitle(result.Succeeded ? "Batch Edit Applied" : "Batch Apply Failed")
                 .SetMessage(message)

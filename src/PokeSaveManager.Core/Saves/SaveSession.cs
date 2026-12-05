@@ -76,7 +76,16 @@ public sealed class SaveSession
 
     public SaveSession CreateWorkingCopy()
     {
-        return OpenFromBytes(SerializeForExport(), FileName, FilePath, SourceHash);
+        // PKHeX export can update checksums and mirror blocks in the source buffer.
+        var sourceBuffer = SaveFile.Data.ToArray();
+        try
+        {
+            return OpenFromBytes(SerializeForExport(), FileName, FilePath, SourceHash);
+        }
+        finally
+        {
+            sourceBuffer.AsSpan().CopyTo(SaveFile.Data);
+        }
     }
 
     public PKM GetSlot(PokemonSlotRef slot) => slot.IsParty
@@ -435,9 +444,11 @@ public sealed class SaveSession
         MarkDirty();
     }
 
-    internal byte[] GetSlotSnapshot(PokemonSlotRef slot)
+    internal byte[] GetSlotSnapshot(PokemonSlotRef slot) =>
+        GetSlotSnapshot(slot, GetSlot(slot));
+
+    internal static byte[] GetSlotSnapshot(PokemonSlotRef slot, PKM pokemon)
     {
-        var pokemon = GetSlot(slot);
         var bytes = new byte[slot.IsParty ? pokemon.SIZE_PARTY : pokemon.SIZE_STORED];
         if (slot.IsParty)
             pokemon.WriteDecryptedDataParty(bytes);

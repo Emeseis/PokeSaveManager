@@ -386,6 +386,7 @@ public sealed class BatchEditorService
         }
 
         var previews = new List<BatchSlotPreview>(matched.Count);
+        var slotBytes = new Dictionary<PokemonSlotRef, BatchSlotBytes>();
         var modifiedCount = 0;
         var unchangedCount = 0;
         var skippedCount = 0;
@@ -411,6 +412,8 @@ public sealed class BatchEditorService
             var appliedAny = false;
             var skippedAny = false;
             string? failedError = null;
+            var diff = LegalizationChanges.Empty;
+            var changed = false;
 
             try
             {
@@ -469,8 +472,33 @@ public sealed class BatchEditorService
                     }
                 }
 
-                candidate.ResetPartyStats();
-                candidate.RefreshChecksum();
+                if (failedError is null)
+                {
+                    if (candidate.Species == 0 || candidate.GetType() != save.PKMType)
+                        throw new InvalidOperationException("The rules produced an incompatible Pokémon.");
+
+                    if (slot.IsParty)
+                        UpdatePartyStats(original, candidate);
+                    candidate.RefreshChecksum();
+                    var before = SaveSession.GetSlotSnapshot(slot, original);
+                    var after = SaveSession.GetSlotSnapshot(slot, candidate);
+                    changed = !before.AsSpan().SequenceEqual(after);
+                    if (changed)
+                    {
+                        diff = PkmDiffer.Diff(original, candidate);
+                        if (diff.IsEmpty)
+                        {
+                            diff = new LegalizationChanges([
+                                new(LegalizationChangeCategory.Internal, "Stored Pokémon data", null, "Changed"),
+                            ]);
+                        }
+                        else if (hasScript)
+                        {
+                            notes.Add("Advanced scripts can change stored fields without individual labels.");
+                        }
+                        slotBytes.Add(slot, new BatchSlotBytes(before, after));
+                    }
+                }
             }
             catch (OperationCanceledException)
             {
@@ -479,17 +507,16 @@ public sealed class BatchEditorService
             }
             catch (Exception ex)
             {
-                failedError = ex.Message;
+                Trace.TraceError("Batch preview failed: {0}", ex);
+                failedError = "The rules could not be applied to this Pokémon.";
             }
-
-            var diff = failedError is null ? PkmDiffer.Diff(original, candidate) : LegalizationChanges.Empty;
             BatchSlotOutcome outcome;
             if (failedError is not null)
             {
                 outcome = BatchSlotOutcome.Failed;
                 failedCount++;
             }
-            else if (!diff.IsEmpty)
+            else if (changed)
             {
                 outcome = BatchSlotOutcome.Modified;
                 modifiedCount++;
@@ -550,7 +577,7 @@ public sealed class BatchEditorService
             WasCancelled: cancelled,
             ElapsedMs: sw.Elapsed.TotalMilliseconds,
             Previews: ordered,
-            ValidationErrors: []);
+            ValidationErrors: []) { Origin = new BatchDryRunOrigin(session, slotBytes) };
     }
 
     public BatchApplyResult Apply(
@@ -562,156 +589,86 @@ public sealed class BatchEditorService
         ArgumentNullException.ThrowIfNull(dryRun);
 
         if (dryRun.WasCancelled)
-        {
-            return new BatchApplyResult(
-                Succeeded: false,
-                RolledBack: false,
-                AppliedCount: 0,
-                TotalFieldChanges: 0,
-                BackupFilePath: null,
-                FailedAtSlot: null,
-                ErrorMessage: "Cannot apply a cancelled dry-run. Run Dry-Run Preview again.");
-        }
-
+            return ApplyFailure("Cannot apply a cancelled dry-run. Run Dry-Run Preview again.");
         if (dryRun.ValidationErrors.Count > 0)
+            return ApplyFailure(dryRun.ValidationErrors[0]);
+        if (dryRun.FailedCount > 0 || dryRun.Previews.Any(static p => p.Outcome == BatchSlotOutcome.Failed))
+            return ApplyFailure("The preview contains failed edits. Correct the rules and run it again.");
+        if (dryRun.Origin is not { } origin || !ReferenceEquals(origin.Session, session) ||
+            session.Revision != dryRun.SourceSessionRevision)
         {
-            return new BatchApplyResult(
-                Succeeded: false,
-                RolledBack: false,
-                AppliedCount: 0,
-                TotalFieldChanges: 0,
-                BackupFilePath: null,
-                FailedAtSlot: null,
-                ErrorMessage: dryRun.ValidationErrors[0]);
+            return ApplyFailure("The save changed since the dry-run. Run Dry-Run Preview again.");
         }
 
-        if (session.Revision != dryRun.SourceSessionRevision)
-        {
-            return new BatchApplyResult(
-                Succeeded: false,
-                RolledBack: false,
-                AppliedCount: 0,
-                TotalFieldChanges: 0,
-                BackupFilePath: null,
-                FailedAtSlot: null,
-                ErrorMessage: "Save state changed since dry-run. Run Dry-Run Preview again before applying.");
-        }
-
-        var modified = dryRun.Previews
-            .Where(static p => p.Outcome == BatchSlotOutcome.Modified)
-            .ToList();
-
+        var modified = dryRun.Previews.Where(static p => p.Outcome == BatchSlotOutcome.Modified).ToList();
         if (modified.Count == 0)
-        {
-            return new BatchApplyResult(
-                Succeeded: false,
-                RolledBack: false,
-                AppliedCount: 0,
-                TotalFieldChanges: 0,
-                BackupFilePath: null,
-                FailedAtSlot: null,
-                ErrorMessage: "No Pokémon would be modified by this batch edit.");
-        }
-
-        var expectedType = session.SaveFile.PKMType;
-        foreach (var item in modified)
-        {
-            if (item.AfterPokemon is null || item.AfterPokemon.Species == 0 || item.AfterPokemon.GetType() != expectedType)
-            {
-                return new BatchApplyResult(
-                    Succeeded: false,
-                    RolledBack: false,
-                    AppliedCount: 0,
-                    TotalFieldChanges: 0,
-                    BackupFilePath: null,
-                    FailedAtSlot: item.Slot,
-                    ErrorMessage: $"Incompatible Pokémon data prepared for {item.LocationLabel}.");
-            }
-        }
+            return ApplyFailure("No Pokémon would be modified by this batch edit.");
+        if (options?.BackupService is not { } backupService)
+            return ApplyFailure("Batch edits require a safety backup before applying.");
 
         string? backupPath = null;
-        var shouldBackup = options?.CreatePreApplyBackup ?? true;
-        if (shouldBackup && options?.BackupService is { } backupService)
+        PokemonSlotRef? writing = null;
+        try
         {
-            try
+            var seen = new HashSet<PokemonSlotRef>();
+            foreach (var item in modified)
             {
-                var preBatchBytes = session.SerializeForExport();
-                var backupEntry = backupService.CreateBackupFromBytes(
-                    session.FileName,
-                    preBatchBytes,
-                    options.BackupTimestampUtc);
-                backupPath = backupEntry.BackupFilePath;
+                if (!seen.Add(item.Slot) || !origin.ModifiedSlots.TryGetValue(item.Slot, out var snapshot) ||
+                    !session.GetSlotSnapshot(item.Slot).AsSpan().SequenceEqual(snapshot.Before) ||
+                    !SaveSession.GetSlotSnapshot(item.Slot, item.AfterPokemon).AsSpan().SequenceEqual(snapshot.After))
+                {
+                    return ApplyFailure($"The prepared data changed for {item.LocationLabel}. Run Dry-Run Preview again.");
+                }
             }
-            catch (Exception ex)
-            {
-                return new BatchApplyResult(
-                    Succeeded: false,
-                    RolledBack: false,
-                    AppliedCount: 0,
-                    TotalFieldChanges: 0,
-                    BackupFilePath: null,
-                    FailedAtSlot: null,
-                    ErrorMessage: $"Pre-apply safety backup failed: {ex.Message}");
-            }
-        }
+            if (seen.Count != origin.ModifiedSlots.Count)
+                return ApplyFailure("The prepared slot list changed. Run Dry-Run Preview again.");
 
-        var wasDirtyBefore = session.IsDirty;
-        var undoJournal = new List<(PokemonSlotRef Slot, PKM Original)>(modified.Count);
-        foreach (var item in modified)
-        {
-            undoJournal.Add((item.Slot, session.GetSlot(item.Slot).Clone()));
-        }
-
-        var writtenCount = 0;
-        for (var i = 0; i < modified.Count; i++)
-        {
-            var item = modified[i];
-            try
+            var working = session.CreateWorkingCopy();
+            backupPath = backupService.CreateBackupFromBytes(
+                session.FileName, working.SerializeForExport(), options.BackupTimestampUtc, session.FilePath).BackupFilePath;
+            for (var i = 0; i < modified.Count; i++)
             {
+                var item = modified[i];
+                writing = item.Slot;
                 OnBeforeWriteSlotForTest?.Invoke(item.Slot, i);
-                session.SetSlot(item.Slot, item.AfterPokemon.Clone(), EntityImportSettings.None);
-                writtenCount++;
+                working.SetSlot(item.Slot, item.AfterPokemon.Clone(), EntityImportSettings.None);
             }
-            catch (Exception ex)
-            {
-                for (var j = i; j >= 0; j--)
-                {
-                    try
-                    {
-                        var (rollbackSlot, originalClone) = undoJournal[j];
-                        session.SetSlot(rollbackSlot, originalClone.Clone(), EntityImportSettings.None);
-                    }
-                    catch
-                    {
-                        // Best-effort rollback of remaining slots.
-                    }
-                }
 
-                if (!wasDirtyBefore)
-                {
-                    session.MarkClean();
-                }
-
-                return new BatchApplyResult(
-                    Succeeded: false,
-                    RolledBack: true,
-                    AppliedCount: 0,
-                    TotalFieldChanges: 0,
-                    BackupFilePath: backupPath,
-                    FailedAtSlot: item.Slot,
-                    ErrorMessage: $"Failed at {item.LocationLabel}: {ex.Message}. All {writtenCount} prior change(s) were rolled back.");
-            }
+            if (session.Revision != dryRun.SourceSessionRevision)
+                return ApplyFailure("The save changed while the batch was being prepared.", backupPath);
+            session.PublishWorkingCopy(working);
+            return new BatchApplyResult(true, false, modified.Count, dryRun.TotalFieldChanges, backupPath, null, null);
         }
+        catch (Exception ex)
+        {
+            Trace.TraceError("Batch apply failed: {0}", ex);
+            var message = writing is { } slot
+                ? $"Could not apply the edit at {slot.DisplayLabel}. No batch changes were published."
+                : "Could not prepare the batch safety backup. No batch changes were published.";
+            return ApplyFailure(message, backupPath, writing);
+        }
+    }
 
-        session.MarkDirty();
-        return new BatchApplyResult(
-            Succeeded: true,
-            RolledBack: false,
-            AppliedCount: writtenCount,
-            TotalFieldChanges: dryRun.TotalFieldChanges,
-            BackupFilePath: backupPath,
-            FailedAtSlot: null,
-            ErrorMessage: null);
+    private static BatchApplyResult ApplyFailure(
+        string message, string? backupPath = null, PokemonSlotRef? failedAt = null) =>
+        new(false, failedAt is not null, 0, 0, backupPath, failedAt, message);
+
+    private static void UpdatePartyStats(PKM before, PKM after)
+    {
+        Span<int> oldEvs = stackalloc int[6];
+        Span<int> newEvs = stackalloc int[6];
+        before.GetEVs(oldEvs);
+        after.GetEVs(newEvs);
+        if (before.Species == after.Species && before.Form == after.Form &&
+            before.Nature == after.Nature && before.CurrentLevel == after.CurrentLevel &&
+            before.GetIVs() == after.GetIVs() && oldEvs.SequenceEqual(newEvs))
+            return;
+
+        var hp = after.Stat_HPCurrent;
+        var status = after.Status_Condition;
+        after.ResetPartyStats();
+        after.Stat_HPCurrent = Math.Clamp(hp, 0, after.Stat_HPMax);
+        after.Status_Condition = status;
     }
 
     [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026",

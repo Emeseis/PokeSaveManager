@@ -414,22 +414,6 @@ public static class TradeService
         }
     }
 
-    private static int CountOtherBattleReadyParty(SaveSession session, int excludedSlot)
-    {
-        var count = 0;
-        for (var i = 0; i < session.PartyCount; i++)
-        {
-            if (i == excludedSlot) continue;
-            var mon = session.GetPartySlot(i);
-            if (mon.Species > 0 && !mon.IsEgg)
-            {
-                count++;
-            }
-        }
-
-        return count;
-    }
-
     private static string DescribeItem(EntityContext ctx, GameVersion version, ushort itemId)
     {
         var items = GameInfo.Strings.GetItemStrings(ctx, version);

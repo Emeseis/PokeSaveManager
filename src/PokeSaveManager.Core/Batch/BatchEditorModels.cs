@@ -176,11 +176,18 @@ public sealed record BatchDryRunResult(
     bool WasCancelled,
     double ElapsedMs,
     IReadOnlyList<BatchSlotPreview> Previews,
-    IReadOnlyList<string> ValidationErrors);
+    IReadOnlyList<string> ValidationErrors)
+{
+    internal BatchDryRunOrigin? Origin { get; init; }
+}
+
+internal sealed record BatchDryRunOrigin(
+    SaveSession Session, IReadOnlyDictionary<PokemonSlotRef, BatchSlotBytes> ModifiedSlots);
+
+internal sealed record BatchSlotBytes(byte[] Before, byte[] After);
 
 public sealed record BatchApplyOptions(
-    SaveBackupService? BackupService = null,
-    bool CreatePreApplyBackup = true,
+    SaveBackupService BackupService,
     DateTimeOffset? BackupTimestampUtc = null);
 
 public sealed record BatchApplyResult(

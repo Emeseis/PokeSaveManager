@@ -192,7 +192,7 @@ public sealed class BatchEditorServiceTests : IDisposable
             Assert.Contains(preview.Changes.Changes, c => c.FieldLabel == "SID");
         }
 
-        var apply = _service.Apply(session, dryRun, new BatchApplyOptions(CreatePreApplyBackup: false));
+        var apply = _service.Apply(session, dryRun, new BatchApplyOptions(new SaveBackupService(_tempDir)));
         Assert.True(apply.Succeeded);
 
         var stored = session.GetPartySlot(0);
@@ -385,9 +385,9 @@ public sealed class BatchEditorServiceTests : IDisposable
         var validDry = await _service.DryRunAsync(session, request);
         Assert.True(validDry.ModifiedCount > 0);
         session.MarkDirty(); // increments Revision
-        var staleApply = _service.Apply(session, validDry, new BatchApplyOptions(CreatePreApplyBackup: false));
+        var staleApply = _service.Apply(session, validDry, new BatchApplyOptions(new SaveBackupService(_tempDir)));
         Assert.False(staleApply.Succeeded);
-        Assert.Contains("changed since dry-run", staleApply.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("changed since the dry-run", staleApply.ErrorMessage, StringComparison.OrdinalIgnoreCase);
 
         // 3. Backup failure aborts BEFORE mutating any slot
         var cleanSession = OpenFixture("POKEMON EMER_BPEE-0.sav");
@@ -400,11 +400,11 @@ public sealed class BatchEditorServiceTests : IDisposable
         var failedBackupApply = _service.Apply(
             cleanSession,
             cleanDry,
-            new BatchApplyOptions(BackupService: failingBackupService, CreatePreApplyBackup: true));
+            new BatchApplyOptions(BackupService: failingBackupService));
 
         Assert.False(failedBackupApply.Succeeded);
         Assert.False(failedBackupApply.RolledBack);
-        Assert.Contains("backup failed", failedBackupApply.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("safety backup", failedBackupApply.ErrorMessage, StringComparison.OrdinalIgnoreCase);
         Assert.False(cleanSession.IsDirty);
         Assert.Equal(cleanBytes, cleanSession.SerializeForExport());
     }
@@ -427,7 +427,7 @@ public sealed class BatchEditorServiceTests : IDisposable
         var result = _service.Apply(
             session,
             dryRun,
-            new BatchApplyOptions(BackupService: backupService, CreatePreApplyBackup: true));
+            new BatchApplyOptions(BackupService: backupService));
 
         Assert.True(result.Succeeded);
         Assert.False(result.RolledBack);
@@ -448,6 +448,10 @@ public sealed class BatchEditorServiceTests : IDisposable
 
         var origSlot0 = session.GetPartySlot(0).Data.ToArray();
         var origSlot1 = session.GetPartySlot(1).Data.ToArray();
+        var revision = session.Revision;
+        var originalBytes = session.SaveFile.Data.ToArray();
+        var originalSaveIdentity = session.SaveFile;
+        var boxCount = session.CountOccupiedInBox(0);
 
         var service = new BatchEditorService();
         var dryRun = await service.DryRunAsync(
@@ -466,7 +470,7 @@ public sealed class BatchEditorServiceTests : IDisposable
             }
         };
 
-        var result = service.Apply(session, dryRun, new BatchApplyOptions(CreatePreApplyBackup: false));
+        var result = service.Apply(session, dryRun, new BatchApplyOptions(new SaveBackupService(_tempDir)));
 
         Assert.False(result.Succeeded);
         Assert.True(result.RolledBack);
@@ -475,6 +479,37 @@ public sealed class BatchEditorServiceTests : IDisposable
         Assert.False(session.IsDirty);
         Assert.Equal(origSlot0, session.GetPartySlot(0).Data.ToArray());
         Assert.Equal(origSlot1, session.GetPartySlot(1).Data.ToArray());
+        Assert.Equal(revision, session.Revision);
+        Assert.Same(originalSaveIdentity, session.SaveFile);
+        Assert.Equal(originalBytes, session.SaveFile.Data.ToArray());
+        Assert.Equal(boxCount, session.CountOccupiedInBox(0));
+    }
+
+    [Fact]
+    public void Apply_RequiresOriginalSessionAndBackupAndPreservesPartyCondition()
+    {
+        var source = OpenFixture("POKEMON EMER_BPEE-0.sav");
+        var other = OpenFixture("POKEMON EMER_BPEE-0.sav");
+        var mon = source.GetPartySlot(0);
+        mon.Stat_HPCurrent = 1;
+        mon.Status_Condition = 8;
+        source.SetPartySlot(0, mon);
+        other.MarkDirty();
+        var request = new BatchEditRequest(
+            new BatchTargetSelection(BatchEditScope.Party),
+            new PokemonSearchCriteria(),
+            [new BatchRule(BatchOperationKind.SetLevel, IntValue: 21)]);
+        var preview = _service.DryRun(source, request);
+        var options = new BatchApplyOptions(new SaveBackupService(_tempDir));
+
+        Assert.False(_service.Apply(other, preview, options).Succeeded);
+        Assert.False(_service.Apply(source, preview).Succeeded);
+        Assert.False(_service.Apply(source, preview with { FailedCount = 1 }, options).Succeeded);
+        Assert.Empty(options.BackupService.ListBackups());
+
+        Assert.True(_service.Apply(source, preview, options).Succeeded);
+        Assert.Equal(1, source.GetPartySlot(0).Stat_HPCurrent);
+        Assert.Equal(8, source.GetPartySlot(0).Status_Condition);
     }
 
     [Fact]
