@@ -347,13 +347,20 @@ public sealed class MysteryGiftService
         int targetSlotIndex,
         bool alsoInjectGen4Pgt,
         bool markReceivedFlag,
-        out string message)
+        out string message,
+        bool allowReplace = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(card);
         EncounterService.EnsureMgdbInitialized();
 
-        var save = session.SaveFile;
+        if (!IsValidCard(card))
+        {
+            message = "The Wonder Card is empty or malformed.";
+            return false;
+        }
+        var working = session.CreateWorkingCopy();
+        var save = working.SaveFile;
         if (!MysteryUtil.IsCardCompatible(card, save, out var compatMessage))
         {
             message = string.IsNullOrWhiteSpace(compatMessage)
@@ -372,7 +379,19 @@ public sealed class MysteryGiftService
                     return false;
                 }
 
+                if (!allowReplace && !mb4.GetMysteryGiftPCD(targetSlotIndex).IsEmpty)
+                {
+                    message = "Confirm replacement of the occupied PCD slot first.";
+                    return false;
+                }
                 var clone = pcd.Clone();
+                var queueGift = alsoInjectGen4Pgt && clone.CanConvertToPGT;
+                var freePgt = queueGift ? FindFirstEmptyGen4PgtSlot(mb4) : -1;
+                if (queueGift && freePgt < 0)
+                {
+                    message = "The delivery queue is full. Free a PGT slot before importing this card.";
+                    return false;
+                }
                 mb4.SetMysteryGift(targetSlotIndex, clone);
                 sav4.IsMysteryGiftUnlocked = true;
 
@@ -381,22 +400,11 @@ public sealed class MysteryGiftService
                     mb4.SetMysteryGiftReceivedFlag(clone.CardID, true);
                 }
 
-                var pgtNote = string.Empty;
-                if (alsoInjectGen4Pgt && clone.CanConvertToPGT)
-                {
-                    var freePgt = FindFirstEmptyGen4PgtSlot(mb4);
-                    if (freePgt >= 0)
-                    {
-                        mb4.SetMysteryGift(freePgt, clone.Gift);
-                        pgtNote = $" + PGT #{freePgt + 1}";
-                    }
-                    else
-                    {
-                        pgtNote = " (all 8 PGT slots full)";
-                    }
-                }
-
-                session.MarkDirty();
+                if (queueGift)
+                    mb4.SetMysteryGift(freePgt, clone.Gift);
+                var pgtNote = queueGift ? $" + PGT #{freePgt + 1}" : string.Empty;
+                RefreshGen4Delivery(sav4, mb4);
+                session.PublishWorkingCopy(working);
                 message = $"Injected PCD into slot #{targetSlotIndex + 1}{pgtNote}.";
                 return true;
             }
@@ -409,9 +417,15 @@ public sealed class MysteryGiftService
                     return false;
                 }
 
+                if (!allowReplace && !mb4.GetMysteryGiftPGT(targetSlotIndex).IsEmpty)
+                {
+                    message = "Confirm replacement of the occupied PGT slot first.";
+                    return false;
+                }
                 mb4.SetMysteryGift(targetSlotIndex, pgt.Clone());
                 sav4.IsMysteryGiftUnlocked = true;
-                session.MarkDirty();
+                RefreshGen4Delivery(sav4, mb4);
+                session.PublishWorkingCopy(working);
                 message = $"Injected PGT into Deliveryman slot #{targetSlotIndex + 1}.";
                 return true;
             }
@@ -425,6 +439,11 @@ public sealed class MysteryGiftService
                 return false;
             }
 
+            if (!allowReplace && !sav5.Mystery.GetMysteryGift(targetSlotIndex).IsEmpty)
+            {
+                message = "Confirm replacement of the occupied PGF slot first.";
+                return false;
+            }
             var clone = pgf.Clone();
             sav5.Mystery.SetMysteryGift(targetSlotIndex, clone);
             if (markReceivedFlag && clone.CardID is > 0 && clone.CardID < sav5.Mystery.MysteryGiftReceivedFlagMax)
@@ -432,7 +451,7 @@ public sealed class MysteryGiftService
                 sav5.Mystery.SetMysteryGiftReceivedFlag(clone.CardID, true);
             }
 
-            session.MarkDirty();
+            session.PublishWorkingCopy(working);
             message = $"Injected PGF into slot #{targetSlotIndex + 1}.";
             return true;
         }
@@ -445,7 +464,8 @@ public sealed class MysteryGiftService
         SaveSession session,
         WonderCard3 card,
         bool isJapaneseCard,
-        out string message)
+        out string message,
+        bool allowReplace = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(card);
@@ -465,9 +485,24 @@ public sealed class MysteryGiftService
             return false;
         }
 
-        var copy = card.Data.ToArray();
-        var wc = new WonderCard3(copy);
-        wc.FixChecksum();
+        if (card.Data.Length != (isJapaneseCard ? WonderCard3.SIZE_JAP : WonderCard3.SIZE) ||
+            !IsValidGen3Card(card))
+        {
+            message = "The Gen 3 Wonder Card is empty or has an invalid checksum.";
+            return false;
+        }
+        var existing = sav3 switch
+        {
+            SAV3E e => e.LargeBlock.GetWonderCard(e.Japanese),
+            SAV3FRLG frlg => frlg.LargeBlock.GetWonderCard(frlg.Japanese),
+            _ => throw new InvalidOperationException("The save does not support Gen 3 Wonder Cards."),
+        };
+        if (!allowReplace && (existing.CardID != 0 || !string.IsNullOrWhiteSpace(existing.Title)))
+        {
+            message = "Confirm replacement of the stored Gen 3 Wonder Card first.";
+            return false;
+        }
+        var wc = new WonderCard3(card.Data.ToArray());
 
         if (sav3 is SAV3E sav3e)
         {
@@ -501,6 +536,7 @@ public sealed class MysteryGiftService
                     return false;
                 }
                 mb4.SetMysteryGift(slotIndex, new PCD());
+                RefreshGen4Delivery(sav4, mb4);
                 session.MarkDirty();
                 message = $"Cleared PCD #{slotIndex + 1}.";
                 return true;
@@ -512,6 +548,7 @@ public sealed class MysteryGiftService
                     return false;
                 }
                 mb4.SetMysteryGift(slotIndex, new PGT());
+                RefreshGen4Delivery(sav4, mb4);
                 session.MarkDirty();
                 message = $"Cleared PGT #{slotIndex + 1}.";
                 return true;
@@ -588,7 +625,8 @@ public sealed class MysteryGiftService
         }
 
         // Gen 3 Wonder Card (.wc3)
-        if (ext == ".wc3" || data.Length == WonderCard3.SIZE || data.Length == WonderCard3.SIZE_JAP)
+        var knownDsExtension = ext is ".pcd" or ".pgt" or ".pgf";
+        if (ext == ".wc3" || (!knownDsExtension && data.Length is WonderCard3.SIZE or WonderCard3.SIZE_JAP))
         {
             if (data.Length != WonderCard3.SIZE && data.Length != WonderCard3.SIZE_JAP)
             {
@@ -600,6 +638,8 @@ public sealed class MysteryGiftService
 
             var isJpn = data.Length == WonderCard3.SIZE_JAP;
             var wc3 = new WonderCard3(data.ToArray());
+            if (!IsValidGen3Card(wc3))
+                return InvalidImport(safeName, ext, "The Gen 3 Wonder Card is empty or has an invalid checksum.");
             var title = string.IsNullOrWhiteSpace(wc3.Title) ? $"Gen 3 Wonder Card #{wc3.CardID}" : wc3.Title.Trim();
             var subtitle = wc3.Subtitle?.Trim() ?? string.Empty;
             var summary = string.IsNullOrEmpty(subtitle)
@@ -654,6 +694,11 @@ public sealed class MysteryGiftService
         }
 
         var dmg = (DataMysteryGift)mg;
+        if (!IsValidCard(dmg) || (knownDsExtension && (ext, dmg) is not
+            ((".pcd", PCD) or (".pgt", PGT) or (".pgf", PGF))))
+        {
+            return InvalidImport(safeName, ext, "The Wonder Card is empty, malformed, or does not match its file extension.");
+        }
         var cardTitle = string.IsNullOrWhiteSpace(dmg.CardTitle) ? $"{dmg.Type} #{dmg.CardID}" : dmg.CardTitle.Trim();
         var descLines = MysteryUtil.GetDescription(dmg).Take(2);
         var cardSummary = string.Join(" • ", descLines);
@@ -744,6 +789,38 @@ public sealed class MysteryGiftService
         save is SAV4 sav4 && TryGetMysteryBlock4(sav4, out var mb4)
             ? FindFirstEmptyGen4PgtSlot(mb4)
             : -1;
+
+    private static bool IsValidGen3Card(WonderCard3 card) =>
+        (card.CardID != 0 || !string.IsNullOrWhiteSpace(card.Title)) && card.IsChecksumValid();
+
+    private static bool IsValidCard(DataMysteryGift card)
+    {
+        var hasValidTypeAndSize = card switch
+        {
+            PCD pcd => pcd.Data.Length == PCD.Size && Enum.IsDefined(pcd.GiftType),
+            PGT pgt => pgt.Data.Length == PGT.Size && Enum.IsDefined(pgt.GiftType),
+            PGF pgf => pgf.Data.Length == PGF.Size && pgf.CardType is >= 1 and <= 3,
+            _ => false,
+        };
+        return hasValidTypeAndSize && !card.IsEmpty &&
+            (!card.IsEntity || (card.Species > 0 && card.Species <= (card.Generation == 4 ? 493 : 649))) &&
+            (!card.IsItem || card.ItemID > 0);
+    }
+
+    private static void RefreshGen4Delivery(SAV4 save, MysteryBlock4 block)
+    {
+        var gifts = new DataMysteryGift[Gen4PgtSlotCount];
+        var cards = new DataMysteryGift[Gen4PcdSlotCount];
+        for (var i = 0; i < gifts.Length; i++)
+            gifts[i] = block.GetMysteryGiftPGT(i);
+        for (var i = 0; i < cards.Length; i++)
+            cards[i] = block.GetMysteryGiftPCD(i);
+
+        MysteryBlock4.UpdateSlotPGT(save is SAV4HGSS, gifts, cards);
+        for (var i = 0; i < gifts.Length; i++)
+            block.SetMysteryGift(i, (PGT)gifts[i]);
+        block.IsDeliveryManActive = gifts.Any(static gift => !gift.IsEmpty);
+    }
 
     private static int FindFirstEmptyGen4PgtSlot(MysteryBlock4 mb4)
     {

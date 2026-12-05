@@ -92,7 +92,9 @@ public sealed class MysteryGiftServiceTests
         var session = OpenFixtureInMemory("Pokemon Platinum.sav");
         var samplePcd = EncounterEvent.MGDB_G4.First(p => p.IsEntity && p.Species == (ushort)Species.Manaphy);
 
-        var ok = _service.InjectCard(session, samplePcd, targetSlotIndex: 0, alsoInjectGen4Pgt: true, markReceivedFlag: true, out var msg);
+        var queued = _service.FindFirstEmptyGen4PgtSlot(session.SaveFile);
+        var ok = _service.InjectCard(session, samplePcd, targetSlotIndex: 2,
+            alsoInjectGen4Pgt: true, markReceivedFlag: true, out var msg, allowReplace: true);
         Assert.True(ok, msg);
         Assert.True(session.IsDirty);
         Assert.True(((SAV4)session.SaveFile).IsMysteryGiftUnlocked);
@@ -102,15 +104,18 @@ public sealed class MysteryGiftServiceTests
         Assert.True(reloaded.SaveFile.ChecksumsValid);
 
         var slots = _service.GetSaveCardSlots(reloaded.SaveFile);
-        var pcd0 = slots.First(s => s.Kind == SaveCardSlotKind.Gen4Pcd && s.SlotIndex == 0);
+        var block = ((SAV4)reloaded.SaveFile).Mystery;
+        Assert.True(block.IsDeliveryManActive);
+        Assert.Equal(3, block.GetMysteryGiftPGT(queued).Slot);
+        var pcd0 = slots.First(s => s.Kind == SaveCardSlotKind.Gen4Pcd && s.SlotIndex == 2);
         Assert.False(pcd0.IsEmpty);
         Assert.Equal((ushort)Species.Manaphy, pcd0.Species);
 
         // Clear slot 0 and verify
-        var cleared = _service.ClearSaveCardSlot(reloaded, SaveCardSlotKind.Gen4Pcd, 0, out var clearMsg);
+        var cleared = _service.ClearSaveCardSlot(reloaded, SaveCardSlotKind.Gen4Pcd, 2, out var clearMsg);
         Assert.True(cleared, clearMsg);
         var afterClear = _service.GetSaveCardSlots(reloaded.SaveFile)
-            .First(s => s.Kind == SaveCardSlotKind.Gen4Pcd && s.SlotIndex == 0);
+            .First(s => s.Kind == SaveCardSlotKind.Gen4Pcd && s.SlotIndex == 2);
         Assert.True(afterClear.IsEmpty);
     }
 
@@ -164,7 +169,8 @@ public sealed class MysteryGiftServiceTests
         Assert.True(parsed.IsCompatibleWithOpenSave);
         Assert.NotNull(parsed.Gen3Card);
 
-        var injected = _service.InjectGen3WonderCard(emerald, parsed.Gen3Card!, parsed.IsGen3Japanese, out var msg);
+        var injected = _service.InjectGen3WonderCard(
+            emerald, parsed.Gen3Card!, parsed.IsGen3Japanese, out var msg, allowReplace: true);
         Assert.True(injected, msg);
 
         var reloaded = SaveSession.OpenFromBytes(emerald.SerializeForExport(), "emerald_wc3.sav");
@@ -190,6 +196,26 @@ public sealed class MysteryGiftServiceTests
 
         var red = OpenFixtureInMemory("POKEMON RED-0.sav");
         Assert.Equal(SaveWonderCardMode.Unsupported, _service.GetCapabilities(red.SaveFile).Mode);
+    }
+
+    [Fact]
+    public void Injection_RejectsEmptyCardsAndFullQueueWithoutMutatingTheSave()
+    {
+        var white = OpenFixtureInMemory("Test-Save-White-2.sav");
+        var oldWhite = white.SerializeForExport();
+        Assert.NotNull(_service.ParseExternalFile(new byte[PGF.Size], "empty.pgf", white.SaveFile).ErrorMessage);
+        Assert.False(_service.InjectCard(white, new PGF(), 0, false, false, out _, allowReplace: true));
+        Assert.Equal(oldWhite, white.SerializeForExport());
+
+        var platinum = OpenFixtureInMemory("Pokemon Platinum.sav");
+        var block = ((SAV4)platinum.SaveFile).Mystery;
+        var card = EncounterEvent.MGDB_G4.First(p => p.IsEntity && p.CanConvertToPGT);
+        for (var i = 0; i < MysteryGiftService.Gen4PgtSlotCount; i++)
+            block.SetMysteryGift(i, card.Gift.Clone());
+        var oldPlatinum = platinum.SerializeForExport();
+        Assert.False(_service.InjectCard(platinum, card, 2, true, true, out var error, allowReplace: true));
+        Assert.Contains("queue is full", error);
+        Assert.Equal(oldPlatinum, platinum.SerializeForExport());
     }
 
     [Fact]

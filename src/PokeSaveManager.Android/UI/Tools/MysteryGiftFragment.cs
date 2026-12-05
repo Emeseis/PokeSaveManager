@@ -4,6 +4,7 @@ using Android.Views;
 using Android.Widget;
 using AndroidX.RecyclerView.Widget;
 using PKHeX.Core;
+using PokeSaveManager.Core.Saves;
 using PokeSaveManager.Android.Infrastructure;
 using PokeSaveManager.Android.UI.Editor;
 using PokeSaveManager.Core.Editing;
@@ -609,17 +610,14 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
             {
                 if (parsed.Gen3Card is not null)
                 {
-                    var ok = AppSessionHolder.MysteryGiftService.InjectGen3WonderCard(
-                        session,
-                        parsed.Gen3Card,
-                        parsed.IsGen3Japanese,
-                        out var msg);
-                    Toast.MakeText(Context, msg, ToastLength.Short)?.Show();
-                    if (ok)
+                    var occupied = AppSessionHolder.MysteryGiftService.GetSaveCardSlots(session.SaveFile)
+                        .Any(static slot => slot.Kind == SaveCardSlotKind.Gen3WonderCard && !slot.IsEmpty);
+                    ConfirmCardInjection(session, occupied, allowReplace =>
                     {
-                        AppSessionHolder.NotifySessionStateChanged();
-                        if (_showingSaveCards) RefreshSaveCards();
-                    }
+                        var ok = AppSessionHolder.MysteryGiftService.InjectGen3WonderCard(
+                            session, parsed.Gen3Card, parsed.IsGen3Japanese, out var message, allowReplace);
+                        ShowInjectionResult(ok, message);
+                    });
                 }
                 else if (parsed.Gift is not null)
                 {
@@ -676,24 +674,13 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
                 }
 
                 var chosen = matchingSlots[args.Which];
-                var alsoPgt = card is PCD;
-                var ok = AppSessionHolder.MysteryGiftService.InjectCard(
-                    session,
-                    card,
-                    chosen.SlotIndex,
-                    alsoInjectGen4Pgt: alsoPgt,
-                    markReceivedFlag: true,
-                    out var msg);
-
-                Toast.MakeText(Context, msg, ToastLength.Short)?.Show();
-                if (ok)
+                ConfirmCardInjection(session, !chosen.IsEmpty, allowReplace =>
                 {
-                    AppSessionHolder.NotifySessionStateChanged();
-                    if (_showingSaveCards)
-                    {
-                        RefreshSaveCards();
-                    }
-                }
+                    var ok = AppSessionHolder.MysteryGiftService.InjectCard(
+                        session, card, chosen.SlotIndex, alsoInjectGen4Pgt: card is PCD,
+                        markReceivedFlag: true, out var message, allowReplace);
+                    ShowInjectionResult(ok, message);
+                });
             })
             .SetNegativeButton("Cancel", (_, _) => { })
             .Show();
@@ -702,6 +689,41 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
         {
             UiHelpers.AttachGamepadDialogHandlers(dialog);
         }
+    }
+
+    private void ConfirmCardInjection(SaveSession session, bool occupied, Action<bool> inject)
+    {
+        if (Context is not { } context)
+            return;
+        var revision = session.Revision;
+        void Apply()
+        {
+            if (!ReferenceEquals(AppSessionHolder.CurrentSession, session) || session.Revision != revision ||
+                AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade)
+            {
+                Toast.MakeText(context, "The save changed. Choose the card slot again.", ToastLength.Short)?.Show();
+                return;
+            }
+            inject(occupied);
+        }
+
+        if (occupied)
+            UiHelpers.ShowConfirmationDialog(context, "Replace Wonder Card?",
+                "This slot already contains a Wonder Card.", "Replace", "Cancel", Apply);
+        else
+            Apply();
+    }
+
+    private void ShowInjectionResult(bool applied, string message)
+    {
+        if (Context is { } context)
+            Toast.MakeText(context, message, ToastLength.Short)?.Show();
+        if (!applied)
+            return;
+        AppSessionHolder.NotifySessionStateChanged();
+        (Activity as MainActivity)?.CheckpointDraft();
+        if (_showingSaveCards)
+            RefreshSaveCards();
     }
 
     private void OpenGeneratedPreviewForEvent(MysteryEventEntry entry)
