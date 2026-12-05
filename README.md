@@ -103,6 +103,9 @@ The deploy script automatically:
 3. Installs or updates `com.rgds.pokesavemanager` via `adb install -r`.
 4. Grants `MANAGE_EXTERNAL_STORAGE` via `appops`.
 5. Launches `MainActivity` on the RGDS upper screen (`displayId=2`, falling back to default display if unavailable).
+6. Hands off from the resident GammaOS Nano overlay when it is running, then checks that the app has focus on the target display and Nano has released input.
+
+If Nano is still in its initial boot menu, open PokéSaveManager from **Game > Applications** and select **Run on Primary Screen** in its options.
 
 Optional parameters:
 - `-Configuration Debug` — build/deploy Debug instead of Release.
