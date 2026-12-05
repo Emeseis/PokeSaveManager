@@ -507,35 +507,36 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         }
 
         var host = Activity as MainActivity;
-        var saved = false;
         AppSessionHolder.IsBusyMutatingSession = true;
         try
         {
-            if (!AppSessionHolder.BankService.CommitWithdraw(
-                    preview, session, AppSessionHolder.CurrentBoxIndex, removeFromBank: false, out var dest, out var error))
-            {
-                Toast.MakeText(context, error, ToastLength.Long)?.Show();
-                return;
-            }
+            var box = AppSessionHolder.CurrentBoxIndex;
+            string message;
             if (removeFromBank)
             {
                 host?.SetLoadingOverlay(true, "Saving withdrawal...");
-                await Task.Run(() => session.Save(AppSessionHolder.BackupService));
-                saved = true;
-                host?.CheckpointDraft();
-                await Task.Run(() => AppSessionHolder.BankService.Delete(preview.EntryId));
+                var move = await Task.Run(() => AppSessionHolder.BankService.MoveAndSave(
+                    preview, session, box, AppSessionHolder.BackupService));
+                message = move.EntryRemoved ? $"Moved to {move.Destination.DisplayLabel}."
+                    : "The save was written. Bank cleanup is pending.";
                 _selectedEntry = null;
                 if (View is not null) _ = ReloadBankAsync();
             }
+            else
+            {
+                var destination = AppSessionHolder.BankService.CopyToBox(preview, session, box);
+                message = $"Copied to {destination.DisplayLabel}.";
+            }
+
+            host?.CheckpointDraft();
             if (host?.IsDestroyed != true)
-                Toast.MakeText(context, $"Placed in {dest.DisplayLabel}.", ToastLength.Short)?.Show();
+                Toast.MakeText(context, message, ToastLength.Short)?.Show();
         }
         catch (Exception ex)
         {
             Log.Error(LogTag, $"Bank withdrawal failed ({ex.GetType().Name}).");
             if (host?.IsDestroyed != true)
-                Toast.MakeText(context, saved ? "The save was written. The Bank entry could not be removed."
-                    : "The withdrawal could not finish. The Bank entry was kept.", ToastLength.Long)?.Show();
+                Toast.MakeText(context, "The withdrawal could not finish. Check the save and Bank before retrying.", ToastLength.Long)?.Show();
         }
         finally
         {

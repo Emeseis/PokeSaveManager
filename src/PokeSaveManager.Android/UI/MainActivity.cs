@@ -146,6 +146,17 @@ public sealed class MainActivity : AppCompatActivity
             }
             var snapshot = await Task.Run(PkhexRuntimeInfo.EnsureInitialized, _lifetime.Token);
             if (!CanUpdateUi) return;
+            try
+            {
+                var pending = await Task.Run(AppSessionHolder.BankService.RecoverPendingWithdrawals);
+                if (pending > 0) Log.Warn(LogTag, $"Bank withdrawals awaiting recovery: {pending}");
+                Log.Info(LogTag, $"Bank SQLite={PokeSaveManager.Core.Bank.PokemonBankService.GetNativeSqliteVersion()}");
+            }
+            catch (Exception ex)
+            {
+                Log.Error(LogTag, $"Bank startup check failed: {ex}");
+            }
+            if (!CanUpdateUi) return;
             Log.Info(LogTag, $"Ready | PKHeX={snapshot.PkhexVersion} | Arch={snapshot.ProcessArchitecture} | ElapsedMs={snapshot.ElapsedMilliseconds}");
         }
         catch (OperationCanceledException)

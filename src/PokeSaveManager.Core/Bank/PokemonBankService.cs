@@ -13,7 +13,7 @@ using PokeSaveManager.Core.Sprites;
 
 namespace PokeSaveManager.Core.Bank;
 
-public sealed class PokemonBankService
+public sealed partial class PokemonBankService
 {
     public const string DefaultRgdsDatabasePath = "/storage/emulated/0/PokeSaveManager/bank.db";
     public const string DefaultTag = "General";
@@ -23,7 +23,23 @@ public sealed class PokemonBankService
     private bool _initialized;
     private readonly object _initLock = new();
 
+    private static readonly Lazy<bool> NativeProvider = new(() =>
+    {
+        SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_e_sqlite3());
+        return true;
+    });
+
     public string DatabasePath => _databasePath;
+
+    public static string GetNativeSqliteVersion()
+    {
+        _ = NativeProvider.Value;
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT sqlite_version();";
+        return (string?)command.ExecuteScalar() ?? "unknown";
+    }
 
     public PokemonBankService(string? databasePath = null)
     {
@@ -83,6 +99,13 @@ public sealed class PokemonBankService
                     data_sha256 TEXT    NOT NULL,
                     pkm_blob    BLOB    NOT NULL,
                     added_utc   TEXT    NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS pending_withdrawals (
+                    entry_id   INTEGER PRIMARY KEY,
+                    entry_hash TEXT NOT NULL,
+                    target     TEXT NOT NULL,
+                    before_hash TEXT NOT NULL,
+                    after_hash  TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_bank_species ON bank_entries(species);
                 CREATE INDEX IF NOT EXISTS idx_bank_tag     ON bank_entries(box_tag);
@@ -306,7 +329,7 @@ public sealed class PokemonBankService
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT id, species, form, gender, level, is_shiny, is_egg, generation,
-                   pkm_ext, nickname, ot_name, source_save, box_tag, added_utc, pkm_blob
+                   pkm_ext, nickname, ot_name, source_save, box_tag, added_utc, pkm_blob, data_sha256
             FROM bank_entries
             WHERE id = $id;
             """;
@@ -363,7 +386,7 @@ public sealed class PokemonBankService
             SpritePath: SpritePaths.GetPokemonSprite(pkm),
             AddedUtc: addedUtc);
 
-        return new BankEntryDetail(summary, pkm);
+        return new BankEntryDetail(summary, pkm) { DataHash = reader.GetString(15) };
     }
 
     public IReadOnlyList<BankEntryDetail> QueryDetails(
@@ -482,9 +505,13 @@ public sealed class PokemonBankService
         EnsureInitialized();
         using var conn = OpenConnection();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM bank_entries WHERE id = $id;";
+        cmd.CommandText = """
+            DELETE FROM bank_entries WHERE id = $id
+                AND NOT EXISTS (SELECT 1 FROM pending_withdrawals WHERE entry_id = $id);
+            """;
         cmd.Parameters.AddWithValue("$id", id);
-        cmd.ExecuteNonQuery();
+        if (cmd.ExecuteNonQuery() == 0 && ReadEntryHash(conn, id) is not null)
+            throw new InvalidOperationException("This Bank entry has a pending withdrawal.");
     }
 
     public BankWithdrawPreview PreviewWithdraw(long id, SaveSession targetSession)
@@ -572,47 +599,13 @@ public sealed class PokemonBankService
             LegalityStatus: status,
             LegalityIssues: issues,
             CanWithdraw: true,
-            ErrorMessage: null);
+            ErrorMessage: null)
+        {
+            Origin = new BankWithdrawOrigin(targetSession, targetSession.Revision, detail.DataHash!, SerializeStored(clone)),
+        };
     }
 
-    public bool CommitWithdraw(
-        BankWithdrawPreview preview,
-        SaveSession targetSession,
-        int preferredBox,
-        bool removeFromBank,
-        out PokemonSlotRef destination,
-        [NotNullWhen(false)] out string? error)
-    {
-        ArgumentNullException.ThrowIfNull(preview);
-        ArgumentNullException.ThrowIfNull(targetSession);
-        destination = default;
-        error = null;
 
-        if (!preview.CanWithdraw || preview.ConvertedPokemon is null)
-        {
-            error = preview.ErrorMessage ?? "Cannot withdraw this Pokémon.";
-            return false;
-        }
-
-        if (!targetSession.TryFindFirstEmptyBoxSlot(preferredBox, out destination))
-        {
-            error = "All Boxes in the open save are full.";
-            return false;
-        }
-
-        targetSession.SetBoxSlot(
-            destination.BoxIndex,
-            destination.SlotIndex,
-            preview.ConvertedPokemon.Clone(),
-            EntityImportSettings.None);
-
-        if (removeFromBank)
-        {
-            Delete(preview.EntryId);
-        }
-
-        return true;
-    }
 
     public int ExportBackupJson(string filePath)
     {
@@ -705,6 +698,7 @@ public sealed class PokemonBankService
 
     private SqliteConnection OpenConnection()
     {
+        _ = NativeProvider.Value;
         var conn = new SqliteConnection(_connectionString);
         conn.Open();
         return conn;

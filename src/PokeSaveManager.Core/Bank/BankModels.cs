@@ -39,7 +39,10 @@ public sealed record BankEntrySummary(
 
 public sealed record BankEntryDetail(
     BankEntrySummary Summary,
-    PKM Pokemon);
+    PKM Pokemon)
+{
+    internal string? DataHash { get; init; }
+}
 
 public sealed record BankTagCount(
     string Tag,
@@ -58,4 +61,12 @@ public sealed record BankWithdrawPreview(
     LegalityStatus LegalityStatus,
     IReadOnlyList<string> LegalityIssues,
     bool CanWithdraw,
-    string? ErrorMessage);
+    string? ErrorMessage)
+{
+    internal BankWithdrawOrigin? Origin { get; init; }
+}
+
+internal sealed record BankWithdrawOrigin(
+    PokeSaveManager.Core.Saves.SaveSession Session, int Revision, string EntryHash, byte[] PreparedPokemon);
+
+public sealed record BankMoveResult(PokeSaveManager.Core.Editing.PokemonSlotRef Destination, bool EntryRemoved);
