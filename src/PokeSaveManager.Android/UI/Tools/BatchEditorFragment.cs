@@ -512,9 +512,7 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
             case BatchOperationKind.SetStatIv:
             {
                 var maxIv = save.Generation <= 2 ? PokemonEditorModel.MaxDvGen12 : PokemonEditorModel.MaxIvGen3To5;
-                var stats = PokemonEditorModel.StatDisplayNames
-                    .Select((n, i) => new PickerOption(i, n))
-                    .ToList();
+                var stats = BatchEditorService.GetStatOptions(save, ivs: true);
                 SearchablePickerDialog.ShowSimpleList(Context, "Select Stat", stats, existingRule?.StatIndex ?? 1, statOpt =>
                 {
                     GamepadStepperDialog.Show(
@@ -535,9 +533,7 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
             {
                 var isGen12 = save.Generation <= 2;
                 var maxEv = isGen12 ? PokemonEditorModel.MaxStatExpGen12 : PokemonEditorModel.MaxEvPerStatGen3To5;
-                var stats = PokemonEditorModel.StatDisplayNames
-                    .Select((n, i) => new PickerOption(i, n))
-                    .ToList();
+                var stats = BatchEditorService.GetStatOptions(save, ivs: false);
                 SearchablePickerDialog.ShowSimpleList(Context, "Select Stat", stats, existingRule?.StatIndex ?? 1, statOpt =>
                 {
                     GamepadStepperDialog.Show(

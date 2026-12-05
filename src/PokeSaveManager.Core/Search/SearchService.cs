@@ -401,26 +401,14 @@ public sealed class SearchService
         if (criteria.MinIvSpd is { } mSpd && spd < mSpd) return false;
         if (criteria.MinIvSpe is { } mSpe && spe < mSpe) return false;
 
-        if (criteria.MinIvTotal is { } minTotal && hp + atk + def + spa + spd + spe < minTotal)
+        if (criteria.MinIvTotal is { } minTotal && PokemonStatValues.IvTotal(pokemon) < minTotal)
         {
             return false;
         }
 
-        if (criteria.MinPerfectIvCount is { } minPerfect and > 0)
-        {
-            var maxIv = pokemon.MaxIV;
-            var perfect = 0;
-            if (hp >= maxIv) perfect++;
-            if (atk >= maxIv) perfect++;
-            if (def >= maxIv) perfect++;
-            if (spa >= maxIv) perfect++;
-            if (spd >= maxIv) perfect++;
-            if (spe >= maxIv) perfect++;
-            if (perfect < minPerfect)
-            {
-                return false;
-            }
-        }
+        if (criteria.MinPerfectIvCount is { } minPerfect &&
+            PokemonStatValues.PerfectIvCount(pokemon) < minPerfect)
+            return false;
 
         return true;
     }
@@ -483,14 +471,8 @@ public sealed class SearchService
         }
 
         var maxIv = pokemon.MaxIV;
-        var ivTotal = pokemon.IV_HP + pokemon.IV_ATK + pokemon.IV_DEF + pokemon.IV_SPA + pokemon.IV_SPD + pokemon.IV_SPE;
-        var perfectCount = 0;
-        if (pokemon.IV_HP >= maxIv) perfectCount++;
-        if (pokemon.IV_ATK >= maxIv) perfectCount++;
-        if (pokemon.IV_DEF >= maxIv) perfectCount++;
-        if (pokemon.IV_SPA >= maxIv) perfectCount++;
-        if (pokemon.IV_SPD >= maxIv) perfectCount++;
-        if (pokemon.IV_SPE >= maxIv) perfectCount++;
+        var ivTotal = PokemonStatValues.IvTotal(pokemon);
+        var perfectCount = PokemonStatValues.PerfectIvCount(pokemon);
 
         return new PokemonSearchResult(
             Source: source,

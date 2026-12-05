@@ -209,9 +209,9 @@ public sealed class BatchEditorService
             BatchOperationKind.SetPokerus => $"Set Pokérus → {FormatPokerusMode((BatchPokerusMode)rule.IntValue)}",
             BatchOperationKind.SetShiny => rule.BoolValue ? "Set Shiny → ★ Shiny" : "Set Shiny → Non-Shiny",
             BatchOperationKind.MaximizeIvs => save is { Generation: <= 2 } ? "Maximize All DVs (15)" : "Maximize All IVs (31)",
-            BatchOperationKind.SetStatIv => $"Set {GetStatName(rule.StatIndex)} {(save is { Generation: <= 2 } ? "DV" : "IV")} → {rule.IntValue}",
+            BatchOperationKind.SetStatIv => $"Set {GetStatName(rule.StatIndex, save)} {(save is { Generation: <= 2 } ? "DV" : "IV")} → {rule.IntValue}",
             BatchOperationKind.ClearEvs => save is { Generation: <= 2 } ? "Clear All Stat EXP (0)" : "Clear All EVs (0)",
-            BatchOperationKind.SetStatEv => $"Set {GetStatName(rule.StatIndex)} {(save is { Generation: <= 2 } ? "Stat EXP" : "EV")} → {rule.IntValue}",
+            BatchOperationKind.SetStatEv => $"Set {GetStatName(rule.StatIndex, save)} {(save is { Generation: <= 2 } ? "Stat EXP" : "EV")} → {rule.IntValue}",
             BatchOperationKind.ApplyEvPreset => $"EV Spread → {FormatEvPreset((BatchEvSpreadPreset)rule.IntValue)}",
             BatchOperationKind.ClearHeldItem => "Clear Held Item",
             BatchOperationKind.SetHeldItem => $"Set Held Item → {rule.ValueDisplayLabel ?? FormatItem(rule.IntValue, save)}",
@@ -975,7 +975,7 @@ public sealed class BatchEditorService
                 }
 
                 var clamped = Math.Clamp(rule.IntValue, 0, pk.MaxIV);
-                switch (rule.StatIndex)
+                switch (PokemonStatValues.EditableIndex(pk, rule.StatIndex))
                 {
                     case 0: pk.IV_HP = clamped; break;
                     case 1: pk.IV_ATK = clamped; break;
@@ -1019,7 +1019,7 @@ public sealed class BatchEditorService
                     clamped = Math.Clamp(rule.IntValue, 0, Math.Min(PokemonEditorModel.MaxEvPerStatGen3To5, remaining));
                 }
 
-                switch (rule.StatIndex)
+                switch (PokemonStatValues.EditableIndex(pk, rule.StatIndex))
                 {
                     case 0: pk.EV_HP = clamped; break;
                     case 1: pk.EV_ATK = clamped; break;
@@ -1254,7 +1254,19 @@ public sealed class BatchEditorService
         _ => 0,
     };
 
-    private static string GetStatName(int statIndex) =>
+    private static string GetStatName(int statIndex, SaveFile? save) =>
+        save is { Generation: <= 2 } && statIndex is 3 or 4 ? "Special" : GetDisplayStatName(statIndex);
+
+    public static IReadOnlyList<PickerOption> GetStatOptions(SaveFile save, bool ivs)
+    {
+        var classic = save.Generation <= 2;
+        return StatNames.Select((name, index) => new PickerOption(index,
+                classic && index == 3 ? "Special" : name))
+            .Where(option => !classic || (option.Id != 4 && (!ivs || option.Id != 0)))
+            .ToArray();
+    }
+
+    private static string GetDisplayStatName(int statIndex) =>
         (uint)statIndex < (uint)StatNames.Length ? StatNames[statIndex] : $"Stat {statIndex}";
 
     private static string GetSpeciesName(ushort species)

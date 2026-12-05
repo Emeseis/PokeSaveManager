@@ -363,6 +363,9 @@ public sealed class PokemonEditorModel
 
     public void SetIvOrDv(int displayIndex, int value)
     {
+        if (IsGen12 && displayIndex == 0)
+            return;
+        displayIndex = PokemonStatValues.EditableIndex(Pokemon, displayIndex);
         var max = IsGen12 ? MaxDvGen12 : MaxIvGen3To5;
         var clamped = Math.Clamp(value, 0, max);
 
@@ -393,6 +396,7 @@ public sealed class PokemonEditorModel
 
     public void SetEvOrStatExp(int displayIndex, int value)
     {
+        displayIndex = PokemonStatValues.EditableIndex(Pokemon, displayIndex);
         int clamped;
         if (IsGen12)
         {
@@ -453,11 +457,9 @@ public sealed class PokemonEditorModel
         FinalizeMutation();
     }
 
-    public int GetIvTotal() =>
-        Pokemon.IV_HP + Pokemon.IV_ATK + Pokemon.IV_DEF + Pokemon.IV_SPA + Pokemon.IV_SPD + Pokemon.IV_SPE;
+    public int GetIvTotal() => PokemonStatValues.IvTotal(Pokemon);
 
-    public int GetEvTotal() =>
-        Pokemon.EV_HP + Pokemon.EV_ATK + Pokemon.EV_DEF + Pokemon.EV_SPA + Pokemon.EV_SPD + Pokemon.EV_SPE;
+    public int GetEvTotal() => PokemonStatValues.EffortTotal(Pokemon);
 
     public string GetHiddenPowerDisplay()
     {

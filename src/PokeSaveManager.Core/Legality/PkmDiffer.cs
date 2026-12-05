@@ -258,20 +258,23 @@ public static class PkmDiffer
     {
         AddIntDiff(changes, LegalizationChangeCategory.Stats, "Level", b.CurrentLevel, a.CurrentLevel);
 
-        var ivUnit = b is GBPKM || a is GBPKM ? "DV" : "IV";
+        var classic = b is GBPKM && a is GBPKM;
+        var ivUnit = classic ? "DV" : "IV";
         AddIntDiff(changes, LegalizationChangeCategory.Stats, $"HP {ivUnit}", b.IV_HP, a.IV_HP);
         AddIntDiff(changes, LegalizationChangeCategory.Stats, $"Atk {ivUnit}", b.IV_ATK, a.IV_ATK);
         AddIntDiff(changes, LegalizationChangeCategory.Stats, $"Def {ivUnit}", b.IV_DEF, a.IV_DEF);
-        AddIntDiff(changes, LegalizationChangeCategory.Stats, $"SpA {ivUnit}", b.IV_SPA, a.IV_SPA);
-        AddIntDiff(changes, LegalizationChangeCategory.Stats, $"SpD {ivUnit}", b.IV_SPD, a.IV_SPD);
+        AddIntDiff(changes, LegalizationChangeCategory.Stats, classic ? "Special DV" : "SpA IV", b.IV_SPA, a.IV_SPA);
+        if (!classic)
+            AddIntDiff(changes, LegalizationChangeCategory.Stats, "SpD IV", b.IV_SPD, a.IV_SPD);
         AddIntDiff(changes, LegalizationChangeCategory.Stats, $"Spe {ivUnit}", b.IV_SPE, a.IV_SPE);
 
         var evUnit = b is GBPKM || a is GBPKM ? "Stat EXP" : "EV";
         AddIntDiff(changes, LegalizationChangeCategory.Stats, $"HP {evUnit}", b.EV_HP, a.EV_HP);
         AddIntDiff(changes, LegalizationChangeCategory.Stats, $"Atk {evUnit}", b.EV_ATK, a.EV_ATK);
         AddIntDiff(changes, LegalizationChangeCategory.Stats, $"Def {evUnit}", b.EV_DEF, a.EV_DEF);
-        AddIntDiff(changes, LegalizationChangeCategory.Stats, $"SpA {evUnit}", b.EV_SPA, a.EV_SPA);
-        AddIntDiff(changes, LegalizationChangeCategory.Stats, $"SpD {evUnit}", b.EV_SPD, a.EV_SPD);
+        AddIntDiff(changes, LegalizationChangeCategory.Stats, classic ? "Special Stat EXP" : "SpA EV", b.EV_SPA, a.EV_SPA);
+        if (!classic)
+            AddIntDiff(changes, LegalizationChangeCategory.Stats, "SpD EV", b.EV_SPD, a.EV_SPD);
         AddIntDiff(changes, LegalizationChangeCategory.Stats, $"Spe {evUnit}", b.EV_SPE, a.EV_SPE);
 
         if (b.Format >= 3 && a.Format >= 3 && b.Nature != a.Nature)

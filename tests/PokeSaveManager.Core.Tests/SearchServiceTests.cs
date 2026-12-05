@@ -106,10 +106,26 @@ public sealed class SearchServiceTests : IDisposable
         g2.SetPartySlot(0, pk2, EntityImportSettings.None);
 
         var dvExec = _search.Search(
-            new PokemonSearchCriteria(Scope: SearchScope.Party, MinPerfectIvCount: 5),
+            new PokemonSearchCriteria(Scope: SearchScope.Party, MinPerfectIvCount: 4, MinIvTotal: 60),
             g2,
             bankService: null);
-        Assert.Contains(dvExec.Results, r => r.Slot == Core.Editing.PokemonSlotRef.Party(0) && r.MaxIvPerStat == 15);
+        Assert.Contains(dvExec.Results, r => r.Slot == Core.Editing.PokemonSlotRef.Party(0) &&
+            r.MaxIvPerStat == 15 && r.PerfectIvCount == 4);
+        Assert.False(_search.Matches(pk2, new PokemonSearchCriteria(MinPerfectIvCount: 5),
+            g2.SaveFile, true, out _));
+
+        foreach (PKM classic in new PKM[] { new PK1(), new PK2() })
+        {
+            classic.Species = (ushort)Species.Pikachu;
+            classic.IV_ATK = 1;
+            classic.IV_DEF = 2;
+            classic.IV_SPE = 3;
+            classic.IV_SPA = 4;
+            Assert.Equal(10, Core.Editing.PokemonStatValues.IvTotal(classic));
+            Assert.Equal(10, classic.IV_HP);
+            Assert.Equal(classic.IV_SPA, classic.IV_SPD);
+            Assert.False(_search.Matches(classic, new PokemonSearchCriteria(MinIvTotal: 11), null, true, out _));
+        }
 
         // Gen 4 IVs (max 31)
         var g4 = OpenFixture("Pokemon Platinum.sav");

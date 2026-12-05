@@ -223,6 +223,7 @@ public sealed class StatsTabFragment : Fragment
     private static void AdjustIv(int displayIndex, int delta)
     {
         if (AppSessionHolder.ActiveEditor is not { } ed) return;
+        if (ed.IsGen12 && displayIndex is 0 or 4) return;
         ed.SetIvOrDv(displayIndex, ed.GetIvOrDv(displayIndex) + delta);
         AppSessionHolder.NotifyEditorPokemonChanged();
     }
@@ -230,6 +231,7 @@ public sealed class StatsTabFragment : Fragment
     private void PromptIv(int displayIndex)
     {
         if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
+        if (ed.IsGen12 && displayIndex is 0 or 4) return;
         var max = ed.IsGen12 ? PokemonEditorModel.MaxDvGen12 : PokemonEditorModel.MaxIvGen3To5;
         var label = ed.IsGen12 ? "DV" : "IV";
         SearchablePickerDialog.ShowNumericInput(Context, label, ed.GetIvOrDv(displayIndex), 0, max, val =>
@@ -242,6 +244,7 @@ public sealed class StatsTabFragment : Fragment
     private static void AdjustEv(int displayIndex, bool negative)
     {
         if (AppSessionHolder.ActiveEditor is not { } ed) return;
+        if (ed.IsGen12 && displayIndex == 4) return;
         var step = ed.IsGen12 ? 2000 : 4;
         var delta = negative ? -step : step;
         ed.SetEvOrStatExp(displayIndex, ed.GetEvOrStatExp(displayIndex) + delta);
@@ -251,6 +254,7 @@ public sealed class StatsTabFragment : Fragment
     private void PromptEv(int displayIndex)
     {
         if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
+        if (ed.IsGen12 && displayIndex == 4) return;
         var max = ed.IsGen12 ? PokemonEditorModel.MaxStatExpGen12 : PokemonEditorModel.MaxEvPerStatGen3To5;
         var label = ed.IsGen12 ? "Stat EXP" : "EV";
         SearchablePickerDialog.ShowNumericInput(Context, label, ed.GetEvOrStatExp(displayIndex), 0, max, val =>
@@ -288,8 +292,8 @@ public sealed class StatsTabFragment : Fragment
             v.Name.SetTextColor(new Color(ContextCompat.GetColor(Context, nameColorRes)));
 
             v.Base.Text = r.BaseStat.ToString();
-            v.IvVal.Text = r.IvOrDv.ToString();
-            v.EvVal.Text = r.EvOrStatExp.ToString();
+            v.IvVal.Text = ed.IsGen12 && i == 4 ? "—" : r.IvOrDv.ToString();
+            v.EvVal.Text = ed.IsGen12 && i == 4 ? "—" : r.EvOrStatExp.ToString();
             v.Calc.Text = r.CalculatedStat.ToString();
         }
 
@@ -297,7 +301,7 @@ public sealed class StatsTabFragment : Fragment
         {
             var hpText = ed.GetHiddenPowerDisplay();
             _tvTotals.Text = ed.IsGen12
-                ? $"DVs: {ed.GetIvTotal()}/90 • Hidden Power: {hpText}"
+                ? $"DVs: {ed.GetIvTotal()}/60 • HP DV: {ed.GetIvOrDv(0)} • Hidden Power: {hpText}"
                 : $"IVs: {ed.GetIvTotal()}/186 • EVs: {ed.GetEvTotal()}/510 • HP: {hpText}";
         }
     }
