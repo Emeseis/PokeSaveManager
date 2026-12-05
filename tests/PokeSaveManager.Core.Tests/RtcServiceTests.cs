@@ -114,20 +114,25 @@ public sealed class RtcServiceTests
 
         var after = _service.Read(reloaded);
         Assert.NotNull(after.Gen3);
-        Assert.Equal(new RtcClockValue(120, 8, 15, 30), after.Gen3.Initial);
-        Assert.Equal(new RtcClockValue(450, 19, 42, 55), after.Gen3.Elapsed);
-        Assert.Equal(330, after.Gen3.ElapsedDeltaDays);
+        Assert.Equal(new RtcClockValue(120, 8, 15, 30), after.Gen3.Offset);
+        Assert.Equal(new RtcClockValue(450, 19, 42, 55), after.Gen3.LastBerryUpdate);
+        Assert.Equal(330, after.Gen3.LastBerryUpdate.Day - after.Gen3.Offset.Day);
 
         _service.AdvanceGen3ElapsedDays(reloaded, 1);
-        Assert.Equal(451, _service.Read(reloaded).Gen3!.Elapsed.Day);
+        Assert.Equal(451, _service.Read(reloaded).Gen3!.LastBerryUpdate.Day);
 
-        _service.SyncGen3ElapsedToInitial(reloaded);
-        Assert.Equal(new RtcClockValue(120, 8, 15, 30), _service.Read(reloaded).Gen3!.Elapsed);
+        var emulatorRtc = new RtcClockValue(122, 8, 15, 29);
+        _service.AlignGen3Clock(reloaded, emulatorRtc, reset: false);
+        Assert.Equal(new RtcClockValue(1, 23, 59, 59), _service.Read(reloaded).Gen3!.LastBerryUpdate);
+        Assert.Equal((ushort)1, ((SAV3)reloaded).GetWork(0x40));
 
-        _service.ResetGen3(reloaded);
-        var resetState = _service.Read(reloaded).Gen3!;
-        Assert.Equal(new RtcClockValue(0, 0, 0, 0), resetState.Initial);
-        Assert.Equal(new RtcClockValue(0, 0, 0, 0), resetState.Elapsed);
+        _service.AlignGen3Clock(reloaded, emulatorRtc, reset: true);
+        var resetCopy = SaveUtil.GetSaveFile(reloaded.Write().ToArray())!;
+        var resetState = _service.Read(resetCopy).Gen3!;
+        Assert.Equal(emulatorRtc, resetState.Offset);
+        Assert.Equal(new RtcClockValue(0, 0, 0, 0), resetState.LastBerryUpdate);
+        Assert.Equal((ushort)0, ((SAV3)resetCopy).GetWork(0x40));
+        Assert.True(resetCopy.ChecksumsValid);
     }
 
     [Fact]
@@ -140,7 +145,7 @@ public sealed class RtcServiceTests
             new RtcClockValue(99999, -2, 60, 61));
 
         var state = _service.Read(sav).Gen3!;
-        Assert.Equal(new RtcClockValue(0, 23, 59, 0), state.Initial);
-        Assert.Equal(new RtcClockValue(RtcService.Gen3MaxDay, 0, 59, 59), state.Elapsed);
+        Assert.Equal(new RtcClockValue(-5, 23, 59, 0), state.Offset);
+        Assert.Equal(new RtcClockValue(RtcService.Gen3MaxDay, 0, 59, 59), state.LastBerryUpdate);
     }
 }

@@ -372,7 +372,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             }
             else if (snap.Gen3 is not null)
             {
-                rtcMeta = $"Init {snap.Gen3.Initial.FormatDayTime()} • Elap {snap.Gen3.Elapsed.FormatDayTime()}";
+                rtcMeta = $"Offset {snap.Gen3.Offset.FormatDayTime()} • Berry {snap.Gen3.LastBerryUpdate.FormatDayTime()}";
             }
         }
 

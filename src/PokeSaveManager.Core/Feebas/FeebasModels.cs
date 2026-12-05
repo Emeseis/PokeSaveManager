@@ -35,6 +35,9 @@ public sealed record FeebasLocatorResult(
     IReadOnlyList<FeebasTileInfo> Tiles,
     string? ExtraMetaLine = null)
 {
+    public int UniqueTileCount => Tiles.Count(tile => !tile.IsDuplicate);
+    public int FishableTileCount => Tiles.Count(tile => tile.IsReachable && !tile.IsDuplicate);
+
     public string FormattedSeedHex => SeedBitWidth == 16
         ? $"0x{Seed:X4}"
         : $"0x{Seed:X8}";

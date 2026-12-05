@@ -1,3 +1,4 @@
+using Android.Content;
 using Android.OS;
 using Android.Util;
 using Android.Views;
@@ -6,6 +7,7 @@ using PokeSaveManager.Android.Infrastructure;
 using PokeSaveManager.Android.UI.Editor;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Rtc;
+using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
 using Fragment = AndroidX.Fragment.App.Fragment;
 
 namespace PokeSaveManager.Android.UI.Tools;
@@ -104,15 +106,15 @@ public sealed class RtcFragment : Fragment, IGamepadKeyHandler
         if (_btnGen2Dst is not null) _btnGen2Dst.Click += (_, _) => ToggleGen2Dst();
         if (_btnGen2ToggleResetFlag is not null) _btnGen2ToggleResetFlag.Click += (_, _) => ToggleGen2ResetFlag();
 
-        if (_btnInitDay is not null) _btnInitDay.Click += (_, _) => EditGen3Field("Initial Day", true, c => c.Day, 0, RtcService.Gen3MaxDay, (c, v) => c with { Day = v });
-        if (_btnInitHour is not null) _btnInitHour.Click += (_, _) => EditGen3Field("Initial Hour", true, c => c.Hour, 0, 23, (c, v) => c with { Hour = v });
-        if (_btnInitMin is not null) _btnInitMin.Click += (_, _) => EditGen3Field("Initial Minute", true, c => c.Minute, 0, 59, (c, v) => c with { Minute = v });
-        if (_btnInitSec is not null) _btnInitSec.Click += (_, _) => EditGen3Field("Initial Second", true, c => c.Second, 0, 59, (c, v) => c with { Second = v });
+        if (_btnInitDay is not null) _btnInitDay.Click += (_, _) => EditGen3Field("RTC Offset Day", true, c => c.Day, RtcService.Gen3MinDay, RtcService.Gen3MaxDay, (c, v) => c with { Day = v });
+        if (_btnInitHour is not null) _btnInitHour.Click += (_, _) => EditGen3Field("RTC Offset Hour", true, c => c.Hour, 0, 23, (c, v) => c with { Hour = v });
+        if (_btnInitMin is not null) _btnInitMin.Click += (_, _) => EditGen3Field("RTC Offset Minute", true, c => c.Minute, 0, 59, (c, v) => c with { Minute = v });
+        if (_btnInitSec is not null) _btnInitSec.Click += (_, _) => EditGen3Field("RTC Offset Second", true, c => c.Second, 0, 59, (c, v) => c with { Second = v });
 
-        if (_btnElapDay is not null) _btnElapDay.Click += (_, _) => EditGen3Field("Elapsed Day", false, c => c.Day, 0, RtcService.Gen3MaxDay, (c, v) => c with { Day = v });
-        if (_btnElapHour is not null) _btnElapHour.Click += (_, _) => EditGen3Field("Elapsed Hour", false, c => c.Hour, 0, 23, (c, v) => c with { Hour = v });
-        if (_btnElapMin is not null) _btnElapMin.Click += (_, _) => EditGen3Field("Elapsed Minute", false, c => c.Minute, 0, 59, (c, v) => c with { Minute = v });
-        if (_btnElapSec is not null) _btnElapSec.Click += (_, _) => EditGen3Field("Elapsed Second", false, c => c.Second, 0, 59, (c, v) => c with { Second = v });
+        if (_btnElapDay is not null) _btnElapDay.Click += (_, _) => EditGen3Field("Berry Update Day", false, c => c.Day, RtcService.Gen3MinDay, RtcService.Gen3MaxDay, (c, v) => c with { Day = v });
+        if (_btnElapHour is not null) _btnElapHour.Click += (_, _) => EditGen3Field("Berry Update Hour", false, c => c.Hour, 0, 23, (c, v) => c with { Hour = v });
+        if (_btnElapMin is not null) _btnElapMin.Click += (_, _) => EditGen3Field("Berry Update Minute", false, c => c.Minute, 0, 59, (c, v) => c with { Minute = v });
+        if (_btnElapSec is not null) _btnElapSec.Click += (_, _) => EditGen3Field("Berry Update Second", false, c => c.Second, 0, 59, (c, v) => c with { Second = v });
 
         if (_btnSyncElapsed is not null) _btnSyncElapsed.Click += (_, _) => SyncGen3Elapsed();
         if (_btnAdvanceDay is not null) _btnAdvanceDay.Click += (_, _) => AdvanceGen3Day();
@@ -231,26 +233,26 @@ public sealed class RtcFragment : Fragment, IGamepadKeyHandler
             if (_llGen2 is not null) _llGen2.Visibility = ViewStates.Gone;
             if (_llGen3 is not null) _llGen3.Visibility = ViewStates.Visible;
 
-            if (_tvGen3InitValue is not null) _tvGen3InitValue.Text = g3.Initial.FormatDayTime();
-            if (_btnInitDay is not null) _btnInitDay.Text = $"Day: {g3.Initial.Day}";
-            if (_btnInitHour is not null) _btnInitHour.Text = $"Hour: {g3.Initial.Hour:D2}";
-            if (_btnInitMin is not null) _btnInitMin.Text = $"Min: {g3.Initial.Minute:D2}";
-            if (_btnInitSec is not null) _btnInitSec.Text = $"Sec: {g3.Initial.Second:D2}";
+            if (_tvGen3InitValue is not null) _tvGen3InitValue.Text = g3.Offset.FormatDayTime();
+            if (_btnInitDay is not null) _btnInitDay.Text = $"Day: {g3.Offset.Day}";
+            if (_btnInitHour is not null) _btnInitHour.Text = $"Hour: {g3.Offset.Hour:D2}";
+            if (_btnInitMin is not null) _btnInitMin.Text = $"Min: {g3.Offset.Minute:D2}";
+            if (_btnInitSec is not null) _btnInitSec.Text = $"Sec: {g3.Offset.Second:D2}";
 
-            if (_tvGen3ElapValue is not null) _tvGen3ElapValue.Text = g3.Elapsed.FormatDayTime();
-            if (_btnElapDay is not null) _btnElapDay.Text = $"Day: {g3.Elapsed.Day}";
-            if (_btnElapHour is not null) _btnElapHour.Text = $"Hour: {g3.Elapsed.Hour:D2}";
-            if (_btnElapMin is not null) _btnElapMin.Text = $"Min: {g3.Elapsed.Minute:D2}";
-            if (_btnElapSec is not null) _btnElapSec.Text = $"Sec: {g3.Elapsed.Second:D2}";
+            if (_tvGen3ElapValue is not null) _tvGen3ElapValue.Text = g3.LastBerryUpdate.FormatDayTime();
+            if (_btnElapDay is not null) _btnElapDay.Text = $"Day: {g3.LastBerryUpdate.Day}";
+            if (_btnElapHour is not null) _btnElapHour.Text = $"Hour: {g3.LastBerryUpdate.Hour:D2}";
+            if (_btnElapMin is not null) _btnElapMin.Text = $"Min: {g3.LastBerryUpdate.Minute:D2}";
+            if (_btnElapSec is not null) _btnElapSec.Text = $"Sec: {g3.LastBerryUpdate.Second:D2}";
 
             if (_tvGen3Delta is not null)
             {
-                _tvGen3Delta.Text = $"Elapsed - Initial delta: {g3.ElapsedDeltaDays:+#;-#;0} days";
+                _tvGen3Delta.Text = $"Last daily event: day {g3.LastDailyEventDay}";
             }
 
             if (_tvFooter is not null)
             {
-                _tvFooter.Text = "A: Edit Field • X: +1 Elapsed Day • Y: Reset Both • B: Hub • Start: Save";
+                _tvFooter.Text = "A: Edit Field • X: +1 Berry Update Day • Y: Reset RTC • B: Hub • Start: Save";
             }
         }
     }
@@ -377,7 +379,7 @@ public sealed class RtcFragment : Fragment, IGamepadKeyHandler
         Func<RtcClockValue, int, RtcClockValue> updater)
     {
         if (Context is null || _snapshot?.Gen3 is not { } g3) return;
-        var target = isInitial ? g3.Initial : g3.Elapsed;
+        var target = isInitial ? g3.Offset : g3.LastBerryUpdate;
         GamepadStepperDialog.Show(
             Context,
             title,
@@ -391,19 +393,15 @@ public sealed class RtcFragment : Fragment, IGamepadKeyHandler
                 var updated = updater(target, newVal);
                 AppSessionHolder.RtcService.UpdateGen3(
                     session.SaveFile,
-                    isInitial ? updated : g3.Initial,
-                    isInitial ? g3.Elapsed : updated);
+                    isInitial ? updated : g3.Offset,
+                    isInitial ? g3.LastBerryUpdate : updated);
                 MarkDirtyAndRefresh($"Updated Gen 3 RTC {title} to {newVal}.");
             });
     }
 
     private void SyncGen3Elapsed()
     {
-        var session = AppSessionHolder.CurrentSession;
-        if (session is null || _snapshot?.Gen3 is null) return;
-
-        AppSessionHolder.RtcService.SyncGen3ElapsedToInitial(session.SaveFile);
-        MarkDirtyAndRefresh("Synced Gen 3 ClockElapsed to ClockInitial.");
+        ShowGen3ClockAlignment(reset: false);
     }
 
     private void AdvanceGen3Day()
@@ -420,9 +418,13 @@ public sealed class RtcFragment : Fragment, IGamepadKeyHandler
         var session = AppSessionHolder.CurrentSession;
         if (Context is null || session is null || _snapshot?.Capabilities.IsSupported != true) return;
 
-        var msg = _snapshot.Capabilities.Mode == RtcSupportMode.Gen2Gsc
-            ? "Reset Gen 2 Start Time to Sunday 00:00:00, turn DST off, and flag the game to prompt for a new clock on next boot?"
-            : "Reset both ClockInitial and ClockElapsed to 0d 00:00:00?";
+        if (_snapshot.Capabilities.Mode == RtcSupportMode.Gen3Hoenn)
+        {
+            ShowGen3ClockAlignment(reset: true);
+            return;
+        }
+
+        const string msg = "Reset Gen 2 Start Time to Sunday 00:00:00, turn DST off, and flag the game to prompt for a new clock on next boot?";
 
         UiHelpers.ShowConfirmationDialog(
             Context,
@@ -432,17 +434,62 @@ public sealed class RtcFragment : Fragment, IGamepadKeyHandler
             "Cancel",
             () =>
             {
-                if (_snapshot.Capabilities.Mode == RtcSupportMode.Gen2Gsc)
-                {
-                    AppSessionHolder.RtcService.ResetGen2(session.SaveFile, triggerInGameReset: true);
-                    MarkDirtyAndRefresh("Reset Gen 2 RTC and flagged in-game clock prompt.");
-                }
-                else
-                {
-                    AppSessionHolder.RtcService.ResetGen3(session.SaveFile);
-                    MarkDirtyAndRefresh("Reset Gen 3 Initial and Elapsed RTC to 0d 00:00:00.");
-                }
+                if (!ReferenceEquals(session, AppSessionHolder.CurrentSession)) return;
+                AppSessionHolder.RtcService.ResetGen2(session.SaveFile, triggerInGameReset: true);
+                MarkDirtyAndRefresh("Reset Gen 2 RTC and flagged in-game clock prompt.");
             });
+    }
+
+    private void ShowGen3ClockAlignment(bool reset)
+    {
+        var context = Context;
+        var session = AppSessionHolder.CurrentSession;
+        if (context is null || session is null || _snapshot?.Gen3 is null) return;
+
+        var input = new EditText(context) { Hint = "Day Hour Minute Second" };
+        input.SetSingleLine(true);
+        using var builder = new AlertDialog.Builder(context);
+        builder.SetTitle(reset ? "Reset Hoenn RTC" : "Align Berry and Daily Events");
+        builder.SetMessage(reset
+            ? "Enter the emulator's RTC day and time as four numbers. The in-game clock starts at day 0."
+            : "Enter the emulator's RTC day and time as four numbers to align Berry and daily events with the in-game clock.");
+        builder.SetView(input);
+        builder.SetPositiveButton("Apply", (_, _) => { });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
+        var dialog = builder.Create()!;
+        UiHelpers.AttachGamepadDialogHandlers(dialog);
+        dialog.Show();
+        dialog.GetButton((int)DialogButtonType.Positive)!.Click += (_, _) =>
+        {
+            if (!ReferenceEquals(session, AppSessionHolder.CurrentSession))
+            {
+                dialog.Dismiss();
+                return;
+            }
+            var parts = (input.Text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 4 || !int.TryParse(parts[0], out var day) || !int.TryParse(parts[1], out var hour) ||
+                !int.TryParse(parts[2], out var minute) || !int.TryParse(parts[3], out var second))
+            {
+                input.Error = "Enter four numbers separated by spaces.";
+                return;
+            }
+
+            try
+            {
+                AppSessionHolder.RtcService.AlignGen3Clock(session.SaveFile, new RtcClockValue(day, hour, minute, second), reset);
+                dialog.Dismiss();
+                MarkDirtyAndRefresh("Aligned Hoenn Berry and daily events to the emulator's RTC.");
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                input.Error = "Check the emulator's day, hour, minute and second.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                Log.Warn(LogTag, ex.ToString());
+                input.Error = "The emulator RTC and save offset produce an invalid local day.";
+            }
+        };
     }
 
     private void MarkDirtyAndRefresh(string logMessage)

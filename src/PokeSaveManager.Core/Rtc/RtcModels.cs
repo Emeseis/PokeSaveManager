@@ -53,9 +53,9 @@ public sealed record Gen2RtcState(
 }
 
 public sealed record Gen3RtcState(
-    RtcClockValue Initial,
-    RtcClockValue Elapsed,
-    int ElapsedDeltaDays);
+    RtcClockValue Offset,
+    RtcClockValue LastBerryUpdate,
+    ushort LastDailyEventDay);
 
 public sealed record RtcSnapshot(
     RtcCapabilities Capabilities,

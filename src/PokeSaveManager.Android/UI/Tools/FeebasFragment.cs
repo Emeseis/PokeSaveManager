@@ -119,7 +119,10 @@ public sealed class FeebasFragment : Fragment, IGamepadKeyHandler
 
         if (_tvSeedMeta is not null)
         {
-            _tvSeedMeta.Text = _result.ExtraMetaLine ?? string.Empty;
+            var details = _result.Capabilities.Mode == FeebasSupportMode.Gen3Rse
+                ? $"{_result.Tiles.Count} rolls, {_result.UniqueTileCount} unique, {_result.FishableTileCount} fishable"
+                : "Changing the group seed also affects the lottery, swarms and Great Marsh.";
+            _tvSeedMeta.Text = $"{details}\n{_result.ExtraMetaLine}";
         }
 
         _selectedSpotIndex = Math.Clamp(_selectedSpotIndex, 0, Math.Max(0, _result.Tiles.Count - 1));
@@ -150,6 +153,8 @@ public sealed class FeebasFragment : Fragment, IGamepadKeyHandler
 
         var builder = new AlertDialog.Builder(Context);
         builder.SetTitle(is16Bit ? "Edit Feebas Seed (16-bit)" : "Edit Group Seed (32-bit)");
+        if (!is16Bit)
+            builder.SetMessage("Changing the group seed also affects the lottery, swarms and Great Marsh.");
         builder.SetView(container);
         builder.SetPositiveButton("Apply", (_, _) =>
         {

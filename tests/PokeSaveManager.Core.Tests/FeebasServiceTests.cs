@@ -87,6 +87,8 @@ public sealed class FeebasServiceTests
     public void CalculateGen4Tiles_AlwaysProducesFourQuadrantTiles(uint seed)
     {
         var tiles = FeebasService.CalculateGen4Tiles(seed);
+        if (seed == uint.MaxValue)
+            Assert.Equal(new[] { 124, 256, 388, 520 }, tiles.Select(tile => tile.TileIndex));
 
         Assert.Equal(4, tiles.Count);
         for (var q = 0; q < 4; q++)

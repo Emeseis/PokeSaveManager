@@ -4,7 +4,10 @@ namespace PokeSaveManager.Core.Rtc;
 
 public sealed class RtcService
 {
-    public const int Gen3MaxDay = 65535;
+    public const int Gen3MinDay = short.MinValue;
+    public const int Gen3MaxDay = short.MaxValue;
+    // Ruby, Sapphire and Emerald VAR_DAYS (0x4040), indexed from 0x4000.
+    private const int DailyEventDayIndex = 0x40;
 
     public RtcCapabilities GetCapabilities(SaveFile? save) => save switch
     {
@@ -25,7 +28,7 @@ public sealed class RtcService
             RtcSupportMode.Gen3Hoenn,
             IsSupported: true,
             ShortBadge: "Gen 3 RSE",
-            Summary: "Hoenn Initial & Elapsed RTC"),
+            Summary: "Hoenn RTC offset, Berry time and daily events"),
 
         SAV1 => new RtcCapabilities(
             RtcSupportMode.Unsupported,
@@ -92,22 +95,22 @@ public sealed class RtcService
             return new RtcSnapshot(caps, gen2, null);
         }
 
-        if (save is SAV3 { SmallBlock: ISaveBlock3SmallHoenn hoenn })
+        if (save is SAV3 { SmallBlock: ISaveBlock3SmallHoenn hoenn } sav3)
         {
             var ci = hoenn.ClockInitial;
             var ce = hoenn.ClockElapsed;
             var initial = new RtcClockValue(
-                Math.Clamp(ci.Day, 0, Gen3MaxDay),
+                unchecked((short)ci.Day),
                 Math.Clamp(ci.Hour, 0, 23),
                 Math.Clamp(ci.Minute, 0, 59),
                 Math.Clamp(ci.Second, 0, 59));
             var elapsed = new RtcClockValue(
-                Math.Clamp(ce.Day, 0, Gen3MaxDay),
+                unchecked((short)ce.Day),
                 Math.Clamp(ce.Hour, 0, 23),
                 Math.Clamp(ce.Minute, 0, 59),
                 Math.Clamp(ce.Second, 0, 59));
 
-            var gen3 = new Gen3RtcState(initial, elapsed, elapsed.Day - initial.Day);
+            var gen3 = new Gen3RtcState(initial, elapsed, sav3.GetWork(DailyEventDayIndex));
             return new RtcSnapshot(caps, null, gen3);
         }
 
@@ -175,33 +178,42 @@ public sealed class RtcService
         }
 
         var ci = hoenn.ClockInitial;
-        ci.Day = Math.Clamp(initial.Day, 0, Gen3MaxDay);
+        ci.Day = unchecked((ushort)(short)Math.Clamp(initial.Day, Gen3MinDay, Gen3MaxDay));
         ci.Hour = Math.Clamp(initial.Hour, 0, 23);
         ci.Minute = Math.Clamp(initial.Minute, 0, 59);
         ci.Second = Math.Clamp(initial.Second, 0, 59);
         hoenn.ClockInitial = ci;
 
         var ce = hoenn.ClockElapsed;
-        ce.Day = Math.Clamp(elapsed.Day, 0, Gen3MaxDay);
+        ce.Day = unchecked((ushort)(short)Math.Clamp(elapsed.Day, Gen3MinDay, Gen3MaxDay));
         ce.Hour = Math.Clamp(elapsed.Hour, 0, 23);
         ce.Minute = Math.Clamp(elapsed.Minute, 0, 59);
         ce.Second = Math.Clamp(elapsed.Second, 0, 59);
         hoenn.ClockElapsed = ce;
     }
 
-    public void ResetGen3(SaveFile save) =>
-        UpdateGen3(save, new RtcClockValue(0, 0, 0, 0), new RtcClockValue(0, 0, 0, 0));
-
-    public void SyncGen3ElapsedToInitial(SaveFile save)
+    public void AlignGen3Clock(SaveFile save, RtcClockValue emulatorRtc, bool reset)
     {
-        var snapshot = Read(save);
-        if (snapshot.Gen3 is null)
-        {
-            throw new InvalidOperationException("Gen 3 RTC sync is only supported on Ruby, Sapphire, and Emerald saves.");
-        }
+        ArgumentNullException.ThrowIfNull(emulatorRtc);
+        if (save is not SAV3 sav3 || Read(save).Gen3 is not { } current)
+            throw new InvalidOperationException("Gen 3 RTC alignment is only supported on Ruby, Sapphire, and Emerald saves.");
+        if (emulatorRtc is not { Day: >= 0 and <= Gen3MaxDay, Hour: >= 0 and < 24,
+            Minute: >= 0 and < 60, Second: >= 0 and < 60 })
+            throw new ArgumentOutOfRangeException(nameof(emulatorRtc), "Enter the emulator's RTC day and time.");
 
-        UpdateGen3(save, snapshot.Gen3.Initial, snapshot.Gen3.Initial);
+        var offset = reset ? emulatorRtc : current.Offset;
+        var elapsed = Seconds(emulatorRtc) - Seconds(offset);
+        if (elapsed < 0 || elapsed / 86400 > Gen3MaxDay)
+            throw new InvalidOperationException("The emulator's RTC and the save's offset produce an invalid local day.");
+
+        var lastBerryUpdate = new RtcClockValue((int)(elapsed / 86400), (int)(elapsed / 3600 % 24),
+            (int)(elapsed / 60 % 60), (int)(elapsed % 60));
+        UpdateGen3(save, offset, lastBerryUpdate);
+        sav3.SetWork(DailyEventDayIndex, (ushort)lastBerryUpdate.Day);
     }
+
+    private static long Seconds(RtcClockValue value) =>
+        value.Day * 86400L + value.Hour * 3600 + value.Minute * 60 + value.Second;
 
     public void AdvanceGen3ElapsedDays(SaveFile save, int deltaDays)
     {
@@ -211,8 +223,8 @@ public sealed class RtcService
             throw new InvalidOperationException("Gen 3 RTC advance is only supported on Ruby, Sapphire, and Emerald saves.");
         }
 
-        var nextDay = Math.Clamp(snapshot.Gen3.Elapsed.Day + deltaDays, 0, Gen3MaxDay);
-        var updatedElapsed = snapshot.Gen3.Elapsed with { Day = nextDay };
-        UpdateGen3(save, snapshot.Gen3.Initial, updatedElapsed);
+        var nextDay = Math.Clamp((long)snapshot.Gen3.LastBerryUpdate.Day + deltaDays, Gen3MinDay, Gen3MaxDay);
+        var updatedElapsed = snapshot.Gen3.LastBerryUpdate with { Day = (int)nextDay };
+        UpdateGen3(save, snapshot.Gen3.Offset, updatedElapsed);
     }
 }

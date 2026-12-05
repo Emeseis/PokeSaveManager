@@ -296,7 +296,7 @@
           <TextView
               android:layout_width="match_parent"
               android:layout_height="wrap_content"
-              android:text="Initial Clock (ClockInitial)"
+              android:text="RTC Offset"
               android:textColor="@color/accent_focus"
               android:textSize="11sp"
               android:textStyle="bold" />
@@ -397,7 +397,7 @@
           <TextView
               android:layout_width="match_parent"
               android:layout_height="wrap_content"
-              android:text="Elapsed Clock (ClockElapsed)"
+              android:text="Last Berry Update"
               android:textColor="@color/accent_focus"
               android:textSize="11sp"
               android:textStyle="bold" />
@@ -513,7 +513,7 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:text="Sync Elapsed = Initial"
+            android:text="Align Berry and Daily Events"
             android:textColor="@color/accent_focus"
             android:textSize="10.5sp"
             android:textStyle="bold" />
@@ -528,7 +528,7 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:text="+1 Elapsed Day (X)"
+            android:text="+1 Berry Update Day (X)"
             android:textColor="@color/status_legal"
             android:textSize="10.5sp"
             android:textStyle="bold" />
@@ -542,7 +542,7 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:text="Reset Both to 0 (Y)"
+            android:text="Reset RTC to 0 (Y)"
             android:textColor="@color/status_fishy"
             android:textSize="10.5sp"
             android:textStyle="bold" />

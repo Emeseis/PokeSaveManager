@@ -1,3 +1,5 @@
+using PKHeX.Core;
+
 namespace PokeSaveManager.Core.Records;
 
 public enum RecordsSupportMode
@@ -42,4 +44,7 @@ public sealed record SaveRecordEntry(
     uint Value,
     uint MaxValue,
     bool IsKeyRecord,
-    string Category);
+    string Category)
+{
+    internal SaveFile? Origin { get; init; }
+}

@@ -80,7 +80,7 @@ public sealed class RecordsService
                     Value: val,
                     MaxValue: uint.MaxValue,
                     IsKeyRecord: Gen3KeyIds.Contains(id),
-                    Category: "Record3"));
+                    Category: "Record3") { Origin = save });
             }
 
             return list;
@@ -111,7 +111,7 @@ public sealed class RecordsService
                         Value: val,
                         MaxValue: max,
                         IsKeyRecord: isKey,
-                        Category: "32-bit"));
+                        Category: "32-bit") { Origin = save });
                 }
 
                 for (var i = 0; i < r16Count; i++)
@@ -126,7 +126,7 @@ public sealed class RecordsService
                         Value: val,
                         MaxValue: max,
                         IsKeyRecord: false,
-                        Category: "16-bit"));
+                        Category: "16-bit") { Origin = save });
                 }
 
                 return list;
@@ -159,7 +159,7 @@ public sealed class RecordsService
                         Value: val,
                         MaxValue: max,
                         IsKeyRecord: Gen5KeyIds.Contains(i),
-                        Category: "32-bit"));
+                        Category: "32-bit") { Origin = save });
                 }
 
                 for (var i = 0; i < r16Count; i++)
@@ -176,7 +176,7 @@ public sealed class RecordsService
                         Value: val,
                         MaxValue: max,
                         IsKeyRecord: Gen5KeyIds.Contains(id),
-                        Category: "16-bit"));
+                        Category: "16-bit") { Origin = save });
                 }
 
                 return list;
@@ -235,12 +235,15 @@ public sealed class RecordsService
         ArgumentNullException.ThrowIfNull(save);
         ArgumentNullException.ThrowIfNull(entry);
 
-        var clamped = Math.Min(newValue, entry.MaxValue);
+        if (!ReferenceEquals(save, entry.Origin))
+            throw new InvalidOperationException("This record belongs to another save. Reload the records list.");
 
-        if (save is SAV3 sav3)
+        var index = entry.RawIndex;
+        if (save is SAV3 sav3 && entry.Kind == RecordStorageKind.Gen3UInt32 &&
+            entry.Id == index && Record3.GetItems(sav3).Any(item => item.Value == index))
         {
-            sav3.SetRecord(entry.RawIndex, clamped);
-            return clamped;
+            sav3.SetRecord(index, newValue);
+            return sav3.GetRecord(index);
         }
 
         if (save is SAV4 sav4)
@@ -248,21 +251,22 @@ public sealed class RecordsService
             var rec = sav4.Records;
             try
             {
-                if (entry.Kind == RecordStorageKind.Record32)
+                if (entry.Kind == RecordStorageKind.Record32 && entry.Id == index && (uint)index < rec.Record32)
                 {
-                    rec.SetRecord32(entry.RawIndex, clamped);
+                    rec.SetRecord32(index, Math.Min(newValue, rec.GetMax32(index)));
+                    return rec.GetRecord32(index);
                 }
-                else
+                if (entry.Kind == RecordStorageKind.Record16 && entry.Id == rec.Record32 + index &&
+                    (uint)index < Record4.Record16)
                 {
-                    rec.SetRecord16(entry.RawIndex, (ushort)clamped);
+                    rec.SetRecord16(index, (ushort)Math.Min(newValue, rec.GetMax16(index)));
+                    return rec.GetRecord16(index);
                 }
             }
             finally
             {
                 rec.EndAccess();
             }
-
-            return clamped;
         }
 
         if (save is SAV5 sav5)
@@ -270,24 +274,25 @@ public sealed class RecordsService
             var rec = sav5.Records;
             try
             {
-                if (entry.Kind == RecordStorageKind.Record32)
+                if (entry.Kind == RecordStorageKind.Record32 && entry.Id == index && (uint)index < Record5.Record32)
                 {
-                    rec.SetRecord32(entry.RawIndex, clamped);
+                    rec.SetRecord32(index, Math.Min(newValue, Record5.GetMax32(index)));
+                    return rec.GetRecord32(index);
                 }
-                else
+                if (entry.Kind == RecordStorageKind.Record16 && entry.Id == Record5.Record32 + index &&
+                    (uint)index < Record5.Record16)
                 {
-                    rec.SetRecord16(entry.RawIndex, (ushort)clamped);
+                    rec.SetRecord16(index, (ushort)Math.Min(newValue, Record5.GetMax16(index)));
+                    return rec.GetRecord16(index);
                 }
             }
             finally
             {
                 rec.EndAccess();
             }
-
-            return clamped;
         }
 
-        throw new InvalidOperationException("Editing save records is only supported on Gen 3, Gen 4, and Gen 5 saves.");
+        throw new InvalidOperationException("This record is unavailable in the current save. Reload the records list.");
     }
 
     private static RecordsCapabilities CreateGen3Capabilities(SAV3 sav3)

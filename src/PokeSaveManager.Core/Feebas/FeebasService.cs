@@ -26,7 +26,7 @@ public sealed class FeebasService
             IsSupported: true,
             CanEditSeed: true,
             ShortBadge: "Gen 3 RSE",
-            Summary: "Route 119 • 6 tiles (Dewford Trend seed)"),
+            Summary: "Route 119 • 6 rolls (Dewford Trend seed)"),
 
         SAV4Sinnoh => new FeebasCapabilities(
             FeebasSupportMode.Gen4DpPt,
@@ -209,11 +209,11 @@ public sealed class FeebasService
                 continue;
             }
 
-            var reachable = tile is not (132 or 133 or 134);
+            var reachable = tile is not (105 or 119 or 132 or 144 or 296 or 297 or 298);
             var duplicate = !seen.Add(tile);
             var (sectionIdx, sectionStart, sectionName) = GetGen3Section(tile);
             var note = !reachable
-                ? "Unreachable (under bridge)"
+                ? tile == 132 ? "Unreachable (under bridge)" : "Unreachable from a fishing position"
                 : duplicate
                     ? "Duplicate roll"
                     : null;
@@ -234,17 +234,12 @@ public sealed class FeebasService
 
     public static IReadOnlyList<FeebasTileInfo> CalculateGen4Tiles(uint groupSeed)
     {
-        var signed = unchecked((int)groupSeed);
-        var absSeed = signed == int.MinValue
-            ? 0x80000000u
-            : (uint)(signed < 0 ? -signed : signed);
-
         ReadOnlySpan<byte> bytes =
         [
-            (byte)((absSeed >> 24) & 0xFF),
-            (byte)((absSeed >> 16) & 0xFF),
-            (byte)((absSeed >> 8) & 0xFF),
-            (byte)(absSeed & 0xFF),
+            (byte)((groupSeed >> 24) & 0xFF),
+            (byte)((groupSeed >> 16) & 0xFF),
+            (byte)((groupSeed >> 8) & 0xFF),
+            (byte)(groupSeed & 0xFF),
         ];
 
         var tiles = new List<FeebasTileInfo>(4);
@@ -295,8 +290,8 @@ public sealed class FeebasService
     private static (int Index, int Start, string Name) GetGen3Section(int tile) => tile switch
     {
         <= 131 => (1, 4, "North River (Upper)"),
-        <= 134 => (2, 132, "Under Wooden Bridge"),
-        <= 299 => (3, 135, "Mid River (Weather Inst.)"),
+        132 => (2, 132, "Under Wooden Bridge"),
+        <= 299 => (3, 133, "Mid River (Weather Inst.)"),
         _ => (4, 300, "South River (Lower)"),
     };
 }

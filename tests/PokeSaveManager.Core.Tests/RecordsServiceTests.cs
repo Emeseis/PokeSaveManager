@@ -6,6 +6,23 @@ namespace PokeSaveManager.Core.Tests;
 
 public sealed class RecordsServiceTests
 {
+    [Theory]
+    [InlineData("POKEMON EMER_BPEE-0.sav")]
+    [InlineData("Pokemon Platinum.sav")]
+    [InlineData("Black - Full Completion.sav")]
+    public void SetRecordValue_RejectsForeignDescriptorsAndUsesActualStorageLimit(string fixture)
+    {
+        var save = LoadFixture(fixture);
+        var other = LoadFixture(fixture);
+        var entry = _service.GetAllRecords(save).Last();
+        Assert.Throws<InvalidOperationException>(() => _service.SetRecordValue(other, entry, uint.MaxValue));
+        Assert.Throws<InvalidOperationException>(() => _service.SetRecordValue(save, entry with { RawIndex = -1 }, 0));
+
+        var actual = _service.SetRecordValue(save, entry with { MaxValue = 0 }, uint.MaxValue);
+        Assert.Equal(entry.MaxValue, actual);
+        Assert.Equal(actual, _service.GetAllRecords(save).Last().Value);
+    }
+
     private readonly RecordsService _service = new();
 
     private static SaveFile LoadFixture(string fileName)
