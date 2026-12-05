@@ -913,6 +913,13 @@ public sealed class PokedexService
 
                 case SAV5 sav5:
                     sav5.Zukan.SetDex(pkm);
+                    RefreshGen5Display(sav5.Zukan, pkm.Species);
+                    var (start, count) = sav5.Zukan.GetFormIndex(pkm.Species);
+                    if (pkm.Form < count)
+                    {
+                        sav5.Zukan.SetFormSeen(start + pkm.Form, pkm.IsShiny);
+                        RefreshGen5FormDisplay(sav5.Zukan, start, count);
+                    }
                     break;
             }
         }

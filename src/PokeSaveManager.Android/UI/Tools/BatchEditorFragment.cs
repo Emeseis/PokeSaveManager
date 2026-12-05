@@ -587,13 +587,13 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
             try
             {
                 var selfTest = BatchEditorService.VerifyAdvancedReflectionSelfTest();
-                _advancedReflectionAvailable = selfTest.Passed && CheckInheritedProperties();
-                Log.Info(LogTag, $"Advanced batch reflection available: {_advancedReflectionAvailable}.");
+                _advancedReflectionAvailable = selfTest.Passed;
+                Log.Info(LogTag, $"Advanced batch reflection available: {_advancedReflectionAvailable}. {selfTest.Summary}");
             }
             catch (Exception ex)
             {
                 _advancedReflectionAvailable = false;
-                Log.Error(LogTag, $"Advanced batch reflection failed ({ex.GetType().Name}).");
+                Log.Error(LogTag, $"Advanced batch reflection failed: {ex}");
             }
         }
         if (_advancedReflectionAvailable != true)
@@ -646,14 +646,6 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
             }
         });
     }
-
-    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "PKM types and their intermediate base classes are preserved in PreservePkmTypes.xml.")]
-    private static bool CheckInheritedProperties() =>
-        EntityBatchEditor.Instance.TryGetHasProperty(new PK2(), "DV16", out _) &&
-        EntityBatchEditor.Instance.TryGetHasProperty(new PK2(), "Nickname", out _) &&
-        RibbonInfo.GetRibbonInfo(new PK3()).Any(ribbon => ribbon.Name == "RibbonChampionG3") &&
-        RibbonInfo.GetRibbonInfo(new PK4()).Any(ribbon => ribbon.Name == "RibbonChampionSinnoh");
 
     private void OnRuleRowClicked(BatchRuleDisplayItem item)
     {

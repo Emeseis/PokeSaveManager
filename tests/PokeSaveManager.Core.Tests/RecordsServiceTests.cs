@@ -14,7 +14,14 @@ public sealed class RecordsServiceTests
     {
         var save = LoadFixture(fixture);
         var other = LoadFixture(fixture);
-        var entry = _service.GetAllRecords(save).Last();
+        var all = _service.GetAllRecords(save);
+        if (save is SAV4Pt)
+        {
+            Assert.Equal("Steps", all.Single(record => record.Id == 0).Name);
+            Assert.Equal("Times Entered Hall of Fame", all.Single(record => record.Id == 73).Name);
+        }
+
+        var entry = all.Last();
         Assert.Throws<InvalidOperationException>(() => _service.SetRecordValue(other, entry, uint.MaxValue));
         Assert.Throws<InvalidOperationException>(() => _service.SetRecordValue(save, entry with { RawIndex = -1 }, 0));
 

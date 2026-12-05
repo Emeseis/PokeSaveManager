@@ -101,7 +101,7 @@ public sealed class RecordsService
                     var val = rec.GetRecord32(i);
                     var max = rec.GetMax32(i);
                     var isScore = i == scoreIndex;
-                    var name = isScore ? "Trainer Score" : $"32-bit Record #{i:D2}";
+                    var name = isScore ? "Trainer Score" : GetGen4RecordName(sav4, i, $"32-bit Record #{i:D2}");
                     var isKey = isScore || i <= 15 || val > 0;
                     list.Add(new SaveRecordEntry(
                         Id: i,
@@ -122,7 +122,7 @@ public sealed class RecordsService
                         Id: r32Count + i,
                         RawIndex: i,
                         Kind: RecordStorageKind.Record16,
-                        Name: $"16-bit Record #{i:D2}",
+                        Name: GetGen4RecordName(sav4, r32Count + i, $"16-bit Record #{i:D2}"),
                         Value: val,
                         MaxValue: max,
                         IsKeyRecord: false,
@@ -320,6 +320,30 @@ public sealed class RecordsService
             Record16Count: r16,
             ShortBadge: "Gen 4",
             Summary: $"{r32 + r16} records (Record4)");
+    }
+
+    private static string GetGen4RecordName(SAV4 save, int id, string fallback)
+    {
+        // IDs verified against the Platinum game's generated/game_records.txt.
+        if (save is not SAV4Pt)
+            return fallback;
+        return id switch
+        {
+            0 => "Steps",
+            4 => "Berries Planted",
+            7 => "Wild Battles Fought",
+            8 => "Trainer Battles Fought",
+            9 => "Pokémon Caught",
+            10 => "Fish Caught",
+            11 => "Eggs Hatched",
+            12 => "Pokémon Evolved",
+            19 => "Local Link Trades",
+            24 => "Wi-Fi Trades",
+            35 => "Money Spent",
+            40 => "Pokémon Deposited in Day Care",
+            73 => "Times Entered Hall of Fame",
+            _ => fallback,
+        };
     }
 
     private static string ResolveGen5Name(int id)

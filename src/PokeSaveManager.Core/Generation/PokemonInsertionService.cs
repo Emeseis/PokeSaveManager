@@ -128,6 +128,7 @@ public static class PokemonInsertionService
         var nativeLa = LegalityReportService.AnalyzePokemon(native, trainerContext);
         var nativeStatus = LegalityUiHelper.GetStatus(nativeLa);
         var nativeIssues = ExtractTopIssues(nativeLa);
+        var nativeError = GetGenerationError(native, nativeStatus, criteria);
 
         PKM? saveAdapted = null;
         LegalityStatus? saveStatus = null;
@@ -170,7 +171,7 @@ public static class PokemonInsertionService
         }
         else
         {
-            incompatibilityReason = "No save open. Insert into Bank or open a save first.";
+            incompatibilityReason = nativeError ?? "No save open. Insert into Bank or open a save first.";
         }
 
         var displayPkm = saveAdapted ?? native;
@@ -224,10 +225,10 @@ public static class PokemonInsertionService
             WasConvertedForSave: wasConverted,
             CanInsertToBox: canInsertBox,
             CanInsertToParty: canInsertParty,
-            CanInsertToBank: GetGenerationError(native, nativeStatus, criteria) is null,
+            CanInsertToBank: nativeError is null,
             SuggestedBoxSlot: suggestedBox,
             SuggestedPartySlot: suggestedParty,
-            SaveIncompatibilityReason: incompatibilityReason ?? GetGenerationError(native, nativeStatus, criteria))
+            SaveIncompatibilityReason: incompatibilityReason)
         {
             TargetSession = saveSession,
             TargetRevision = saveSession?.Revision ?? 0,
@@ -356,9 +357,14 @@ public static class PokemonInsertionService
     {
         if (pokemon.Species == 0 || status == LegalityStatus.Illegal)
             return "The generated Pokémon failed legality validation.";
-        if (criteria is not null &&
-            (criteria.Legality is { } requested && requested != status ||
-             !new SearchService().Matches(pokemon, criteria with { Legality = null }, null, false, out _)))
+        if (criteria is null)
+            return null;
+        if (criteria.MinLevel is { } minimum && pokemon.CurrentLevel < minimum)
+            return $"The generated Pokémon is level {pokemon.CurrentLevel}. The filter requires at least level {minimum}.";
+        if (criteria.MaxLevel is { } maximum && pokemon.CurrentLevel > maximum)
+            return $"The generated Pokémon is level {pokemon.CurrentLevel}. The filter allows at most level {maximum}.";
+        if (criteria.Legality is { } requested && requested != status ||
+            !new SearchService().Matches(pokemon, criteria with { Legality = null }, null, false, out _))
             return $"The generated Pokémon does not satisfy the requested filters ({criteria.BuildSummary()}).";
         return null;
     }

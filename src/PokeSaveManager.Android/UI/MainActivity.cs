@@ -19,6 +19,7 @@ using PokeSaveManager.Android.UI.Saves;
 using PokeSaveManager.Android.UI.Tools;
 using PokeSaveManager.Android.UI.Trade;
 using PokeSaveManager.Android.UI.Trainer;
+using PokeSaveManager.Core.Batch;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Runtime;
 using PokeSaveManager.Core.Saves;
@@ -130,6 +131,17 @@ public sealed class MainActivity : AppCompatActivity
         _ = InitializeAsync(savedInstanceState);
     }
 
+    private static void VerifyTrimmedRelease()
+    {
+        var reflection = BatchEditorService.VerifyAdvancedReflectionSelfTest();
+        var records = AppSessionHolder.RecordsService.GetAllRecords(new PKHeX.Core.SAV3E());
+        var recordsReady = records.Count > 40 && records.Any(record => record.RawIndex == 5 && record.Name.Contains("Step", StringComparison.OrdinalIgnoreCase));
+        if (reflection.Passed && recordsReady)
+            Log.Info(LogTag, $"Trimmed release check passed | {reflection.Summary} | Emerald records={records.Count}");
+        else
+            Log.Error(LogTag, $"Trimmed release check failed | {reflection.Summary} | Emerald records={records.Count}, named steps={recordsReady}");
+    }
+
     private async Task InitializeAsync(Bundle? savedInstanceState)
     {
         var restoredTab = savedInstanceState?.GetInt(KeyActiveTabIndex, 0);
@@ -157,6 +169,8 @@ public sealed class MainActivity : AppCompatActivity
                 Log.Error(LogTag, $"Bank startup check failed: {ex}");
             }
             if (!CanUpdateUi) return;
+            if (Intent?.GetBooleanExtra("verify_trimmed_release", false) == true)
+                await Task.Run(VerifyTrimmedRelease, _lifetime.Token);
             Log.Info(LogTag, $"Ready | PKHeX={snapshot.PkhexVersion} | Arch={snapshot.ProcessArchitecture} | ElapsedMs={snapshot.ElapsedMilliseconds}");
         }
         catch (OperationCanceledException)

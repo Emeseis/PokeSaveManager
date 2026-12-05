@@ -166,7 +166,14 @@ public sealed class MysteryGiftService
             gift.Version,
             out _);
 
-        var generated = gift.ConvertToPKM(trainer, EncounterCriteria.Unrestricted);
+        DataMysteryGift template = gift switch
+        {
+            PCD card => card.Clone(),
+            PGT card => card.Clone(),
+            PGF card => card.Clone(),
+            _ => gift,
+        };
+        var generated = template.ConvertToPKM(trainer, EncounterCriteria.Unrestricted);
         PokemonInsertionService.NormalizeGen5EggIfNeeded(generated);
 
         var title = string.IsNullOrWhiteSpace(gift.CardTitle)

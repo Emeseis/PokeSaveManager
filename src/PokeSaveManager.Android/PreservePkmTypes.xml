@@ -1,27 +1,19 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-  Trimmer root descriptor: preserve PKM type hierarchy in PKHeX.Core.
+  PKHeX.Core reflection in the trimmed Android release:
 
-  Two reflection paths in PKHeX.Core depend on all PKM members surviving
-  the linker, both annotated [RequiresUnreferencedCode] (PKHeX ≥ 26.5.x):
+  BatchEditorService uses EntityBatchEditor to resolve a script property by
+  name, including properties declared by base classes such as GBPKM.
+  PKHeX builds its property cache for all EntityBatchEditor.EntityTypes.
+  Keep the concrete types and their base classes aligned with that list.
 
-  1. EntityBatchEditor (Pkmds.Rcl/Services/BatchEditorService.cs) —
-     extends BatchEditingBase<PKM, BatchInfo> and reflects over the types
-     below, caching their PropertyInfo for batch property-name lookups.
-     Without rooting, the trimmer strips PKM members it doesn't see static
-     references to, causing lookups to silently return null.
+  PkmDiffer uses RibbonInfo.GetRibbonInfo to enumerate ribbon properties
+  on the actual type. The batch self-test edits a reflective property in
+  each of PK1–PK5 and checks the ribbon differences for PK3–PK5.
 
-  2. RibbonInfo.GetRibbonInfo (Pkmds.Rcl/RibbonHelper.cs and
-     Pkmds.Rcl/Services/PkmDiffer.cs) — walks every property starting with
-     "Ribbon" on the actual PKM subtype via reflection. Call sites carry
-     [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026")] because
-     this rooting makes those reflective lookups safe.
-
-  PKHeX.Core has no [DynamicDependency] annotations on either path;
-  the caller (us) is responsible for rooting the reflected-over types.
-
-  Source: EntityBatchEditor.EntityTypes in PKHeX.Core. Keep this list
-  in sync if PKHeX adds a new PKM subclass to that array.
+  RecordsService calls Record3.GetItems, which builds the Hoenn and Kanto
+  Gen 3 record names from the enum members below. The Android release
+  diagnostic also checks named Emerald records.
 -->
 <linker>
   <assembly fullname="PKHeX.Core">

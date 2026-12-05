@@ -145,6 +145,21 @@ public sealed class PokedexServiceTests
     }
 
     [Fact]
+    public void Gen5_SyncOwnedMarksTheActualFormSeen()
+    {
+        var session = OpenFixture("Test-Save-White-2.sav");
+        var unown = new PK5 { Species = (ushort)Species.Unown, Form = 4, CurrentLevel = 20 };
+        session.SetBoxSlot(0, 0, unown, EntityImportSettings.None);
+        _service.ClearAll(session);
+        _service.SyncFromOwned(session);
+
+        var copy = SaveSession.OpenFromBytes(session.SerializeForExport(), "copy.sav");
+        var save = Assert.IsAssignableFrom<SAV5>(copy.SaveFile);
+        var (start, _) = save.Zukan.GetFormIndex(unown.Species);
+        Assert.True(save.Zukan.GetFormSeen(start + 4, unown.IsShiny));
+    }
+
+    [Fact]
     public void Gen5_Zukan5_EditsGenderShinyFormsAndLanguages_AndClearPreservesNationalDex()
     {
         var bw = OpenFixture("Black - Full Completion.sav");

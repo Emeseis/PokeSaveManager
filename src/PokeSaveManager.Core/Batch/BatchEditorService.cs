@@ -675,50 +675,43 @@ public sealed class BatchEditorService
     public static BatchReflectionSelfTestResult VerifyAdvancedReflectionSelfTest()
     {
         PkhexRuntimeInfo.EnsureInitialized();
-        PKM[] samples =
+        (PKM Pokemon, string Property, string Value)[] samples =
         [
-            new PK1 { Species = (ushort)Species.Pikachu, CurrentLevel = 10 },
-            new PK2 { Species = (ushort)Species.Pikachu, CurrentLevel = 10 },
-            new PK3 { Species = (ushort)Species.Pikachu, Version = GameVersion.E, CurrentLevel = 10 },
-            new PK4 { Species = (ushort)Species.Pikachu, Version = GameVersion.Pt, CurrentLevel = 10 },
-            new PK5 { Species = (ushort)Species.Pikachu, Version = GameVersion.B2, CurrentLevel = 10 },
+            (new PK1 { Species = (ushort)Species.Pikachu }, "DV16", "4660"),
+            (new PK2 { Species = (ushort)Species.Pikachu }, "DV16", "4660"),
+            (new PK3 { Species = (ushort)Species.Pikachu }, "RibbonChampionG3", "True"),
+            (new PK4 { Species = (ushort)Species.Pikachu }, "RibbonChampionSinnoh", "True"),
+            (new PK5 { Species = (ushort)Species.Pikachu }, "RibbonChampionSinnoh", "True"),
         ];
-        foreach (var s in samples)
-        {
-            s.RefreshChecksum();
-        }
 
+        var passed = 0;
         try
         {
-            var sets = StringInstructionSet.GetBatchSets(".CurrentLevel=50".AsSpan());
-            if (sets.Length == 0 || sets[0].Instructions.Count == 0)
+            foreach (var (pokemon, property, value) in samples)
             {
-                return new BatchReflectionSelfTestResult(false, 0, "Failed to parse test instruction '.CurrentLevel=50'.");
-            }
+                pokemon.RefreshChecksum();
+                var before = pokemon.Clone();
+                if (!EntityBatchEditor.Instance.TryGetHasProperty(pokemon, property, out _))
+                    return new BatchReflectionSelfTestResult(false, passed, $"Missing {pokemon.GetType().Name}.{property}.");
 
-            EntityBatchEditor.ScreenStrings(sets[0].Instructions);
-            var passed = 0;
-            foreach (var pk in samples)
-            {
-                if (!EntityBatchEditor.Instance.TryGetHasProperty(pk, "CurrentLevel", out _))
-                {
-                    return new BatchReflectionSelfTestResult(false, passed, $"Property lookup failed for {pk.GetType().Name}.CurrentLevel.");
-                }
-
-                var result = EntityBatchEditor.Instance.TryModify(pk, sets[0].Filters, sets[0].Instructions);
-                if (result != ModifyResult.Modified || pk.CurrentLevel != 50)
-                {
-                    return new BatchReflectionSelfTestResult(false, passed, $"TryModify failed for {pk.GetType().Name} (Result={result}, Level={pk.CurrentLevel}).");
-                }
+                var instruction = StringInstructionSet.GetBatchSets($".{property}={value}".AsSpan())[0];
+                EntityBatchEditor.ScreenStrings(instruction.Instructions);
+                var result = EntityBatchEditor.Instance.TryModify(pokemon, instruction.Filters, instruction.Instructions);
+                var changed = pokemon.Format <= 2
+                    ? PokemonStatValues.IvTotal(pokemon) == 10
+                    : PkmDiffer.Diff(before, pokemon).Changes.Any(change => change.FieldLabel == "Ribbons");
+                if (result != ModifyResult.Modified || !changed)
+                    return new BatchReflectionSelfTestResult(false, passed, $"Could not verify {pokemon.GetType().Name}.{property} ({result}).");
 
                 passed++;
             }
 
-            return new BatchReflectionSelfTestResult(true, passed, $"Passed ({passed}/5 formats: PK1–PK5).");
+            return new BatchReflectionSelfTestResult(true, passed, $"Passed ({passed}/5 formats: PK1–PK5, including ribbon differences).");
         }
         catch (Exception ex)
         {
-            return new BatchReflectionSelfTestResult(false, 0, $"Exception: {ex.GetType().Name}: {ex.Message}");
+            Trace.TraceError("Batch reflection self-test failed: {0}", ex);
+            return new BatchReflectionSelfTestResult(false, passed, "The batch reflection self-test failed.");
         }
     }
 
