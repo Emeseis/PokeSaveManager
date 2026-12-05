@@ -858,11 +858,11 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
             var message = result.Succeeded
                 ? $"Updated {result.AppliedCount} Pokémon. Use Save to write the changes."
                 : result.ErrorMessage ?? "The batch could not be applied.";
-            var dialog = new AlertDialog.Builder(context)
-                .SetTitle(result.Succeeded ? "Batch Edit Applied" : "Batch Apply Failed")
-                .SetMessage(message)
-                .SetPositiveButton("OK", (_, _) => { })
-                .Create()!;
+            var builder = new AlertDialog.Builder(context);
+            builder.SetTitle(result.Succeeded ? "Batch Edit Applied" : "Batch Apply Failed");
+            builder.SetMessage(message);
+            builder.SetPositiveButton("OK", (_, _) => { });
+            if (builder.Create() is not { } dialog) return;
             UiHelpers.AttachGamepadDialogHandlers(dialog);
             dialog.Show();
         }

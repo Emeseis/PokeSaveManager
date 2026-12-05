@@ -684,17 +684,17 @@ public sealed class MainActivity : AppCompatActivity
         }
 
         var revision = session.Revision;
-        var builder = new AlertDialog.Builder(this)
-            .SetTitle("Unsaved Changes")
-            .SetMessage("Save your changes before opening a different save?")
-            .SetPositiveButton("Save", (_, _) => _ = SaveBeforeOpenAsync(session, revision, open))
-            .SetNeutralButton("Discard", (_, _) =>
-            {
-                if (CanUpdateUi && ReferenceEquals(session, AppSessionHolder.CurrentSession) && session.Revision == revision)
-                    open();
-            })
-            .SetNegativeButton("Cancel", (_, _) => { });
-        var dialog = builder.Create()!;
+        var builder = new AlertDialog.Builder(this);
+        builder.SetTitle("Unsaved Changes");
+        builder.SetMessage("Save your changes before opening a different save?");
+        builder.SetPositiveButton("Save", (_, _) => _ = SaveBeforeOpenAsync(session, revision, open));
+        builder.SetNeutralButton("Discard", (_, _) =>
+        {
+            if (CanUpdateUi && ReferenceEquals(session, AppSessionHolder.CurrentSession) && session.Revision == revision)
+                open();
+        });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
+        if (builder.Create() is not { } dialog) return;
         UiHelpers.AttachGamepadDialogHandlers(dialog);
         dialog.Show();
         dialog.GetButton((int)DialogButtonType.Negative)?.RequestFocus();

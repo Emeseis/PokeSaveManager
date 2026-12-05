@@ -234,33 +234,33 @@ public sealed class EncounterDatabaseFragment : Fragment, IGamepadKeyHandler
 
     private void OpenTextFilter()
     {
-        if (Context is null)
+        if (Context is not { } context)
         {
             return;
         }
 
-        var input = new EditText(Context)
+        var input = new EditText(context)
         {
             Text = _textQuery,
             Hint = "Species, location, or version...",
         };
         input.SetSingleLine(true);
 
-        var dialog = new AlertDialog.Builder(Context)
-            .SetTitle("Filter by Text")
-            .SetView(input)
-            .SetPositiveButton("Apply", (_, _) =>
-            {
-                _textQuery = input.Text?.Trim() ?? string.Empty;
-                UpdateFilterUi();
-            })
-            .SetNeutralButton("Clear", (_, _) =>
-            {
-                _textQuery = string.Empty;
-                UpdateFilterUi();
-            })
-            .SetNegativeButton("Cancel", (_, _) => { })
-            .Show();
+        var builder = new AlertDialog.Builder(context);
+        builder.SetTitle("Filter by Text");
+        builder.SetView(input);
+        builder.SetPositiveButton("Apply", (_, _) =>
+        {
+            _textQuery = input.Text?.Trim() ?? string.Empty;
+            UpdateFilterUi();
+        });
+        builder.SetNeutralButton("Clear", (_, _) =>
+        {
+            _textQuery = string.Empty;
+            UpdateFilterUi();
+        });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
+        var dialog = builder.Show();
 
         if (dialog is not null)
         {

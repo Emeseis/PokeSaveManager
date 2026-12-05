@@ -100,9 +100,9 @@ public static class GeneratedPokemonPreviewDialog
             btnBank.Alpha = preview.CanInsertToBank ? 1f : 0.45f;
         }
 
-        var dialog = new AlertDialog.Builder(context)
-            .SetView(view)
-            .Create()!;
+        var builder = new AlertDialog.Builder(context);
+        builder.SetView(view);
+        if (builder.Create() is not { } dialog) return;
 
         bool IsCurrent() => !closed && dialog.IsShowing && ReferenceEquals(AppSessionHolder.CurrentSession, session) &&
             session?.Revision == revision;

@@ -290,35 +290,35 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     private void OpenTextFilterDialog()
     {
-        if (Context is null)
+        if (Context is not { } context)
         {
             return;
         }
 
-        var input = new EditText(Context)
+        var input = new EditText(context)
         {
             Text = _textFilter,
             Hint = "Title, species, card ID...",
         };
         input.SetSingleLine(true);
 
-        var dialog = new AlertDialog.Builder(Context)
-            .SetTitle("Filter Events")
-            .SetView(input)
-            .SetPositiveButton("Apply", (_, _) =>
-            {
-                _textFilter = input.Text?.Trim() ?? string.Empty;
-                UpdateFilterLabels();
-                _ = RefreshEventDbAsync();
-            })
-            .SetNeutralButton("Clear", (_, _) =>
-            {
-                _textFilter = string.Empty;
-                UpdateFilterLabels();
-                _ = RefreshEventDbAsync();
-            })
-            .SetNegativeButton("Cancel", (_, _) => { })
-            .Show();
+        var builder = new AlertDialog.Builder(context);
+        builder.SetTitle("Filter Events");
+        builder.SetView(input);
+        builder.SetPositiveButton("Apply", (_, _) =>
+        {
+            _textFilter = input.Text?.Trim() ?? string.Empty;
+            UpdateFilterLabels();
+            _ = RefreshEventDbAsync();
+        });
+        builder.SetNeutralButton("Clear", (_, _) =>
+        {
+            _textFilter = string.Empty;
+            UpdateFilterLabels();
+            _ = RefreshEventDbAsync();
+        });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
+        var dialog = builder.Show();
 
         if (dialog is not null)
         {
@@ -428,7 +428,7 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     private void OnEventRowClicked(MysteryEventEntry entry)
     {
-        if (Context is null)
+        if (Context is not { } context)
         {
             return;
         }
@@ -462,17 +462,17 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
             return;
         }
 
-        var dialog = new AlertDialog.Builder(Context)
-            .SetTitle(entry.Title)
-            .SetItems(actions.ToArray(), (_, args) =>
+        var builder = new AlertDialog.Builder(context);
+        builder.SetTitle(entry.Title);
+        builder.SetItems(actions.ToArray(), (_, args) =>
+        {
+            if ((uint)args.Which < (uint)handlers.Count)
             {
-                if ((uint)args.Which < (uint)handlers.Count)
-                {
-                    handlers[args.Which]();
-                }
-            })
-            .SetNegativeButton("Cancel", (_, _) => { })
-            .Show();
+                handlers[args.Which]();
+            }
+        });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
+        var dialog = builder.Show();
 
         if (dialog is not null)
         {
@@ -482,7 +482,7 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     private void OnSaveCardSlotClicked(SaveCardSlotInfo slot)
     {
-        if (Context is null)
+        if (Context is not { } context)
         {
             return;
         }
@@ -555,17 +555,17 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
             });
         }
 
-        var dialog = new AlertDialog.Builder(Context)
-            .SetTitle($"{slot.SlotLabel} — {slot.Title}")
-            .SetItems(actions.ToArray(), (_, args) =>
+        var builder = new AlertDialog.Builder(context);
+        builder.SetTitle($"{slot.SlotLabel} — {slot.Title}");
+        builder.SetItems(actions.ToArray(), (_, args) =>
+        {
+            if ((uint)args.Which < (uint)handlers.Count)
             {
-                if ((uint)args.Which < (uint)handlers.Count)
-                {
-                    handlers[args.Which]();
-                }
-            })
-            .SetNegativeButton("Cancel", (_, _) => { })
-            .Show();
+                handlers[args.Which]();
+            }
+        });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
+        var dialog = builder.Show();
 
         if (dialog is not null)
         {
@@ -580,7 +580,7 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     internal void OnExternalFileImported(byte[] bytes, string fileName)
     {
-        if (!IsAdded || Context is null)
+        if (!IsAdded || Context is not { } context)
         {
             return;
         }
@@ -599,10 +599,10 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
             details += $"\n\n{parsed.CompatibilityWarning}";
         }
 
-        var builder = new AlertDialog.Builder(Context)
-            .SetTitle($"Import: {parsed.Title}")
-            .SetMessage(details)
-            .SetNegativeButton("Close", (_, _) => { });
+        var builder = new AlertDialog.Builder(context);
+        builder.SetTitle($"Import: {parsed.Title}");
+        builder.SetMessage(details);
+        builder.SetNegativeButton("Close", (_, _) => { });
 
         if (parsed.IsCompatibleWithOpenSave && session is not null)
         {
@@ -640,7 +640,7 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     private void PromptInjectCardSlot(DataMysteryGift card)
     {
-        if (Context is null || AppSessionHolder.CurrentSession is not { } session)
+        if (Context is not { } context || AppSessionHolder.CurrentSession is not { } session)
         {
             return;
         }
@@ -656,7 +656,7 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
         var matchingSlots = slots.Where(s => s.Kind == targetKind).ToList();
         if (matchingSlots.Count == 0)
         {
-            Toast.MakeText(Context, "No compatible Wonder Card slots on the open save.", ToastLength.Short)?.Show();
+            Toast.MakeText(context, "No compatible Wonder Card slots on the open save.", ToastLength.Short)?.Show();
             return;
         }
 
@@ -664,26 +664,26 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
             .Select(s => s.IsEmpty ? $"{s.SlotLabel} — (Empty)" : $"{s.SlotLabel} — {s.Title}")
             .ToArray();
 
-        var dialog = new AlertDialog.Builder(Context)
-            .SetTitle($"Select Target Slot ({card.Type})")
-            .SetItems(labels, (_, args) =>
+        var builder = new AlertDialog.Builder(context);
+        builder.SetTitle($"Select Target Slot ({card.Type})");
+        builder.SetItems(labels, (_, args) =>
+        {
+            if ((uint)args.Which >= (uint)matchingSlots.Count)
             {
-                if ((uint)args.Which >= (uint)matchingSlots.Count)
-                {
-                    return;
-                }
+                return;
+            }
 
-                var chosen = matchingSlots[args.Which];
-                ConfirmCardInjection(session, !chosen.IsEmpty, allowReplace =>
-                {
-                    var ok = AppSessionHolder.MysteryGiftService.InjectCard(
-                        session, card, chosen.SlotIndex, alsoInjectGen4Pgt: card is PCD,
-                        markReceivedFlag: true, out var message, allowReplace);
-                    ShowInjectionResult(ok, message);
-                });
-            })
-            .SetNegativeButton("Cancel", (_, _) => { })
-            .Show();
+            var chosen = matchingSlots[args.Which];
+            ConfirmCardInjection(session, !chosen.IsEmpty, allowReplace =>
+            {
+                var ok = AppSessionHolder.MysteryGiftService.InjectCard(
+                    session, card, chosen.SlotIndex, alsoInjectGen4Pgt: card is PCD,
+                    markReceivedFlag: true, out var message, allowReplace);
+                ShowInjectionResult(ok, message);
+            });
+        });
+        builder.SetNegativeButton("Cancel", (_, _) => { });
+        var dialog = builder.Show();
 
         if (dialog is not null)
         {
@@ -776,16 +776,16 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
     private void ShowTextDialog(string title, string message)
     {
-        if (Context is null)
+        if (Context is not { } context)
         {
             return;
         }
 
-        var dialog = new AlertDialog.Builder(Context)
-            .SetTitle(title)
-            .SetMessage(message)
-            .SetPositiveButton("OK", (_, _) => { })
-            .Show();
+        var builder = new AlertDialog.Builder(context);
+        builder.SetTitle(title);
+        builder.SetMessage(message);
+        builder.SetPositiveButton("OK", (_, _) => { });
+        var dialog = builder.Show();
 
         if (dialog is not null)
         {
