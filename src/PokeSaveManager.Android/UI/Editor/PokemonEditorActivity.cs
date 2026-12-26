@@ -87,11 +87,12 @@ public sealed class PokemonEditorActivity : AppCompatActivity
             var idx = i;
             if (_tabViews[i] is { } tab)
             {
+                if (!IsAvailable(idx)) tab.Visibility = ViewStates.Gone;
                 tab.Click += (_, _) => ShowSubTab(idx);
             }
         }
 
-        if (_tvLegalityBadge is not null) _tvLegalityBadge.Click += (_, _) => ShowSubTab(5);
+        if (_tvLegalityBadge is not null && IsAvailable(5)) _tvLegalityBadge.Click += (_, _) => ShowSubTab(5);
         if (_btnApply is not null) _btnApply.Click += (_, _) => ApplyAndClose();
         if (_btnCancel is not null) _btnCancel.Click += (_, _) => RequestClose();
 
@@ -149,10 +150,21 @@ public sealed class PokemonEditorActivity : AppCompatActivity
         base.OnDestroy();
     }
 
+    private static bool IsAvailable(int index) =>
+        AppSessionHolder.CurrentSession?.IsThreeDs != true || index is 0 or 1 or 3;
+
+    private void StepTab(int delta)
+    {
+        var next = _activeSubTab;
+        do next = (next + delta + SubTabCount) % SubTabCount;
+        while (!IsAvailable(next));
+        ShowSubTab(next);
+    }
+
     public void ShowSubTab(int index)
     {
         if (IsDestroyed || IsFinishing || SupportFragmentManager.IsStateSaved) return;
-        _activeSubTab = Math.Clamp(index, 0, SubTabCount - 1);
+        _activeSubTab = IsAvailable(index) ? Math.Clamp(index, 0, SubTabCount - 1) : 0;
         UpdateSubTabStyles();
 
         var tag = $"editor_tab_{_activeSubTab}";
@@ -198,13 +210,13 @@ public sealed class PokemonEditorActivity : AppCompatActivity
 
         if (GamepadInputHelper.IsBoxPrev(keyCode))
         {
-            ShowSubTab((_activeSubTab + SubTabCount - 1) % SubTabCount);
+            StepTab(-1);
             return true;
         }
 
         if (GamepadInputHelper.IsBoxNext(keyCode))
         {
-            ShowSubTab((_activeSubTab + 1) % SubTabCount);
+            StepTab(1);
             return true;
         }
 

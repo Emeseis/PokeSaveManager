@@ -85,10 +85,8 @@ public class SaveFileLoaderTests
     }
 
     [Theory]
-    [InlineData("x.sav", 6)]
-    [InlineData("moon.sav", 7)]
     [InlineData("Test-Save-Scarlet.sav", 9)]
-    public void LoadFromFile_Gen6PlusSaves_ReturnsUnsupportedGeneration(
+    public void LoadFromFile_UnsupportedSaves_ReturnsUnsupportedGeneration(
         string fixtureName,
         byte expectedGeneration)
     {

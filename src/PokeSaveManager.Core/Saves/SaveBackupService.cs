@@ -12,7 +12,10 @@ public sealed record SaveBackupEntry(
     string OriginalFileName,
     long FileSizeBytes,
     DateTimeOffset CreatedUtc,
-    string? OriginalPath = null);
+    string? OriginalPath = null)
+{
+    public string? Game { get; init; }
+}
 
 public sealed record SaveWriteResult(
     string TargetFilePath,
@@ -105,6 +108,12 @@ public sealed partial class SaveBackupService
         }
         WriteBytesAtomically(backupPath + ".meta", metadata.ToArray(), overwrite: false);
 
+        if (file is { Generation: >= 6 } &&
+            (GetFileHash(backupPath) != hash || ReadOriginMetadata(backupPath) is not { } saved ||
+             saved.Hash != hash || saved.Path != (originalPath ?? "") || saved.Version != file.Version ||
+             saved.Format != file.GetType().Name))
+            throw new IOException("Could not verify the 3DS backup and its origin.");
+
         var backupInfo = new FileInfo(backupPath);
 
         return new SaveBackupEntry(
@@ -113,7 +122,8 @@ public sealed partial class SaveBackupService
             OriginalFileName: originalName,
             FileSizeBytes: backupInfo.Length,
             CreatedUtc: createdUtc,
-            OriginalPath: originalPath);
+            OriginalPath: originalPath)
+        { Game = file is { Generation: >= 6 } ? SaveDiscoveryService.GetGameDisplayName(file.Version, file.Generation) : null };
     }
 
     public SaveWriteResult SaveWithBackup(
@@ -133,6 +143,8 @@ public sealed partial class SaveBackupService
         {
             var original = ReadExisting(target);
             CheckHash(original is null ? null : HashBytes(original), expectedHash);
+            if (saveFile.Generation >= 6 && (original is not { Length: > 0 } || !ThreeDsSave.Supports(saveFile)))
+                throw new InvalidDataException("A verified original 3DS save is required.");
             if (original is { Length: > 0 })
                 RequireCompatible(ReadSave((byte[])original.Clone(), target, requireChecksums: false), saveFile);
             var bytes = saveFile.Write().ToArray();
@@ -176,13 +188,14 @@ public sealed partial class SaveBackupService
                 continue;
             }
 
+            var origin = TryReadOrigin(info.FullName);
             entries.Add(new SaveBackupEntry(
                 BackupFilePath: info.FullName,
                 BackupFileName: info.Name,
                 OriginalFileName: originalName,
                 FileSizeBytes: info.Length,
                 CreatedUtc: parsedTimestamp,
-                OriginalPath: TryReadOriginalPath(info.FullName)));
+                OriginalPath: origin.Path) { Game = origin.Game });
         }
 
         return entries
@@ -213,6 +226,9 @@ public sealed partial class SaveBackupService
 
         // A verified backup preserves the source byte-for-byte, including a stale redundant block.
         var backupSave = ReadSave((byte[])backupBytes.Clone(), originalName, requireChecksums);
+        if ((backupSave.Generation >= 6 || originalName.Equals("main", StringComparison.OrdinalIgnoreCase)) &&
+            string.IsNullOrWhiteSpace(metadata?.Path))
+            throw new InvalidDataException("A 3DS backup requires its original path metadata.");
         if (metadata is { } origin &&
             (origin.Format != backupSave.GetType().Name || origin.Version != backupSave.Version))
         {
@@ -234,6 +250,8 @@ public sealed partial class SaveBackupService
             var original = ReadExisting(target);
             var expectedHash = original is null ? null : HashBytes(original);
             var targetSave = original is null ? null : SaveFileLoader.Load((byte[])original.Clone(), target).SaveFile;
+            if (backupSave.Generation >= 6 && original is not null && targetSave is null)
+                throw new InvalidDataException("The existing 3DS destination could not be verified.");
             if (targetSave is not null)
                 RequireCompatible(backupSave, targetSave);
             else if (metadata?.Path is not { Length: > 0 })
@@ -353,12 +371,25 @@ public sealed partial class SaveBackupService
         return (reader.ReadString(), reader.ReadString(), reader.ReadString(), (GameVersion)reader.ReadInt32());
     }
 
-    private static string? TryReadOriginalPath(string path)
+    private static (string? Path, string? Game) TryReadOrigin(string path)
     {
-        try { return ReadOriginMetadata(path)?.Path is { Length: > 0 } originPath ? originPath : null; }
-        catch (IOException) { return null; }
-        catch (UnauthorizedAccessException) { return null; }
-        catch (InvalidDataException) { return null; }
+        try
+        {
+            if (ReadOriginMetadata(path) is not { } origin) return default;
+            var game = origin.Version switch
+            {
+                GameVersion.X or GameVersion.Y or GameVersion.AS or GameVersion.OR =>
+                    SaveDiscoveryService.GetGameDisplayName(origin.Version, 6),
+                GameVersion.SN or GameVersion.MN or GameVersion.US or GameVersion.UM =>
+                    SaveDiscoveryService.GetGameDisplayName(origin.Version, 7),
+                _ => null,
+            };
+            return (string.IsNullOrWhiteSpace(origin.Path) ? null : origin.Path, game);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return default;
+        }
     }
 
     private static void WriteBytesAtomically(

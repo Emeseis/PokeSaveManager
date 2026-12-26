@@ -33,7 +33,7 @@ public sealed record SaveLoadResult(
 public static class SaveFileLoader
 {
     public const byte MinSupportedGeneration = 1;
-    public const byte MaxSupportedGeneration = 5;
+    public const byte MaxSupportedGeneration = 7;
     private const int MaxPartySize = 6;
 
     public static readonly IReadOnlySet<string> SupportedExtensions =
@@ -78,6 +78,22 @@ public static class SaveFileLoader
                 "The save file is empty.");
         }
 
+        if (ThreeDsSave.IsCandidateSize(data.Length))
+        {
+            try
+            {
+                var threeDs = ThreeDsSave.Parse(data);
+                ThreeDsSave.ValidateSlots(threeDs);
+                if (!string.IsNullOrWhiteSpace(filePathOrName))
+                    threeDs.Metadata.SetExtraInfo(filePathOrName);
+                return SaveLoadResult.Ok(threeDs);
+            }
+            catch (InvalidDataException ex)
+            {
+                return SaveLoadResult.Fail(SaveLoadFailureReason.UnexportableOrCorrupt, ex.Message);
+            }
+        }
+
         SaveUtil.TryGetSaveFile(data, out var saveFile, filePathOrName);
 
         // Gen 4 and Gen 5 raw saves share the exact 512 KiB size (and .dsv adds a trailing footer).
@@ -118,11 +134,12 @@ public static class SaveFileLoader
             SaveLanguage.TryRevise(saveFile);
         }
 
-        if (saveFile.Generation is < MinSupportedGeneration or > MaxSupportedGeneration)
+        // Raw mainline 3DS formats are accepted only by the strict reader above.
+        if (saveFile.Generation is < MinSupportedGeneration or > 5)
         {
             return SaveLoadResult.Fail(
                 SaveLoadFailureReason.UnsupportedGeneration,
-                $"Generation {saveFile.Generation} is out of scope (supported: Gen 1 to Gen 5).",
+                "Unsupported game or save container.",
                 saveFile.Generation);
         }
 

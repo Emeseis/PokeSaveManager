@@ -280,6 +280,9 @@ public static class PidIvLiveGenerator
 
         var sw = Stopwatch.StartNew();
 
+        if (source.Format > 5)
+            throw new NotSupportedException("PID generation is unavailable for 3DS saves.");
+
         if (source.Format <= 2)
         {
             return RollGen12(source, options, sw, cancellationToken);

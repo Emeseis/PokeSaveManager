@@ -10,6 +10,7 @@ public enum SavePlatform
     Gbc = 2,
     Gba = 3,
     Nds = 4,
+    ThreeDs = 5,
 }
 
 public sealed record SaveSearchRoot(
@@ -29,7 +30,10 @@ public sealed record DiscoveredSave(
     string PlayTimeDisplay,
     long FileSizeBytes,
     DateTimeOffset LastModifiedUtc,
-    bool ChecksumsValid);
+    bool ChecksumsValid)
+{
+    public bool IsThreeDs => Platform == SavePlatform.ThreeDs;
+}
 
 public sealed class SaveDiscoveryService
 {
@@ -37,6 +41,7 @@ public sealed class SaveDiscoveryService
 
     public static readonly IReadOnlyList<SaveSearchRoot> DefaultRgdsSearchRoots =
     [
+        new("/storage/emulated/0/azahar-nano/sdmc/Nintendo 3DS", SavePlatform.ThreeDs, Recursive: true),
         new("/storage/emulated/0/ROMs/gba", SavePlatform.Gba),
         new("/storage/emulated/0/Drastic/saves", SavePlatform.Nds),
         new("/storage/emulated/0/ROMs/gb", SavePlatform.Gb),
@@ -75,7 +80,9 @@ public sealed class SaveDiscoveryService
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var canonicalPath = Path.GetFullPath(filePath);
-                if (!seenPaths.Add(canonicalPath) || IsExcludedPath(canonicalPath, root))
+                var key = canonicalPath.StartsWith("/sdcard/", StringComparison.Ordinal)
+                    ? "/storage/emulated/0/" + canonicalPath[8..] : canonicalPath;
+                if (IsExcludedPath(canonicalPath, root) || !seenPaths.Add(key))
                 {
                     continue;
                 }
@@ -88,8 +95,13 @@ public sealed class SaveDiscoveryService
                         continue;
                     }
 
-                    var loadResult = SaveFileLoader.LoadFromFile(canonicalPath);
-                    if (!loadResult.Success || loadResult.SaveFile is not { } saveFile)
+                    if (root.DefaultPlatform == SavePlatform.ThreeDs && !ThreeDsSave.IsCandidateSize(info.Length))
+                        continue;
+
+                    var saveFile = root.DefaultPlatform == SavePlatform.ThreeDs
+                        ? ThreeDsSave.ReadFile(canonicalPath)
+                        : SaveFileLoader.LoadFromFile(canonicalPath).SaveFile;
+                    if (saveFile is null || (saveFile.Generation >= 6 && root.DefaultPlatform != SavePlatform.ThreeDs))
                     {
                         continue;
                     }
@@ -145,6 +157,9 @@ public sealed class SaveDiscoveryService
             ShouldIncludePredicate = (ref FileSystemEntry entry) =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (root.DefaultPlatform == SavePlatform.ThreeDs)
+                    return !entry.IsDirectory && entry.FileName.SequenceEqual("main") &&
+                        IsAzaharPath(directory, entry.ToFullPath(), file: true);
                 return !entry.IsDirectory &&
                     SaveFileLoader.SupportedExtensions.Contains(Path.GetExtension(entry.FileName).ToString());
             },
@@ -152,7 +167,8 @@ public sealed class SaveDiscoveryService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var path = entry.ToFullPath();
-                if (IsExcludedPath(path, root))
+                if (IsExcludedPath(path, root) || (root.DefaultPlatform == SavePlatform.ThreeDs &&
+                    !IsAzaharPath(directory, path, file: false)))
                     return false;
                 visitingDirectory?.Invoke(path);
                 return true;
@@ -174,6 +190,29 @@ public sealed class SaveDiscoveryService
             catch (UnauthorizedAccessException) { yield break; }
             yield return path;
         }
+    }
+
+    // Only descend into ID0/ID1/title/00040000/<title>/data/00000001.
+    private static bool IsAzaharPath(string root, string path, bool file)
+    {
+        var parts = Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar);
+        if (file ? parts.Length != 8 : parts.Length > 7) return false;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i];
+            var valid = i switch
+            {
+                0 or 1 => part.Length == 32 && part.All(char.IsAsciiHexDigit),
+                2 => part == "title",
+                3 => part == "00040000",
+                4 => part.Length == 8 && part.All(char.IsAsciiHexDigit),
+                5 => part == "data",
+                6 => part == "00000001",
+                _ => part == "main",
+            };
+            if (!valid) return false;
+        }
+        return true;
     }
 
     private static bool IsExcludedPath(string fullPath, SaveSearchRoot root)
@@ -254,6 +293,14 @@ public sealed class SaveDiscoveryService
         GameVersion.W2 => "Pokémon White 2",
         GameVersion.BW => "Pokémon Black / White",
         GameVersion.B2W2 => "Pokémon Black 2 / White 2",
+        GameVersion.X => "Pokémon X",
+        GameVersion.Y => "Pokémon Y",
+        GameVersion.OR => "Pokémon Omega Ruby",
+        GameVersion.AS => "Pokémon Alpha Sapphire",
+        GameVersion.SN => "Pokémon Sun",
+        GameVersion.MN => "Pokémon Moon",
+        GameVersion.US => "Pokémon Ultra Sun",
+        GameVersion.UM => "Pokémon Ultra Moon",
         _ => $"Pokémon (Gen {generation} • {version})",
     };
 }

@@ -127,7 +127,7 @@ public sealed partial class PokemonBankService
     {
         ArgumentNullException.ThrowIfNull(pokemon);
         insertedId = 0;
-        if (pokemon.Species == 0)
+        if (pokemon.Species == 0 || pokemon.Format > 5)
         {
             return false;
         }
@@ -172,7 +172,7 @@ public sealed partial class PokemonBankService
         using var tx = conn.BeginTransaction();
         foreach (var pkm in pokemonList)
         {
-            if (pkm is null || pkm.Species == 0)
+            if (pkm is null || pkm.Species == 0 || pkm.Format > 5)
             {
                 failed++;
                 continue;
@@ -449,7 +449,7 @@ public sealed partial class PokemonBankService
                 yield break;
             var ext = reader.GetString(8);
             var blob = (byte[])reader.GetValue(14);
-            if (!FileUtil.TryGetPKM(blob, out var pkm, ext) || pkm is null || pkm.Species == 0)
+            if (!FileUtil.TryGetPKM(blob, out var pkm, ext) || pkm is null || pkm.Species == 0 || pkm.Format > 5)
             {
                 continue;
             }
@@ -627,7 +627,7 @@ public sealed partial class PokemonBankService
             try
             {
                 var blob = Convert.FromBase64String(rec.BytesBase64);
-                if (!FileUtil.TryGetPKM(blob, out var pkm, rec.Ext) || pkm is null || pkm.Species == 0)
+                if (!FileUtil.TryGetPKM(blob, out var pkm, rec.Ext) || pkm is null || pkm.Species == 0 || pkm.Format > 5)
                 {
                     failed++;
                     continue;

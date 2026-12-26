@@ -7,6 +7,11 @@ internal static class PokemonTransferService
     internal static bool TryConvert(PKM source, SaveFile destination, out PKM? converted, out string? error)
     {
         converted = null;
+        if (source.Format > 5 || destination.Generation > 5)
+        {
+            error = "3DS transfers are not supported.";
+            return false;
+        }
         if (!EntityConverter.IsConvertibleToFormat(source, destination.Generation) ||
             source.Format <= 2 && destination.Generation > 2)
         {

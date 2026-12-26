@@ -1,6 +1,5 @@
 using PKHeX.Core;
 using PokeSaveManager.Core.Legality;
-using PokeSaveManager.Core.Runtime;
 using PokeSaveManager.Core.Saves;
 
 namespace PokeSaveManager.Core.Editing;
@@ -89,7 +88,7 @@ public sealed class PokemonEditorModel
 
     public void SetSpecies(ushort species)
     {
-        if (species == 0 || species > Pokemon.MaxSpeciesID || Pokemon.Species == species)
+        if (species == 0 || species > SaveFile.MaxSpeciesID || Pokemon.Species == species)
         {
             return;
         }
@@ -200,7 +199,7 @@ public sealed class PokemonEditorModel
 
         if (Pokemon.PersonalInfo.IsDualGender)
         {
-            if (Format >= 3)
+            if (Format is 3 or 4 or 5)
             {
                 Pokemon.SetPIDGender(gender);
             }
@@ -220,7 +219,7 @@ public sealed class PokemonEditorModel
             return;
         }
 
-        Pokemon.HeldItem = Math.Clamp(itemId, 0, Pokemon.MaxItemID);
+        Pokemon.HeldItem = Math.Clamp(itemId, 0, SaveFile.MaxItemID);
         FinalizeMutation();
     }
 
@@ -481,7 +480,7 @@ public sealed class PokemonEditorModel
             throw new ArgumentOutOfRangeException(nameof(moveSlot));
         }
 
-        var clamped = Math.Min(moveId, Pokemon.MaxMoveID);
+        var clamped = Math.Min(moveId, SaveFile.MaxMoveID);
         Pokemon.SetMove(moveSlot, clamped);
         Pokemon.HealPPIndex(moveSlot);
         FinalizeMutation();
@@ -711,7 +710,7 @@ public sealed class PokemonEditorModel
 
     public IReadOnlyList<PickerOption> GetSpeciesOptions()
     {
-        var maxSpecies = Math.Min((int)Pokemon.MaxSpeciesID, PkhexRuntimeInfo.MaxGen1To5SpeciesId);
+        var maxSpecies = Math.Min((int)Pokemon.MaxSpeciesID, SaveFile.MaxSpeciesID);
         var names = GameInfo.Strings.specieslist;
         var list = new List<PickerOption>(maxSpecies);
         for (var i = 1; i <= maxSpecies && i < names.Length; i++)
@@ -727,7 +726,7 @@ public sealed class PokemonEditorModel
     public IReadOnlyList<PickerOption> GetItemOptions()
     {
         var names = GameInfo.Strings.itemlist;
-        var maxItem = Math.Min(Pokemon.MaxItemID, names.Length - 1);
+        var maxItem = Math.Min(SaveFile.MaxItemID, names.Length - 1);
         var list = new List<PickerOption>(maxItem + 1) { new(0, "(None)") };
         for (var i = 1; i <= maxItem; i++)
         {
@@ -742,7 +741,7 @@ public sealed class PokemonEditorModel
     public IReadOnlyList<PickerOption> GetMoveOptions()
     {
         var names = GameInfo.Strings.movelist;
-        var maxMove = Math.Min((int)Pokemon.MaxMoveID, names.Length - 1);
+        var maxMove = Math.Min((int)SaveFile.MaxMoveID, names.Length - 1);
         var list = new List<PickerOption>(maxMove + 1) { new(0, "(Empty)") };
         for (var i = 1; i <= maxMove; i++)
         {

@@ -81,13 +81,14 @@ public sealed class SavesAdapter : RecyclerView.Adapter
                 SavePlatform.Gb => "GB",
                 SavePlatform.Gbc => "GBC",
                 SavePlatform.Gba => "GBA",
+                SavePlatform.ThreeDs => "3DS",
                 SavePlatform.Nds => "NDS",
                 _ => "SAV",
             };
 
             _tvPlatformBadge.Text = $"{platformText} G{item.Generation}";
             _tvGameName.Text = isOpen ? $"{item.GameDisplayName} • Open" : item.GameDisplayName;
-            _tvFileName.Text = item.FileName;
+            _tvFileName.Text = item.IsThreeDs ? $"Azahar Nano • {item.PlayTimeDisplay}" : item.FileName;
             _tvTrainerInfo.Text = $"OT: {item.TrainerName}";
             _tvModifiedDate.Text = item.LastModifiedUtc.ToLocalTime().ToString("MM/dd HH:mm");
         }

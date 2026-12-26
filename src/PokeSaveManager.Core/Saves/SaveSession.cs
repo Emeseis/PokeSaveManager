@@ -11,6 +11,7 @@ public sealed class SaveSession
 
     private readonly int[] _boxOccupiedCounts;
 
+    public bool IsThreeDs => SaveFile.Generation is 6 or 7;
     public SaveFile SaveFile { get; private set; }
     public string? FilePath { get; }
     public string FileName { get; }
@@ -25,6 +26,8 @@ public sealed class SaveSession
     public SaveSession(SaveFile saveFile, string filePath)
     {
         ArgumentNullException.ThrowIfNull(saveFile);
+        if (saveFile.Generation >= 6)
+            throw new InvalidOperationException("Open 3DS saves through the validated file or byte loader.");
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
         SaveFile = saveFile;
@@ -92,6 +95,9 @@ public sealed class SaveSession
     public PKM GetSlot(PokemonSlotRef slot) => slot.IsParty
         ? GetPartySlot(slot.SlotIndex)
         : GetBoxSlot(slot.BoxIndex, slot.SlotIndex);
+
+    public bool IsProtected(PokemonSlotRef slot) =>
+        IsThreeDs && slot.IsBox && SaveFile.IsBoxSlotOverwriteProtected(slot.BoxIndex, slot.SlotIndex);
 
     public void SetSlot(PokemonSlotRef slot, PKM pokemon, EntityImportSettings settings = default)
     {
@@ -185,6 +191,8 @@ public sealed class SaveSession
     {
         ArgumentNullException.ThrowIfNull(pokemon);
         ValidateBoxSlot(box, slot);
+        if (IsProtected(PokemonSlotRef.Box(box, slot)))
+            throw new InvalidOperationException("This Box slot is protected.");
 
         if (pokemon.Species != 0)
         {
@@ -201,6 +209,8 @@ public sealed class SaveSession
     public void ClearBoxSlot(int box, int slot)
     {
         ValidateBoxSlot(box, slot);
+        if (IsProtected(PokemonSlotRef.Box(box, slot)))
+            throw new InvalidOperationException("This Box slot is protected.");
         SaveFile.SetBoxSlotAtIndex(SaveFile.BlankPKM, box, slot);
         CompactBoxIfGen12(box);
         InvalidateBoxCountCache(box);
@@ -219,6 +229,11 @@ public sealed class SaveSession
             return false;
         }
 
+        if (IsProtected(source) || IsProtected(target))
+        {
+            error = "A selected Box slot is protected.";
+            return false;
+        }
         var sourcePkm = GetSlot(source);
         var targetPkm = GetSlot(target);
 
@@ -291,7 +306,7 @@ public sealed class SaveSession
             var box = (startBox + offset) % BoxCount;
             for (var s = 0; s < BoxSlotCount; s++)
             {
-                if (GetBoxSlot(box, s).Species == 0)
+                if (!IsProtected(PokemonSlotRef.Box(box, s)) && GetBoxSlot(box, s).Species == 0)
                 {
                     destination = PokemonSlotRef.Box(box, s);
                     return true;
@@ -339,6 +354,11 @@ public sealed class SaveSession
         PokemonSlotRef slot,
         [NotNullWhen(false)] out string? error)
     {
+        if (IsProtected(slot))
+        {
+            error = "This Box slot is protected.";
+            return false;
+        }
         var existing = GetSlot(slot);
         if (existing.Species == 0)
         {
@@ -428,6 +448,13 @@ public sealed class SaveSession
             throw new InvalidOperationException("PKHeX.Core produced 0 bytes when serializing the save.");
         }
 
+        if (IsThreeDs)
+        {
+            var check = ThreeDsSave.Parse((byte[])bytes.Clone());
+            if (check.GetType() != SaveFile.GetType() || check.Version != SaveFile.Version)
+                throw new InvalidDataException("The exported 3DS save changed format.");
+            ThreeDsSave.ValidateSlots(check);
+        }
         return bytes;
     }
 

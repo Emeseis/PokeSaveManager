@@ -64,7 +64,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Gen 1–5 • Tap or press A to open"
+        android:text="Gen 1–7 • Tap or press A to open"
         android:textColor="@color/text_muted"
         android:textSize="10sp" />
   </LinearLayout>
@@ -88,7 +88,7 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:padding="16dp"
-        android:text="No Pokémon saves (Gen 1–5) found in default folders.\nUse 'Open file...' to select manually."
+        android:text="No Pokémon saves found in default folders.\nUse 'Open file...' to select manually."
         android:textColor="@color/text_secondary"
         android:textSize="12sp"
         android:visibility="gone" />

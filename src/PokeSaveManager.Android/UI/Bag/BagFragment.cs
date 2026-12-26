@@ -136,6 +136,7 @@ public sealed class BagFragment : Fragment, IGamepadKeyHandler
 
     private void RefreshAll()
     {
+        if (AppSessionHolder.CurrentSession?.IsThreeDs == true) return;
         var session = AppSessionHolder.CurrentSession;
         if (session is null)
         {

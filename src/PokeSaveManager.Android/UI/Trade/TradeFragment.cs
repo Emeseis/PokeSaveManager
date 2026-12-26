@@ -226,6 +226,7 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
 
     private void RefreshAll()
     {
+        if (AppSessionHolder.CurrentSession?.IsThreeDs == true) return;
         var sessionA = AppSessionHolder.CurrentSession;
         var sessionB = AppSessionHolder.SecondarySession;
 
@@ -458,6 +459,7 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
 
         var saveAPath = AppSessionHolder.CurrentSession?.FilePath;
         var candidates = saves
+            .Where(s => !s.IsThreeDs)
             .Where(s => !string.Equals(s.FilePath, saveAPath, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
@@ -502,6 +504,7 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
         try
         {
             var session = await Task.Run(() => SaveSession.OpenFromFile(filePath));
+            if (session.IsThreeDs) throw new InvalidDataException("3DS trades are not supported.");
             if (IsAdded && view is not null && ReferenceEquals(View, view) && host?.IsDestroyed != true)
             {
                 AppSessionHolder.SetSecondarySession(session);

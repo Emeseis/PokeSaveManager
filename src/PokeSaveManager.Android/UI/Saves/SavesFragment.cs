@@ -196,13 +196,7 @@ public sealed class SavesFragment : Fragment
                 });
             }
 
-            for (var i = 0; i < discovered.Count; i++)
-            {
-                var item = discovered[i];
-                Log.Info(
-                    LogTag,
-                    $"SavesTab [{i}]: [{item.Platform}/G{item.Generation}] {item.GameDisplayName} | OT={item.TrainerName} | {item.FilePath}");
-            }
+            Log.Info(LogTag, $"Save scan completed ({discovered.Count} found).");
         }
         catch (System.OperationCanceledException)
         {
@@ -256,7 +250,7 @@ public sealed class SavesFragment : Fragment
 
             AppSessionHolder.SetSession(session);
             mainActivity?.CheckpointDraft();
-            Log.Info(LogTag, $"Save opened: {item.FilePath} ({session.GetShortSaveBadge()})");
+            Log.Info(LogTag, $"Save opened (Gen {session.SaveFile.Generation}).");
             mainActivity?.ShowTab(1);
         }
         catch (Exception ex)
@@ -314,7 +308,7 @@ public sealed class SavesFragment : Fragment
         }
 
         var labels = backups
-            .Select(b => $"{b.OriginalFileName}\n{b.CreatedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} ({b.FileSizeBytes / 1024} KB)")
+            .Select(b => $"{b.Game ?? b.OriginalFileName}\n{b.CreatedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} ({b.FileSizeBytes / 1024} KB)")
             .ToArray();
 
         var listDlg = new AlertDialog.Builder(Context);
@@ -340,12 +334,17 @@ public sealed class SavesFragment : Fragment
             return;
         }
 
+        if (AppSessionHolder.CurrentSession?.IsDirty == true)
+        {
+            Toast.MakeText(Context, "Save or discard your edits before restoring.", ToastLength.Long)?.Show();
+            return;
+        }
         var targetPath = ResolveRestoreTargetPath(backup);
         if (targetPath is null)
         {
             var notFoundDlg = new AlertDialog.Builder(Context);
             notFoundDlg.SetTitle("Destination not found");
-            notFoundDlg.SetMessage($"Original path for '{backup.OriginalFileName}' was not found. Open the target save before restoring.");
+            notFoundDlg.SetMessage(backup.OriginalFileName == "main" ? "Cannot restore main without verified origin metadata." : $"Original path for '{backup.OriginalFileName}' was not found. Open the target save before restoring.");
             notFoundDlg.SetPositiveButton("OK", (_, _) => { });
             if (notFoundDlg.Show() is { } notFoundDialog)
             {
@@ -357,6 +356,7 @@ public sealed class SavesFragment : Fragment
         UiHelpers.ShowConfirmationDialog(
             Context,
             "Restore backup?",
+            (backup.Game is null ? "" : $"Close Azahar first. {backup.Game}\n") +
             $"Restore {backup.BackupFileName} to:\n{targetPath}\n\n" +
             (backup.OriginalPath is null
                 ? "Backup origin is unknown. Confirm that this is the original save. A safety backup will be created."
@@ -371,6 +371,8 @@ public sealed class SavesFragment : Fragment
         if (backup.OriginalPath is { } originalPath)
             return originalPath;
 
+        if (backup.Game is not null || backup.OriginalFileName.Equals("main", StringComparison.OrdinalIgnoreCase))
+            return null;
         var current = AppSessionHolder.CurrentSession;
         if (current is not null &&
             current.HasDirectFilePath &&

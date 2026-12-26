@@ -95,7 +95,7 @@ public sealed class MainActivity : AppCompatActivity
                 if (AppSessionHolder.CurrentSession is not { } session) return;
                 var builder = new AlertDialog.Builder(this);
                 builder.SetTitle("Open Save");
-                builder.SetMessage($"{session.GetShortSaveBadge()}\n{session.FileName}\n{(session.IsDirty ? "Unsaved changes" : "No unsaved changes")}");
+                builder.SetMessage($"{session.GetShortSaveBadge()}\nOT: {session.SaveFile.OT} • {session.SaveFile.PlayTimeString}\n{session.FileName}\n{(session.IsDirty ? "Unsaved changes" : "No unsaved changes")}");
                 builder.SetPositiveButton("Close", (_, _) => { });
                 var dialog = builder.Create()!;
                 UiHelpers.AttachGamepadDialogHandlers(dialog);
@@ -217,8 +217,8 @@ public sealed class MainActivity : AppCompatActivity
             _activeFragment = SupportFragmentManager.FindFragmentByTag($"tab_{_activeTabIndex}")
                 ?? SupportFragmentManager.FindFragmentById(Resource.Id.fragmentContainer);
             UpdateTabAppearance();
-            if (_activeFragment is null)
-                ShowTab(_activeTabIndex);
+            if (_activeTabIndex >= AvailableTabCount) ShowTab(1);
+            else if (_activeFragment is null) ShowTab(_activeTabIndex);
         }
         if (recovered && AppSessionHolder.ActiveEditor is not null)
             StartActivity(new Intent(this, typeof(PokemonEditorActivity)));
@@ -268,10 +268,13 @@ public sealed class MainActivity : AppCompatActivity
 
     private bool CanUpdateUi => !_lifetime.IsCancellationRequested && !IsFinishing && !IsDestroyed;
 
+    private int AvailableTabCount => AppSessionHolder.CurrentSession?.IsThreeDs == true ? 2 : TabCount;
+
     public void ShowTab(int index)
     {
         if (!_ready || !CanUpdateUi || SupportFragmentManager.IsStateSaved) return;
-        _activeTabIndex = Math.Clamp(index, 0, TabCount - 1);
+        if ((uint)index >= AvailableTabCount) return;
+        _activeTabIndex = index;
         UpdateTabAppearance();
 
         var tag = $"tab_{_activeTabIndex}";
@@ -341,7 +344,7 @@ public sealed class MainActivity : AppCompatActivity
         var intent = new Intent(Intent.ActionOpenDocument);
         intent.AddCategory(Intent.CategoryOpenable);
         intent.SetType("*/*");
-        intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
+        intent.AddFlags(ActivityFlags.GrantReadUriPermission);
         StartActivityForResult(intent, RequestOpenSafDocument);
     }
 
@@ -350,7 +353,7 @@ public sealed class MainActivity : AppCompatActivity
         var intent = new Intent(Intent.ActionOpenDocument);
         intent.AddCategory(Intent.CategoryOpenable);
         intent.SetType("*/*");
-        intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
+        intent.AddFlags(ActivityFlags.GrantReadUriPermission);
         StartActivityForResult(intent, RequestOpenSafDocumentSecondary);
     }
 
@@ -376,7 +379,7 @@ public sealed class MainActivity : AppCompatActivity
         {
             if (requestCode == RequestOpenSafDocument)
             {
-                ConfirmSessionReplacement(() => _ = OpenFromSafUriAsync(uri, isSecondary: false));
+                _ = OpenFromSafUriAsync(uri, isSecondary: false);
             }
             else if (requestCode == RequestOpenSafDocumentSecondary)
             {
@@ -421,7 +424,14 @@ public sealed class MainActivity : AppCompatActivity
     public override void OnWindowFocusChanged(bool hasFocus)
     {
         base.OnWindowFocusChanged(hasFocus);
-        if (hasFocus && _activeFragment is PartyBoxFragment partyBox && !partyBox.IsHidden)
+        // Nano and dialogs can take input without stopping this Activity.
+        if (!hasFocus)
+        {
+            _leftTrigger.Reset();
+            _rightTrigger.Reset();
+            return;
+        }
+        if (_activeFragment is PartyBoxFragment partyBox && !partyBox.IsHidden)
         {
             partyBox.OnHostWindowFocusGained();
         }
@@ -431,9 +441,10 @@ public sealed class MainActivity : AppCompatActivity
     {
         if (keyCode is Keycode.ButtonL2 or Keycode.ButtonR2)
         {
+            if (e?.RepeatCount > 0) return true;
             var left = keyCode == Keycode.ButtonL2;
             if ((left ? _leftTrigger : _rightTrigger).UpdateKey(true) && !IsLoadingOverlayVisible)
-                ShowTab((_activeTabIndex + TabCount + (left ? -1 : 1)) % TabCount);
+                ShowTab((_activeTabIndex + AvailableTabCount + (left ? -1 : 1)) % AvailableTabCount);
             return true;
         }
 
@@ -459,14 +470,14 @@ public sealed class MainActivity : AppCompatActivity
         if (GamepadInputHelper.IsTabPrev(keyCode) ||
             (_activeTabIndex is 0 or 2 or 6 or 7 && GamepadInputHelper.IsBoxPrev(keyCode)))
         {
-            ShowTab((_activeTabIndex + TabCount - 1) % TabCount);
+            ShowTab((_activeTabIndex + AvailableTabCount - 1) % AvailableTabCount);
             return true;
         }
 
         if (GamepadInputHelper.IsTabNext(keyCode) ||
             (_activeTabIndex is 0 or 2 or 6 or 7 && GamepadInputHelper.IsBoxNext(keyCode)))
         {
-            ShowTab((_activeTabIndex + 1) % TabCount);
+            ShowTab((_activeTabIndex + 1) % AvailableTabCount);
             return true;
         }
 
@@ -497,10 +508,11 @@ public sealed class MainActivity : AppCompatActivity
         if (e?.Action != MotionEventActions.Move || (e.Source & InputSourceType.Joystick) != InputSourceType.Joystick)
             return base.OnGenericMotionEvent(e);
 
-        var left = _leftTrigger.UpdateAxis(e.GetAxisValue(Axis.Brake));
-        var right = _rightTrigger.UpdateAxis(e.GetAxisValue(Axis.Gas));
+        // Leave HAT navigation to Android's focused window (including dialogs).
+        var left = _leftTrigger.UpdateAxis(Math.Max(e.GetAxisValue(Axis.Brake), e.GetAxisValue(Axis.Ltrigger)));
+        var right = _rightTrigger.UpdateAxis(Math.Max(e.GetAxisValue(Axis.Gas), e.GetAxisValue(Axis.Rtrigger)));
         if (left == right || IsLoadingOverlayVisible) return base.OnGenericMotionEvent(e);
-        ShowTab((_activeTabIndex + TabCount + (left ? -1 : 1)) % TabCount);
+        ShowTab((_activeTabIndex + AvailableTabCount + (left ? -1 : 1)) % AvailableTabCount);
         return true;
     }
 
@@ -567,6 +579,12 @@ public sealed class MainActivity : AppCompatActivity
     private void UpdateTopBar()
     {
         var session = AppSessionHolder.CurrentSession;
+        foreach (var tab in new[] { _btnTabTrainer, _btnTabBag, _btnTabBank, _btnTabTrade, _btnTabLegality, _btnTabTools })
+        {
+            if (tab is null) continue;
+            tab.Enabled = session?.IsThreeDs != true;
+            tab.Alpha = tab.Enabled ? 1f : 0.4f;
+        }
         var hasSession = session is not null;
         var isDirty = session?.IsDirty ?? false;
 
@@ -628,39 +646,45 @@ public sealed class MainActivity : AppCompatActivity
         SetLoadingOverlay(true, isSecondary ? "Loading Save B..." : "Loading save...");
         try
         {
-            try
-            {
-                ContentResolver?.TakePersistableUriPermission(
-                    uri,
-                    ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
-            }
-            catch
-            {
-                // Non-persistable SAF providers are still readable for the current session.
-            }
-
             var (bytes, fileName) = await ReadDocumentAsync(uri, MaxSaveImportBytes, "save.sav", read.Token);
             var session = await Task.Run(() => SaveSession.OpenFromBytes(bytes, fileName), read.Token);
+            if (isSecondary && session.IsThreeDs)
+                throw new InvalidDataException("3DS trades are not supported.");
             if (!CanUpdateUi || read.IsCancellationRequested || original?.Revision != revision ||
                 !ReferenceEquals(original, isSecondary ? AppSessionHolder.SecondarySession : AppSessionHolder.CurrentSession))
                 return;
 
-            if (isSecondary)
+            void ApplySession()
             {
-                AppSessionHolder.SetSecondarySession(session, uri);
+                try
+                {
+                    ContentResolver?.TakePersistableUriPermission(
+                        uri,
+                        ActivityFlags.GrantReadUriPermission);
+                }
+                catch
+                {
+                    // Non-persistable SAF providers are still readable for the current session.
+                }
+
+                if (isSecondary)
+                    AppSessionHolder.SetSecondarySession(session, uri);
+                else
+                {
+                    AppSessionHolder.SetSession(session, uri);
+                    ShowTab(1);
+                }
+                CheckpointDraft();
             }
-            else
-            {
-                AppSessionHolder.SetSession(session, uri);
-                ShowTab(1);
-            }
-            CheckpointDraft();
+
+            if (isSecondary) ApplySession();
+            else ConfirmSessionReplacement(ApplySession);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             Log.Error(LogTag, $"SAF save open failed ({ex.GetType().Name}).");
-            if (CanUpdateUi) Toast.MakeText(this, "Could not open the selected Gen 1–5 save.", ToastLength.Long)?.Show();
+            if (CanUpdateUi) Toast.MakeText(this, isSecondary ? "Trade requires a Gen 1–5 save." : "Unsupported or damaged save.", ToastLength.Long)?.Show();
         }
         finally
         {
@@ -722,6 +746,18 @@ public sealed class MainActivity : AppCompatActivity
             return false;
         }
 
+        if (session.IsThreeDs && session.HasDirectFilePath)
+        {
+            var decision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dialog = UiHelpers.ShowConfirmationDialog(this, "Save 3DS changes?",
+                $"Close Azahar first. Replace {session.GetShortSaveBadge()} ({session.FileName}) after creating a backup?",
+                "Save", "Cancel", () => decision.TrySetResult(true));
+            if (dialog is null) return false;
+            dialog.DismissEvent += (_, _) => decision.TrySetResult(false);
+            if (!await decision.Task || !CanUpdateUi || !ReferenceEquals(session, AppSessionHolder.CurrentSession) ||
+                _isSaving || AppSessionHolder.IsBusyMutatingSession || AppSessionHolder.HasPendingTrade) return false;
+        }
+
         _isSaving = true;
         AppSessionHolder.IsBusyMutatingSession = true;
         UpdateTopBar();
@@ -737,7 +773,7 @@ public sealed class MainActivity : AppCompatActivity
                 var bakName = writeResult.BackupFilePath is not null
                     ? System.IO.Path.GetFileName(writeResult.BackupFilePath)
                     : "none";
-                Log.Info(LogTag, $"Save written: {writeResult.TargetFilePath} | Backup={writeResult.BackupFilePath}");
+                Log.Info(LogTag, "Save written and verified.");
                 if (CanUpdateUi) Toast.MakeText(this, $"Saved. Backup: {bakName}", ToastLength.Long)?.Show();
                 return true;
             }
