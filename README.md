@@ -1,8 +1,20 @@
 # PokéSaveManager
 
-Native **`.NET 11 for Android` (`arm64-v8a`)** Pokémon save manager and editor (**Gen 1–5**) built specifically for the **Anbernic RGDS** running **GammaOS Core 1.4.4** (`640×480` @ `160 dpi`).
+Native **`.NET 11 for Android` (`arm64-v8a`)** Pokémon save manager and editor (**Gen 1–7**) built specifically for the **Anbernic RGDS** running **GammaOS Core 1.5.2** (`640×480` @ `160 dpi`).
 
 Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspired by / based on [**`PKMDS-Blazor`**](https://github.com/codemonkey85/PKMDS-Blazor), reimagined with native Android XML Views and `RecyclerView` — **zero WebView, zero WebAssembly**, full **touch + physical gamepad (`gammapad`)** support, and offline nearest-neighbor pixel-art sprites.
+
+## Compatibility and roadmap
+
+The project targets **Generations 1–7**, through **Ultra Sun and Ultra Moon**. Mainline 3DS saves open directly in Party / Box with a limited editor.
+
+| Platform | Games | Status |
+|---|---|---|
+| GB, GBC, GBA, DS | Mainline Gen 1–5 | Supported |
+| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box and basic editing |
+| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box and basic editing |
+
+For 3DS, only Saves and Party / Box are active. Trainer, Bag, Bank, Trade, Tools, PID generation, Met/OT and legality repairs remain unavailable. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
 
 ## Screenshots
 
@@ -17,7 +29,7 @@ Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspi
 ## Features
 
 - **RGDS Save Discovery, SAF & Automatic Backups:**
-  - Automatically scans RGDS emulator save directories for valid **Gen 1–5** Pokémon saves (`.srm`, `.sav`, `.dsv`), filtering out non-Pokémon saves, zero-byte files, and Gen 6+ files.
+  - Automatically scans RGDS emulator save directories for valid **Gen 1–5** Pokémon saves (`.srm`, `.sav`, `.dsv`), and checks the Azahar Nano title directories separately for 3DS saves.
   - Supports manual file selection via Android Storage Access Framework (SAF).
   - Direct saves use timestamped `.bak` backups in `/storage/emulated/0/PokeSaveManager/backups/` and same-directory temporary files. Saves opened with SAF export to a new, byte-verified copy. The backup browser lists and restores local backups.
 - **Party / Box Split View (`640×480`):**
@@ -65,7 +77,7 @@ Use touch or the RGDS physical controls (`gammapad`). Text entry and the Android
 | **D-Pad** | Navigate lists, slots, and buttons | Navigate fields and tabs | Move selection |
 | **A** | Open save / Edit selected slot (`Party / Box`) / Activate focused view | Activate focused field or button | Confirm / Select item |
 | **B / Back** | Cancel the active operation, return from a tool to the hub, or show the exit prompt | Cancel active `PID+IV` search or `Auto-Legalize` / Close prompt | Dismiss dialog |
-| **X** | Open `PID+IV` tab directly for selected Pokémon | Roll `PID+IV` / Cancel search (on `PID+IV` tab) | — |
+| **X** | Open `PID+IV` for Gen 1–5 or `Stats` for 3DS | Roll `PID+IV` / Cancel search (on `PID+IV` tab) | — |
 | **Y** | Start / Confirm / Cancel `Move/Swap` | — | — |
 | **L1 / R1** | Change boxes, pouches, or tool modes where supported, or switch tabs from Saves, Trainer, Legal, and the Tools hub | Previous / Next Editor sub-tab | — |
 | **L2 / R2 / Select** | Previous (`L2`) / Next (`R2`, `Select`) main tab | — | — |
@@ -82,51 +94,67 @@ Use touch or the RGDS physical controls (`gammapad`). Text entry and the Android
 | **QA saves** | A dedicated test folder | Use copies when testing edits, restore, SAF, or Trade |
 | **Pokémon Bank DB** | `/storage/emulated/0/PokeSaveManager/bank.db` | Offline SQLite database storing banked Gen 1–5 Pokémon |
 
-## Build & Deploy Prerequisites
+### Azahar Nano storage and basic editing
 
-- **Windows** with PowerShell
-- **`.NET 11 SDK`** (`net11.0`) with the **`android`** workload installed (`dotnet workload install android`)
-- **Android SDK** (`net11.0-android`, `android-arm64`)
-- **ADB** in `PATH` with the Anbernic RGDS connected over USB
+The [Azahar Nano guide](https://wiki.gammaos.net/azahar-nano) places game data under `azahar-nano` on internal storage by default. **Settings → Game Settings → Azahar Data Folder** moves the data with the folder. Saves follow the title ID. The following pattern was observed on an RG DS running Core 1.5.2.
 
-## Building, Testing & Deploying
-
-With the RGDS connected over USB, run from the `PokeSaveManager/` directory:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1
+```text
+/storage/emulated/0/azahar-nano/sdmc/Nintendo 3DS/*/*/title/00040000/*/data/00000001/main
 ```
 
-The deploy script automatically:
-1. Runs the unit test suite (`PokeSaveManager.Core.Tests`) in `Release` configuration.
-2. Compiles the trimmed `Release` APK (`net11.0-android`, `android-arm64`).
-3. Installs or updates `com.rgds.pokesavemanager` via `adb install -r`.
-4. Grants `MANAGE_EXTERNAL_STORAGE` via `appops`.
-5. Launches `MainActivity` on the RGDS upper screen (`displayId=2`, falling back to default display if unavailable).
-6. Hands off from the resident GammaOS Nano overlay when it is running, then checks that the app has focus on the target display and Nano has released input.
+Close the emulator after saving in-game. Open **Saves → Refresh** and select a **3DS** row with A or touch. If you moved the data folder, use **Open file...** to select the individual `main` file or an isolated copy. Discovery skips unrecognized formats and invalid checksums.
 
-If Nano is still in its initial boot menu, open PokéSaveManager from **Game > Applications** and select **Run on Primary Screen** in its options.
+**Test on an isolated copy first.** Local round-trip tests cover all eight games, with synthetic data and X/Moon fixtures. Loading an edited copy in Azahar Nano on the RG DS still needs verification.
 
-Optional parameters:
-- `-Configuration Debug` — build/deploy Debug instead of Release.
-- `-Serial <device_serial>` — target a specific ADB device serial.
-- `-SkipTests` — skip running `dotnet test` before building the APK.
+- **A** opens the selected Pokémon. **X** goes directly to Stats. Use **L1/R1** to change boxes or cycle through Main, Stats and Moves. **Y** moves or swaps slots. Protected Box slots cannot be overwritten.
+- **Apply** updates the session in memory. **Cancel** discards the editor clone. Start in the editor applies the edit. Start on the main screen saves pending changes.
+- **Open file...** uses Android's document picker. Saving exports a new, byte-verified copy. Keep the original and load the copy separately for testing.
+- **Direct save** replaces the discovered file after confirmation. Close Azahar first. The app checks the original hash, creates and verifies a backup with path metadata, then reopens the staged file before replacement. Reopen the save if another app changed it.
+- **Backups** identifies the game and date. Restoring a 3DS backup requires its recorded original path, format, version and hash. Never match saves by the name `main` alone. Restore with the emulator closed and restart the game from its in-game save. Loading an old save state can undo edits.
 
-To run the Core unit tests standalone:
+## Linux development
 
-```powershell
-dotnet test .\tests\PokeSaveManager.Core.Tests\PokeSaveManager.Core.Tests.csproj -c Release
+Use Bash, Python 3.9+, .NET SDK 11 with the Android workload, JDK 21, Android SDK platform 37.0, Build Tools (tested with 36.0.0) and platform-tools. Set `JAVA_HOME` to the JDK and `ANDROID_HOME` to the SDK (default `~/Android/Sdk`). Put `adb` on PATH. No PowerShell or connected console is required for local builds.
+
+```bash
+dotnet workload list
+# If android is missing, run dotnet workload install android
+./scripts/test.sh
+./scripts/build.sh
+./scripts/build.sh Debug  # optional
 ```
 
-Offline Gen 1–5 pixel-art sprites are already bundled in `src/PokeSaveManager.Android/Assets/sprites/`. If you ever want to manually re-sync sprites from an external sprites directory (e.g. a local `PKMDS-Blazor` checkout), use the optional helper script (not required to build, test, or run the project):
+The tests cover the Core and simulated ADB checks. The build signs the APK and verifies its signature, package and ARM64 ABI. The Release output is `src/PokeSaveManager.Android/bin/Release/net11.0-android/android-arm64/com.rgds.pokesavemanager-Signed.apk`. The manifest keeps min SDK 29 and target SDK 34 for this cycle. Compiling against API 37 can report XA4211 and XA1006.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\sync-sprites.ps1 -SourceRoot <path-to-sprites-root>
-```
+## RG DS deployment
+
+Connect one authorized RG DS over USB or append `--serial SERIAL` to select it. Run each operation separately.
+
+| Command | Effect |
+|---|---|
+| `./scripts/deploy.sh status` | Read-only preflight. Checks RG DS, Core 1.5.2, displays 0 and 2, package, storage mode, Nano and upper-window focus. This is also the default action. |
+| `./scripts/deploy.sh install` | Run tests, build Release, verify the APK and prompt before installing. An update stops the app. Save work first. |
+| `./scripts/deploy.sh grant` | Separately prompt for all-files access for direct discovery and writes. Skip this for document-picker testing. |
+
+Before a change, the helper saves filtered state in a private `pokesave-rgds-*` directory under your home folder. It checks again before applying and reads back afterward. For an update it saves the installed single APK and checks the signing certificate. Keep the same signing key across hosts. A prior APK is not a data backup and Android may reject downgrades. Removing a fresh install deletes private app data. For a permission rollback, restore the recorded app-op mode after checking current state.
+
+Open the app through **Nano → Game → Applications**. Check **Run on Primary Screen** in its options if needed. Run status again and confirm the app is visible on the upper panel and receives input. The helper never changes Nano properties. Check touch, D-Pad focus in lists and dialogs, X for PID, Y for swap, L2/R2 single-step navigation, and returning from the keyboard or Control Center. Use only test copies.
+
+Windows users can run `powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 -Action status` with Python 3 on PATH as `python` and `ANDROID_HOME` set. Use `-Action install` or `-Action grant` separately. The old automatic handoff has been removed.
+
+### Offline sprites
+
+The APK includes all 807 base species through Zeraora. Party, Box and editor views resolve artwork from species, form, game context and gender. This includes Mega Evolutions, Alolan forms, Primal Reversion, Vivillon patterns and Necrozma forms. Artwork follows the stored form. Holding a Mega Stone does not change the displayed form.
+
+Totem size variants use the matching normal or regional artwork. Scatterbug, Spewpa, Mothim, Rockruff and Mimikyu share their base artwork across forms. Missing species still use the unknown sprite. The tests check every form reported by the four 3DS game families against the packaged asset directory.
+
+Gen 6–7 artwork comes from [PKMDS-Blazor](https://github.com/codemonkey85/PKMDS-Blazor/tree/47e6bd6e6c0f4c2b4d107f339ee0f6a7c2ab472d/Pkmds.Rcl/wwwroot/sprites/a). The six ORAS Cosplay Pikachu images come from [PKHeX Big Pokémon Sprites](https://github.com/kwsch/PKHeX/tree/393742353e7f679f5be8838b30acfd362e05bf98/PKHeX.Drawing.PokeSprite/Resources/img/Big%20Pokemon%20Sprites), renamed from b_25-1c through b_25-6c to the a_ prefix. Keep the c suffix to distinguish Alola caps.
+
+To preview a refresh from an authorized sprite directory, run `python3 scripts/sync-sprites.py /path/to/sprites`. Add `--apply` to copy matching PNGs without deleting existing files. Use `--target DIR` to stage elsewhere.
 
 ## Project Structure
 
-- [`src/PokeSaveManager.Core/`](src/PokeSaveManager.Core/) — Pure `.NET 11` library (100% testable on Windows):
+- [`src/PokeSaveManager.Core/`](src/PokeSaveManager.Core/) — Pure `.NET 11` library (testable on Linux and Windows):
   - `Saves/` — `SaveFileLoader`, `SaveDiscoveryService`, `SaveBackupService`, `SaveSession`.
   - `Editing/` — `PokemonSlotRef`, `PokemonEditorModel`, `ClassicPidIvGenerator`, `PidIvLiveGenerator`.
   - `Legality/` — `LegalityStatus`, `LegalityUiHelper`, `LegalityReportService`, `LegalityFixService`, `LegalizationService`, `PkmDiffer`.
@@ -142,7 +170,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\sync-sprites.ps1 -SourceRoot 
   - `UI/` — `MainActivity` (8 tabs), the Tools hub and screens, the Pokémon editor, and the main save-management tabs.
   - `Assets/sprites/` & `Resources/` — Offline pixel-art sprites and `640×480` dark-theme XML layouts/drawables.
 - [`tests/PokeSaveManager.Core.Tests/`](tests/PokeSaveManager.Core.Tests/) — xUnit tests covering real Gen 1–5 save fixtures, backup/restore, slot operations, editor mutations, `PID+IV` generation, legality scanning, Auto-Legalize, Bank and Trade, Pokédex and Search, Encounter and Mystery Gift, Batch, RTC, Feebas, and Records.
-- [`scripts/`](scripts/) — `deploy.ps1` and `sync-sprites.ps1` (optional manual sprite sync helper).
+- [`scripts/`](scripts/) — Linux build and test scripts, shared RG DS preflight and deployment, and optional sprite sync.
 
 ## Credits & Acknowledgments
 

@@ -1,7 +1,9 @@
 # PokeSaveManager — Project Rules
 
 ## Architecture & Scope
-- Native `.NET 11` Android app (`arm64-v8a`, `com.rgds.pokesavemanager`) for **Gen 1–5** Pokémon saves on the Anbernic RGDS.
+- Native `.NET 11` Android app (`arm64-v8a`, `com.rgds.pokesavemanager`) for the Anbernic RG DS running **GammaOS Core 1.5.2**. Project scope is **Gen 1–7** through Ultra Sun/Ultra Moon. Gen 6–7 use validated SaveSession loading, Party/Box and the Main, Stats and Moves editor tabs. Keep Trainer, Bag, Bank, Trade, PID generation, Met/OT, legality repairs and Tools unavailable for 3DS until separately validated.
+- Target mainline X/Y, Omega Ruby/Alpha Sapphire, Sun/Moon and Ultra Sun/Ultra Moon only for 3DS. Exclude demos, Let's Go and later titles. Gate capabilities by concrete save type and version. Do not enable new formats by raising the generation ceiling alone.
+- Use the save's actual limits for species, moves and abilities. Require a checksum-valid mainline save, verified backup and source hash before 3DS replacement. Require original path metadata to restore a 3DS backup. SAF always exports a new copy. Add fixture tests for each new family and regression tests for existing generations.
 - `src/PokeSaveManager.Core/` (`net11.0`): all save I/O, editing, PID+IV generation, legality, and sprite-path logic. Keep it 100% Android-free and covered by unit tests in `tests/PokeSaveManager.Core.Tests/`.
 - `src/PokeSaveManager.Android/` (`net11.0-android`): native Android XML Views and `RecyclerView` — **no WebView** and no MAUI.
 - Do not read sibling workspace projects unnecessarily (`../PKMDS-Blazer` is read-only reference only when explicitly needed; never read `../PokeStatsGen3`).
@@ -13,6 +15,7 @@
 ## 640×480 UI & Controls
 - Design for `640×480 @ 160 dpi` (landscape): keep labels and buttons concise so text never truncates.
 - Every screen, list, and dialog must work with both **touch** and the **physical gamepad** (D-Pad, A/B/X/Y, L1/R1/L2/R2, Start). Always call `UiHelpers.AttachGamepadDialogHandlers` on new `AlertDialog`s.
+- GammaPad on Core 1.5.2 reports printed X as ButtonX (PID on Gen 1–5, Stats on 3DS) and Y as ButtonY (swap). Keep digital triggers and analog fallback deduplicated. Check HAT_X/Y navigation on hardware before adding synthetic D-Pad events.
 - The Pokémon Editor always mutates a clone of the `PKM` until the user confirms with **Apply**.
 
 ## Trimmer (`Release`)
@@ -22,14 +25,13 @@
 ## Save Safety
 - Never write to the user's original save files during manual or automated testing; use fixtures in `tests/PokeSaveManager.Core.Tests/TestFiles/` or copies in a test folder.
 - Always preserve automatic `.bak` backups in `/storage/emulated/0/PokeSaveManager/backups/`, atomic writes (`.tmp` → size check → replace), and exclusion of `/Drastic/backup/` during save discovery.
+- Azahar Nano can relocate its data folder. Match extensionless `main` only under a verified title save path. Never infer backup ownership from that basename. Preserve source identity, hash and version. Use isolated copies with the emulator closed.
 
-## Build, Tests, Deploy & Screenshots
-- Unit tests:
-  `dotnet test tests\PokeSaveManager.Core.Tests\PokeSaveManager.Core.Tests.csproj -c Release`
-- Full deploy (tests + Release APK + `adb install -r` + `MANAGE_EXTERNAL_STORAGE` + launch on `displayId 2`):
-  `powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1` (supports `-SkipTests`, `-Configuration Debug`, `-Serial`).
-- Post-deploy logcat check: `adb logcat -d -s PokeSaveManager AndroidRuntime`
-- Upper-screen screenshots (`displayId 2` / HWC `Display 1`): `adb shell screencap -d 1 -p /data/local/tmp/shot.png` (use `adb shell input -d 2 ...` to navigate without saving anything to disk).
+## Linux build and RG DS validation
+- Linux is the primary development host. See README for SDK requirements. Run `./scripts/test.sh` and `./scripts/build.sh` for Release. Use `./scripts/build.sh Debug` for local troubleshooting.
+- Start with `./scripts/deploy.sh status` (read-only). Recheck model, variant, firmware, displays, Nano and package state. The observed upper Android display is 2 and the lower is 0. Android focus alone cannot confirm visibility.
+- Follow the RG DS workspace rules. Before each change save prior state, explain impact and reversal, and obtain explicit authorization for that operation. Recheck afterward. No standing permissions. Never persist identifiers, raw dumps, screenshots or sensitive input.
+- `./scripts/deploy.sh install` and `./scripts/deploy.sh grant` are separate interactive operations. Never silently uninstall, write Nano properties, move tasks or grant storage. Open through Nano → Game → Applications. Check status, physical visibility, touch, X/Y, D-Pad, triggers, dialogs, IME and focus recovery. Do not infer app storage access from ADB.
 
 ## Commits
 - Use simple Conventional Commit prefixes in English **without scopes** (e.g., `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`). Do not use parenthesized scopes like `chore(deps):`.
