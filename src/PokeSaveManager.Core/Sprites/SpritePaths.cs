@@ -1,4 +1,3 @@
-using System.Text;
 using PKHeX.Core;
 
 namespace PokeSaveManager.Core.Sprites;
@@ -45,21 +44,28 @@ public static class SpritePaths
             return PokemonFallbackFile;
         }
 
-        var sb = new StringBuilder("a/a_");
-        if (species is (ushort)Species.Frillish or (ushort)Species.Jellicent && gender == (byte)Gender.Female)
+        var id = (Species)species;
+        // Cosmetic data and Totem size do not always have separate artwork.
+        form = id switch
         {
-            sb.Append(species).Append('f');
-        }
-        else if (form > 0)
+            Species.Raticate or Species.Marowak when form == 2 => 1,
+            Species.Mothim or Species.Scatterbug or Species.Spewpa or Species.Rockruff or
+            Species.Mimikyu or Species.Gumshoos or Species.Vikavolt or Species.Ribombee or
+            Species.Araquanid or Species.Lurantis or Species.Salazzle or Species.Togedemaru or
+            Species.Kommoo => 0,
+            _ => form,
+        };
+
+        if (form != 0)
         {
-            sb.Append(species).Append('-').Append(form);
-        }
-        else
-        {
-            sb.Append(species);
+            // ORAS Cosplay and Alola cap Pikachu reuse the same form numbers.
+            var suffix = id == Species.Pikachu && context == EntityContext.Gen6 ? "c" : "";
+            return $"a/a_{species}-{form}{suffix}.png";
         }
 
-        return sb.Append(".png").ToString();
+        var female = gender == (byte)Gender.Female && id is Species.Pikachu or Species.Hippopotas or
+            Species.Hippowdon or Species.Unfezant or Species.Frillish or Species.Jellicent or Species.Pyroar;
+        return female ? $"a/a_{species}f.png" : $"a/a_{species}.png";
     }
 
     public static string GetItemSprite(int item, EntityContext context) => context switch
