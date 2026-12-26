@@ -51,12 +51,12 @@ public static class GamepadInputHelper
     public static bool IsBoxNext(Keycode keyCode) =>
         keyCode is Keycode.ButtonR1;
 
-    // The Xbox keycodes are reversed relative to the labels printed on the RGDS.
+    // GammaPad on RG DS Core 1.5.2 reports the printed X/Y labels directly.
     public static bool IsSwapAction(Keycode keyCode) =>
-        keyCode is Keycode.ButtonX;
+        keyCode is Keycode.ButtonY;
 
     public static bool IsSecondaryAction(Keycode keyCode) =>
-        keyCode is Keycode.ButtonY;
+        keyCode is Keycode.ButtonX;
 
     public static bool IsDiscreteAction(Keycode keyCode) =>
         IsConfirm(keyCode) || IsCancel(keyCode) || IsSwapAction(keyCode) || IsSecondaryAction(keyCode) ||
