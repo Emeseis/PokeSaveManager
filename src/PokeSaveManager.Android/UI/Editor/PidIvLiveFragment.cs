@@ -654,7 +654,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
     {
         var isGen12 = format <= 2;
         var isGen34 = format is 3 or 4;
-        var isGen5 = format >= 5;
+        var isGen5 = format == 5;
 
         if (_tvMethodTitle is not null)
         {
@@ -662,7 +662,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
                 ? "DV Preset"
                 : isGen5
                     ? "Gen 5 Mode"
-                    : "RNG Method (Gen 3/4)";
+                    : format >= 6 ? $"Gen {format} • PID + IVs" : "RNG Method (Gen 3/4)";
         }
 
         if (_llMethodButtons is not null)
@@ -677,13 +677,13 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
         if (_llConstraintsSection is not null)
             _llConstraintsSection.Visibility = isGen12 ? ViewStates.Gone : ViewStates.Visible;
         if (_cbKeepIvs is not null)
-            _cbKeepIvs.Visibility = isGen34 ? ViewStates.Visible : ViewStates.Gone;
+            _cbKeepIvs.Visibility = isGen34 || format >= 6 ? ViewStates.Visible : ViewStates.Gone;
 
         if (_llShinySection is not null)
             _llShinySection.Visibility = format >= 2 ? ViewStates.Visible : ViewStates.Gone;
 
         if (_llIvFiltersSection is not null)
-            _llIvFiltersSection.Visibility = isGen34 ? ViewStates.Visible : ViewStates.Gone;
+            _llIvFiltersSection.Visibility = isGen34 || format >= 6 ? ViewStates.Visible : ViewStates.Gone;
     }
 
     private void UpdateControlsAppearance()
@@ -726,7 +726,7 @@ public sealed class PidIvLiveFragment : Fragment, IGamepadKeyHandler
                 ? "Cancel Search"
                 : format <= 2
                     ? "Generate DVs (X)"
-                    : format >= 5
+                    : format == 5
                         ? "Generate PID (X)"
                         : "Generate PID + IVs (X)";
         }

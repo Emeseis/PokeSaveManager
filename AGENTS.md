@@ -1,8 +1,9 @@
 # PokeSaveManager — Project Rules
 
 ## Architecture & Scope
-- Native `.NET 11` Android app (`arm64-v8a`, `com.rgds.pokesavemanager`) for the Anbernic RG DS running **GammaOS Core 1.5.2**. Project scope is **Gen 1–7** through Ultra Sun/Ultra Moon. Gen 6–7 use validated SaveSession loading, Party/Box and the Main, Stats and Moves editor tabs. Keep Trainer, Bag, Bank, Trade, PID generation, Met/OT, legality repairs and Tools unavailable for 3DS until separately validated.
+- Native `.NET 11` Android app (`arm64-v8a`, `com.rgds.pokesavemanager`) for the Anbernic RG DS running **GammaOS Core 1.5.2**. Project scope is **Gen 1–7** through Ultra Sun/Ultra Moon. Gen 6–7 use validated SaveSession loading, Party/Box, save-wide legality reports and the Main, Stats, PID+IV, Moves and Legal editor tabs. Keep Trainer, Bag, Bank, Trade, Met/OT, legality repairs and Tools unavailable for 3DS until separately validated.
 - Target mainline X/Y, Omega Ruby/Alpha Sapphire, Sun/Moon and Ultra Sun/Ultra Moon only for 3DS. Exclude demos, Let's Go and later titles. Gate capabilities by concrete save type and version. Do not enable new formats by raising the generation ceiling alone.
+- For PK6 and PK7, preserve the encryption constant and require a valid PKHeX result matching the original encounter before applying a PID roll. Exclude transfers, event gifts and unknown encounters.
 - Use the save's actual limits for species, moves and abilities. Require a checksum-valid mainline save, verified backup and source hash before 3DS replacement. Require original path metadata to restore a 3DS backup. SAF always exports a new copy. Add fixture tests for each new family and regression tests for existing generations.
 - `src/PokeSaveManager.Core/` (`net11.0`): all save I/O, editing, PID+IV generation, legality, and sprite-path logic. Keep it 100% Android-free and covered by unit tests in `tests/PokeSaveManager.Core.Tests/`.
 - `src/PokeSaveManager.Android/` (`net11.0-android`): native Android XML Views and `RecyclerView` — **no WebView** and no MAUI.
@@ -15,7 +16,7 @@
 ## 640×480 UI & Controls
 - Design for `640×480 @ 160 dpi` (landscape): keep labels and buttons concise so text never truncates.
 - Every screen, list, and dialog must work with both **touch** and the **physical gamepad** (D-Pad, A/B/X/Y, L1/R1/L2/R2, Start). Always call `UiHelpers.AttachGamepadDialogHandlers` on new `AlertDialog`s.
-- GammaPad on Core 1.5.2 reports printed X as ButtonX (PID on Gen 1–5, Stats on 3DS) and Y as ButtonY (swap). Keep digital triggers and analog fallback deduplicated. Check HAT_X/Y navigation on hardware before adding synthetic D-Pad events.
+- GammaPad on Core 1.5.2 reports printed X as ButtonX (PID+IV on Gen 1–7) and Y as ButtonY (swap). Keep digital triggers and analog fallback deduplicated. Check HAT_X/Y navigation on hardware before adding synthetic D-Pad events.
 - The Pokémon Editor always mutates a clone of the `PKM` until the user confirms with **Apply**.
 
 ## Trimmer (`Release`)

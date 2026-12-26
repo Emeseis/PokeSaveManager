@@ -11,10 +11,10 @@ The project targets **Generations 1–7**, through **Ultra Sun and Ultra Moon**.
 | Platform | Games | Status |
 |---|---|---|
 | GB, GBC, GBA, DS | Mainline Gen 1–5 | Supported |
-| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box and basic editing |
-| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box and basic editing |
+| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, editing, legality and PID+IV |
+| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, editing, legality and PID+IV |
 
-For 3DS, only Saves and Party / Box are active. Trainer, Bag, Bank, Trade, Tools, PID generation, Met/OT and legality repairs remain unavailable. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
+For 3DS, Saves, Party / Box and Legal are active. Trainer, Bag, Bank, Trade, Tools, Met/OT and legality repairs remain unavailable. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
 
 ## Screenshots
 
@@ -36,16 +36,17 @@ For 3DS, only Saves and Party / Box are active. Trainer, Bag, Bank, Trade, Tools
   - Compact `2×3` Party grid + selected Pokémon overview card (sprite, level, nature, ability, held item, live stats/IVs/EVs, and async legality badge) alongside a `6×5` (Gen 3–5) or `5×4` (Gen 1–2) Box grid.
   - Supports **Swap / Move**, **Clone to empty Box slot**, and **Delete** (protecting the last remaining Party member).
 - **Full Gen 1–5 Pokémon Editor:**
-  - Edits a safe clone in `Main`, `Stats` (IVs/EVs in Gen 3–5; DVs/Stat EXP in Gen 1–2), `PID+IV`, `Moves`, `Met/OT`, and `Legal` tabs until **Apply** is pressed.
+  - Edits a safe clone in `Main`, `Stats` (IVs/EVs in Gen 3–7; DVs/Stat EXP in Gen 1–2), `PID+IV`, `Moves`, `Met/OT`, and `Legal` tabs until **Apply** is pressed.
   - Automatically adapts visible fields to the Pokémon's generation.
 - **Live `PID + IV` Generator:**
   - **Gen 3–4:** `Method 1`, `Method 2`, and `Method 4` LCRNG generation (with automatic encounter method suggestion), `Keep Nature / Gender / Ability / Exact IVs`, Shiny mode (`Avoid` / `Any` / `Force`), optional per-stat / total IV filters, live recalculated stats with deltas, Hidden Power, and legality preview.
   - **Gen 5:** independent PID generation preserving Nature/Gender/Ability/Shiny without changing IVs.
+  - **Gen 6–7** — For native Pokémon, press X in Party / Box to roll a PID and either keep IVs or set minimums per stat and overall. The generator preserves the encryption constant, checks shiny restrictions and accepts only PKHeX-valid results matching the original encounter. It stops after 128 attempts. Transfers, event gifts and unknown encounters are excluded. Use Undo before Apply to revert a roll.
   - **Gen 1–2:** fast DV presets (`Normal`, `Shiny Gen 2`, `Max DVs`).
   - Includes a **15-roll Undo stack** (`Undo`) so great rolls are never lost.
 - **Save-Wide Legality Report & Auto-Legalize:**
   - Scans Party and all Boxes in the background with progress/cancellation and clickable `Legal` / `Fishy` / `Illegal` filters.
-  - Provides one-tap Quick Fixes (`Moves`, `Ball`, `Met Location`, `Ribbons`), individual and batch **Auto-Legalize** (`preserve-details` surgical/encounter repair with `rebuild` fallback), and a field-by-field `Diff` summary dialog.
+  - Gen 1–5 only — provides one-tap Quick Fixes (`Moves`, `Ball`, `Met Location`, `Ribbons`), individual and batch **Auto-Legalize** (`preserve-details` surgical/encounter repair with `rebuild` fallback), and a field-by-field `Diff` summary dialog.
 - **Trainer Info & Gym Badges (`Trainer` tab):**
   - Edit OT Name, Gender, TID, SID (with read-only TSV), Rival Name, Money, Coins, Battle Frontier / Battle Subway BP, Pokéathlon Points, and Playtime (`HH:MM:SS` + Reset), with optional automatic sync of OT/TID/SID/Gender to owned Pokémon.
   - Toggle 8-badge (Kanto, Hoenn, Sinnoh, Unova BW/B2W2) and 16-badge (Johto + Kanto in GSC/HGSS) layouts with pixel-art badge sprites.
@@ -77,7 +78,7 @@ Use touch or the RGDS physical controls (`gammapad`). Text entry and the Android
 | **D-Pad** | Navigate lists, slots, and buttons | Navigate fields and tabs | Move selection |
 | **A** | Open save / Edit selected slot (`Party / Box`) / Activate focused view | Activate focused field or button | Confirm / Select item |
 | **B / Back** | Cancel the active operation, return from a tool to the hub, or show the exit prompt | Cancel active `PID+IV` search or `Auto-Legalize` / Close prompt | Dismiss dialog |
-| **X** | Open `PID+IV` for Gen 1–5 or `Stats` for 3DS | Roll `PID+IV` / Cancel search (on `PID+IV` tab) | — |
+| **X** | Open `PID+IV` for Gen 1–7 | Roll `PID+IV` / Cancel search (on `PID+IV` tab) | — |
 | **Y** | Start / Confirm / Cancel `Move/Swap` | — | — |
 | **L1 / R1** | Change boxes, pouches, or tool modes where supported, or switch tabs from Saves, Trainer, Legal, and the Tools hub | Previous / Next Editor sub-tab | — |
 | **L2 / R2 / Select** | Previous (`L2`) / Next (`R2`, `Select`) main tab | — | — |
@@ -169,7 +170,7 @@ To preview a refresh from an authorized sprite directory, run `python3 scripts/s
   - `Infrastructure/` — `AppSessionHolder`, `SpriteCache`, `GamepadInputHelper`, `UiHelpers`.
   - `UI/` — `MainActivity` (8 tabs), the Tools hub and screens, the Pokémon editor, and the main save-management tabs.
   - `Assets/sprites/` & `Resources/` — Offline pixel-art sprites and `640×480` dark-theme XML layouts/drawables.
-- [`tests/PokeSaveManager.Core.Tests/`](tests/PokeSaveManager.Core.Tests/) — xUnit tests covering real Gen 1–5 save fixtures, backup/restore, slot operations, editor mutations, `PID+IV` generation, legality scanning, Auto-Legalize, Bank and Trade, Pokédex and Search, Encounter and Mystery Gift, Batch, RTC, Feebas, and Records.
+- [`tests/PokeSaveManager.Core.Tests/`](tests/PokeSaveManager.Core.Tests/) — xUnit tests covering Gen 1–7 save fixtures, backup/restore, slot operations, editor mutations, `PID+IV` generation, legality scanning, Auto-Legalize, Bank and Trade, Pokédex and Search, Encounter and Mystery Gift, Batch, RTC, Feebas, and Records.
 - [`scripts/`](scripts/) — Linux build and test scripts, shared RG DS preflight and deployment, and optional sprite sync.
 
 ## Credits & Acknowledgments

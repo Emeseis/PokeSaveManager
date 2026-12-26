@@ -377,7 +377,6 @@ public sealed class MainTabFragment : Fragment
         _suppressCheckEvents = true;
         try
         {
-            if (_btnOpenPidIv is not null) _btnOpenPidIv.Visibility = ed.Format >= 6 ? ViewStates.Gone : ViewStates.Visible;
             if (_cbShiny is not null) _cbShiny.Enabled = ed.Format < 6;
             if (_cbEgg is not null) _cbEgg.Enabled = ed.Format < 6;
             if (_btnSpecies is not null) _btnSpecies.Text = $"#{pkm.Species:000} {ed.GetSpeciesDisplayName()}";

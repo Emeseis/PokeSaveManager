@@ -217,7 +217,7 @@ public sealed class MainActivity : AppCompatActivity
             _activeFragment = SupportFragmentManager.FindFragmentByTag($"tab_{_activeTabIndex}")
                 ?? SupportFragmentManager.FindFragmentById(Resource.Id.fragmentContainer);
             UpdateTabAppearance();
-            if (_activeTabIndex >= AvailableTabCount) ShowTab(1);
+            if (!IsTabAvailable(_activeTabIndex)) ShowTab(1);
             else if (_activeFragment is null) ShowTab(_activeTabIndex);
         }
         if (recovered && AppSessionHolder.ActiveEditor is not null)
@@ -268,12 +268,21 @@ public sealed class MainActivity : AppCompatActivity
 
     private bool CanUpdateUi => !_lifetime.IsCancellationRequested && !IsFinishing && !IsDestroyed;
 
-    private int AvailableTabCount => AppSessionHolder.CurrentSession?.IsThreeDs == true ? 2 : TabCount;
+    private static bool IsTabAvailable(int index) => (uint)index < TabCount &&
+        (AppSessionHolder.CurrentSession?.IsThreeDs != true || index is 0 or 1 or 6);
+
+    private void StepTab(int delta)
+    {
+        var next = _activeTabIndex;
+        do next = (next + delta + TabCount) % TabCount;
+        while (!IsTabAvailable(next));
+        ShowTab(next);
+    }
 
     public void ShowTab(int index)
     {
         if (!_ready || !CanUpdateUi || SupportFragmentManager.IsStateSaved) return;
-        if ((uint)index >= AvailableTabCount) return;
+        if (!IsTabAvailable(index)) return;
         _activeTabIndex = index;
         UpdateTabAppearance();
 
@@ -444,7 +453,7 @@ public sealed class MainActivity : AppCompatActivity
             if (e?.RepeatCount > 0) return true;
             var left = keyCode == Keycode.ButtonL2;
             if ((left ? _leftTrigger : _rightTrigger).UpdateKey(true) && !IsLoadingOverlayVisible)
-                ShowTab((_activeTabIndex + AvailableTabCount + (left ? -1 : 1)) % AvailableTabCount);
+                StepTab(left ? -1 : 1);
             return true;
         }
 
@@ -470,14 +479,14 @@ public sealed class MainActivity : AppCompatActivity
         if (GamepadInputHelper.IsTabPrev(keyCode) ||
             (_activeTabIndex is 0 or 2 or 6 or 7 && GamepadInputHelper.IsBoxPrev(keyCode)))
         {
-            ShowTab((_activeTabIndex + AvailableTabCount - 1) % AvailableTabCount);
+            StepTab(-1);
             return true;
         }
 
         if (GamepadInputHelper.IsTabNext(keyCode) ||
             (_activeTabIndex is 0 or 2 or 6 or 7 && GamepadInputHelper.IsBoxNext(keyCode)))
         {
-            ShowTab((_activeTabIndex + 1) % AvailableTabCount);
+            StepTab(1);
             return true;
         }
 
@@ -512,7 +521,7 @@ public sealed class MainActivity : AppCompatActivity
         var left = _leftTrigger.UpdateAxis(Math.Max(e.GetAxisValue(Axis.Brake), e.GetAxisValue(Axis.Ltrigger)));
         var right = _rightTrigger.UpdateAxis(Math.Max(e.GetAxisValue(Axis.Gas), e.GetAxisValue(Axis.Rtrigger)));
         if (left == right || IsLoadingOverlayVisible) return base.OnGenericMotionEvent(e);
-        ShowTab((_activeTabIndex + AvailableTabCount + (left ? -1 : 1)) % AvailableTabCount);
+        StepTab(left ? -1 : 1);
         return true;
     }
 
@@ -579,7 +588,7 @@ public sealed class MainActivity : AppCompatActivity
     private void UpdateTopBar()
     {
         var session = AppSessionHolder.CurrentSession;
-        foreach (var tab in new[] { _btnTabTrainer, _btnTabBag, _btnTabBank, _btnTabTrade, _btnTabLegality, _btnTabTools })
+        foreach (var tab in new[] { _btnTabTrainer, _btnTabBag, _btnTabBank, _btnTabTrade, _btnTabTools })
         {
             if (tab is null) continue;
             tab.Enabled = session?.IsThreeDs != true;

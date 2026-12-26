@@ -151,7 +151,7 @@ public sealed class PokemonEditorActivity : AppCompatActivity
     }
 
     private static bool IsAvailable(int index) =>
-        AppSessionHolder.CurrentSession?.IsThreeDs != true || index is 0 or 1 or 3;
+        AppSessionHolder.CurrentSession?.IsThreeDs != true || index is 0 or 1 or 2 or 3 or 5;
 
     private void StepTab(int delta)
     {

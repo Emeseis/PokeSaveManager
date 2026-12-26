@@ -429,8 +429,6 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         if (_llNoSaveState is not null) _llNoSaveState.Visibility = ViewStates.Gone;
         if (_llPartyBoxContent is not null) _llPartyBoxContent.Visibility = ViewStates.Visible;
 
-        if (_btnActionPidIv is not null)
-            _btnActionPidIv.Text = session.IsThreeDs ? "Stats (X)" : "PID+IV (X)";
         var boxCount = Math.Max(1, session.BoxCount);
         var boxIndex = Math.Clamp(AppSessionHolder.CurrentBoxIndex, 0, boxCount - 1);
         AppSessionHolder.CurrentBoxIndex = boxIndex;
@@ -1134,7 +1132,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
             return;
         }
 
-        string[] options = session.IsThreeDs ? ["Clone to empty slot", "Delete Pokémon"] :
+        string[] options = session.IsThreeDs ? ["Clone to empty slot", "Delete Pokémon", "View Legality"] :
         [
             "Clone to empty slot",
             "Deposit to Bank (Copy)",
@@ -1147,7 +1145,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         moreDlg.SetTitle($"Actions — {slot.DisplayLabel}");
         moreDlg.SetItems(options, (_, args) =>
         {
-            var action = session.IsThreeDs && args.Which == 1 ? 3 : args.Which;
+            var action = session.IsThreeDs && args.Which > 0 ? args.Which + 2 : args.Which;
             switch (action)
             {
                 case 0:
@@ -1253,7 +1251,6 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
             Toast.MakeText(Context, "This Box slot is protected.", ToastLength.Short)?.Show();
             return;
         }
-        if (session.IsThreeDs && initialTab == 2) initialTab = 1;
         _restoreSlotFocusOnReturn = true;
         AppSessionHolder.BeginEdit(session, slot);
         var intent = new Intent(Context, typeof(PokemonEditorActivity));

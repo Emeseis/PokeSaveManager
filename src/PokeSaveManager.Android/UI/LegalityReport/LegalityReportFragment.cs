@@ -339,6 +339,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
     private async Task TriggerBatchLegalizeOrCancel()
     {
+        if (AppSessionHolder.CurrentSession?.IsThreeDs == true) return;
         if (_isLegalizing || _isScanning)
         {
             CancelActiveOperation();
@@ -533,7 +534,9 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
         if (_btnAutoAll is not null)
         {
-            _btnAutoAll.Enabled = hasSession && !_isScanning && (_isLegalizing || hasTargets);
+            var supported = AppSessionHolder.CurrentSession?.IsThreeDs != true;
+            _btnAutoAll.Visibility = supported ? ViewStates.Visible : ViewStates.Gone;
+            _btnAutoAll.Enabled = supported && hasSession && !_isScanning && (_isLegalizing || hasTargets);
             _btnAutoAll.Text = _isLegalizing ? "Cancel" : "Auto-Legalize";
             _btnAutoAll.Alpha = _btnAutoAll.Enabled ? 1f : 0.45f;
         }
@@ -596,6 +599,12 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
         if (!ReferenceEquals(session, _lastScannedSession) || session.Revision != _lastScannedRevision || session.GetSlot(entry.Slot).Species == 0)
         {
             RefreshUiState(autoScanIfNeeded: true);
+            return;
+        }
+
+        if (session.IsProtected(entry.Slot))
+        {
+            Toast.MakeText(Context, "This slot is protected.", ToastLength.Short)?.Show();
             return;
         }
 
