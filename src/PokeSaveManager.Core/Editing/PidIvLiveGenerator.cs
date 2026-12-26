@@ -73,8 +73,8 @@ public sealed record PidIvSearchProgress(
     int Attempts,
     int EncounterChecks);
 
-/// <summary>Motor de geração ao vivo de PID + IVs/DVs para Gen 1–5 com validação nativa.</summary>
-public static class PidIvLiveGenerator
+/// <summary>Motor de geração ao vivo de PID + IVs/DVs para Gen 1–7 com validação nativa.</summary>
+public static partial class PidIvLiveGenerator
 {
     public const int DefaultMaxAttempts = 1_000_000;
     public const int DefaultMaxEncounterChecks = 1_000;
@@ -91,6 +91,9 @@ public static class PidIvLiveGenerator
         {
             return new PidIvMethodSuggestion(PIDType.None, "Gen 1/2 (DVs 0–15)", HasCorrelatedRng: false);
         }
+
+        if (pokemon.Format is 6 or 7)
+            return new(PIDType.None, $"Gen {pokemon.Format} • EC preserved", false);
 
         if (pokemon.Format >= 5)
         {
@@ -244,7 +247,13 @@ public static class PidIvLiveGenerator
             target.Nature = snapshot.Nature;
         }
 
-        if (target.Format >= 3)
+        if (target.Format is 6 or 7)
+        {
+            target.Gender = snapshot.Gender;
+            target.AbilityNumber = snapshot.AbilityNumber;
+            target.Ability = snapshot.AbilityId;
+        }
+        else if (target.Format >= 3)
         {
             if (snapshot.AbilityNumber == 4 && target.PersonalInfo.AbilityCount > 2)
             {
@@ -279,6 +288,9 @@ public static class PidIvLiveGenerator
         cancellationToken.ThrowIfCancellationRequested();
 
         var sw = Stopwatch.StartNew();
+
+        if (source is PK6 or PK7)
+            return RollThreeDs(source, options, sw, progress, cancellationToken);
 
         if (source.Format > 5)
             throw new NotSupportedException("PID generation is unavailable for 3DS saves.");
@@ -939,7 +951,14 @@ public sealed class PidIvLiveSession
     {
         var previous = CaptureCurrentSnapshot();
         var sourceCopy = Editor.Pokemon.Clone();
-        var result = await PidIvLiveGenerator.RollAsync(sourceCopy, options, progress, cancellationToken);
+        var result = Editor.Format is 6 or 7
+            ? await Task.Run(() =>
+            {
+                using var context = new PkhexLegalityContext(Editor.SaveFile, cancellationToken);
+                return PidIvLiveGenerator.Roll(sourceCopy, options, progress, cancellationToken);
+            }, cancellationToken)
+            : await PidIvLiveGenerator.RollAsync(sourceCopy, options, progress, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         LastResult = result;
 
         if (result is { Succeeded: true, Snapshot: { } nextSnapshot })

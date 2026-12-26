@@ -175,7 +175,7 @@ public sealed class ThreeDsSaveTests : IDisposable
         Assert.Equal(0, reopened.GetSlot(box).Species);
         Assert.Equal(0, reopened.GetBoxSlot(0, 1).Species);
         var starter = reopened.GetPartySlot(0);
-        Assert.Throws<NotSupportedException>(() => PidIvLiveGenerator.Roll(starter, new()));
+        Assert.False(PidIvLiveGenerator.Roll(starter, new()).Succeeded);
         Assert.False(Trade.TradeService.CheckEligibility(starter, session.SaveFile, reopened.SaveFile).CanTransfer);
         var bank = new Bank.PokemonBankService(Path.Combine(_root, "bank.db"));
         Assert.False(bank.TryAddPokemon(starter, null, null, true, out _));
