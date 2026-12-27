@@ -17,15 +17,15 @@ Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspi
 
 ## Compatibility and roadmap
 
-The project targets **Generations 1–7**, through **Ultra Sun and Ultra Moon**. Mainline 3DS saves open directly in Party / Box with a limited editor.
+The project targets **Generations 1–7**, through **Ultra Sun and Ultra Moon**. Mainline 3DS saves support Party / Box, full Pokémon editing (including `Met/OT`), Trainer, Bag, Bank, Trade, legality reports, and Tools.
 
 | Platform | Games | Status |
 |---|---|---|
 | GB, GBC, GBA, DS | Mainline Gen 1–5 | Supported |
-| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, Search, Encounters, Mystery Gift (WC6), Batch Editor, editing, legality and PID+IV |
-| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, Search, Encounters, Mystery Gift (WC7), Batch Editor, editing, legality and PID+IV |
+| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, Search, Encounters, Mystery Gift (WC6), Batch Editor, full editor (`Main`, `Stats`, `PID+IV`, `Moves`, `Met/OT`, `Legal`) |
+| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, Search, Encounters, Mystery Gift (WC7), Batch Editor, full editor (`Main`, `Stats`, `PID+IV`, `Moves`, `Met/OT`, `Legal`) |
 
-For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal and Tools (Pokédex, Advanced Search, Encounter Database, Mystery Gift and Batch Editor) are active. Met/OT, legality repairs (Auto-Legalize, Quick Fixes, Batch Re-Legalize/Suggest Met/Remove Invalid Ribbons) and platform-specific utilities (RTC, Feebas, Records) remain unavailable for 3DS. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
+For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal, Tools (Pokédex, Advanced Search, Encounter Database, Mystery Gift and Batch Editor), and all 6 Pokémon Editor tabs (`Main`, `Stats`, `PID+IV`, `Moves`, `Met/OT` with Handling Trainer / Gen 7 6-digit TID & 9 languages, and `Legal`) are active. Automatic legality repairs (Auto-Legalize, Quick Fixes, Suggest Met, Batch Re-Legalize/Suggest Met/Remove Invalid Ribbons) and legacy platform-specific utilities (RTC, Feebas, Records) remain Gen 1–5 only. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
 
 ## Screenshots
 
@@ -46,8 +46,8 @@ For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal and Tools (Pokéde
 - **Party / Box Split View (`640×480`):**
   - Compact `2×3` Party grid + selected Pokémon overview card (sprite, level, nature, ability, held item, live stats/IVs/EVs, and async legality badge) alongside a `6×5` (Gen 3–5) or `5×4` (Gen 1–2) Box grid.
   - Supports **Swap / Move**, **Clone to empty Box slot**, and **Delete** (protecting the last remaining Party member).
-- **Full Gen 1–5 Pokémon Editor:**
-  - Edits a safe clone in `Main`, `Stats` (IVs/EVs in Gen 3–7; DVs/Stat EXP in Gen 1–2), `PID+IV`, `Moves`, `Met/OT`, and `Legal` tabs until **Apply** is pressed.
+- **Full Gen 1–7 Pokémon Editor:**
+  - Edits a safe clone in `Main`, `Stats` (IVs/EVs in Gen 3–7; DVs/Stat EXP in Gen 1–2), `PID+IV`, `Moves`, `Met/OT` (including Handling Trainer / Current Handler for Gen 6–7 and 6-digit TID / 4-digit SID / 9 languages for Gen 7), and `Legal` tabs until **Apply** is pressed.
   - Automatically adapts visible fields to the Pokémon's generation.
 - **Live `PID + IV` Generator:**
   - **Gen 3–4:** `Method 1`, `Method 2`, and `Method 4` LCRNG generation (with automatic encounter method suggestion), `Keep Nature / Gender / Ability / Exact IVs`, Shiny mode (`Avoid` / `Any` / `Force`), optional per-stat / total IV filters, live recalculated stats with deltas, Hidden Power, and legality preview.

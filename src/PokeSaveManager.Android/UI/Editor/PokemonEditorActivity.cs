@@ -150,8 +150,15 @@ public sealed class PokemonEditorActivity : AppCompatActivity
         base.OnDestroy();
     }
 
-    private static bool IsAvailable(int index) =>
-        AppSessionHolder.CurrentSession?.IsThreeDs != true || index is 0 or 1 or 2 or 3 or 5;
+    private static bool IsAvailable(int index)
+    {
+        if (index == 4)
+        {
+            return AppSessionHolder.ActiveEditor?.SupportsMetOtTab == true;
+        }
+
+        return AppSessionHolder.CurrentSession?.IsThreeDs != true || index is 0 or 1 or 2 or 3 or 5;
+    }
 
     private void StepTab(int delta)
     {

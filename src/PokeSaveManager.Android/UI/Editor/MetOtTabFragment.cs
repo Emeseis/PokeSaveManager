@@ -4,7 +4,7 @@ using Android.Views;
 using Android.Widget;
 using PKHeX.Core;
 using PokeSaveManager.Android.Infrastructure;
-using PokeSaveManager.Core.Saves;
+using PokeSaveManager.Core.Editing;
 using Fragment = AndroidX.Fragment.App.Fragment;
 
 namespace PokeSaveManager.Android.UI.Editor;
@@ -26,11 +26,17 @@ public sealed class MetOtTabFragment : Fragment
     private TextView? _btnOtName;
     private LinearLayout? _llOtGenderRow;
     private TextView? _btnOtGender;
+    private TextView? _tvOtTidLabel;
     private TextView? _btnOtTid;
     private LinearLayout? _llOtSidCol;
+    private TextView? _tvOtSidLabel;
     private TextView? _btnOtSid;
     private LinearLayout? _llOtLanguageRow;
     private TextView? _btnOtLanguage;
+    private LinearLayout? _llOtHtSection;
+    private TextView? _btnOtHandler;
+    private TextView? _btnOtHtName;
+    private TextView? _btnOtHtGender;
 
     private bool _suppressCheckEvents;
     private bool _needsBind;
@@ -60,11 +66,17 @@ public sealed class MetOtTabFragment : Fragment
         _btnOtName = view.FindViewById<TextView>(Resource.Id.btnOtName);
         _llOtGenderRow = view.FindViewById<LinearLayout>(Resource.Id.llOtGenderRow);
         _btnOtGender = view.FindViewById<TextView>(Resource.Id.btnOtGender);
+        _tvOtTidLabel = view.FindViewById<TextView>(Resource.Id.tvOtTidLabel);
         _btnOtTid = view.FindViewById<TextView>(Resource.Id.btnOtTid);
         _llOtSidCol = view.FindViewById<LinearLayout>(Resource.Id.llOtSidCol);
+        _tvOtSidLabel = view.FindViewById<TextView>(Resource.Id.tvOtSidLabel);
         _btnOtSid = view.FindViewById<TextView>(Resource.Id.btnOtSid);
         _llOtLanguageRow = view.FindViewById<LinearLayout>(Resource.Id.llOtLanguageRow);
         _btnOtLanguage = view.FindViewById<TextView>(Resource.Id.btnOtLanguage);
+        _llOtHtSection = view.FindViewById<LinearLayout>(Resource.Id.llOtHtSection);
+        _btnOtHandler = view.FindViewById<TextView>(Resource.Id.btnOtHandler);
+        _btnOtHtName = view.FindViewById<TextView>(Resource.Id.btnOtHtName);
+        _btnOtHtGender = view.FindViewById<TextView>(Resource.Id.btnOtHtGender);
 
         WireEvents();
         AppSessionHolder.EditorPokemonChanged += OnEditorPokemonChanged;
@@ -190,7 +202,7 @@ public sealed class MetOtTabFragment : Fragment
         {
             _btnMetSuggest.Click += (_, _) =>
             {
-                if (AppSessionHolder.ActiveEditor is not { } ed) return;
+                if (AppSessionHolder.ActiveEditor is not { SupportsSuggestMetLocation: true } ed) return;
                 var outcome = ed.ApplySuggestMetLocation();
                 AppSessionHolder.NotifyEditorPokemonChanged();
                 if (Context is not null)
@@ -220,9 +232,10 @@ public sealed class MetOtTabFragment : Fragment
             _btnOtTid.Click += (_, _) =>
             {
                 if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
-                SearchablePickerDialog.ShowNumericInput(Context, "TID", ed.Pokemon.TID16, 0, ushort.MaxValue, val =>
+                var title = ed.UsesSevenDigitId ? "TID (6-digit)" : "TID";
+                SearchablePickerDialog.ShowNumericInput(Context, title, (int)ed.DisplayTid, 0, (int)ed.MaxDisplayTid, val =>
                 {
-                    ed.SetTid((ushort)val);
+                    ed.SetDisplayTid((uint)val);
                     AppSessionHolder.NotifyEditorPokemonChanged();
                 });
             };
@@ -233,9 +246,10 @@ public sealed class MetOtTabFragment : Fragment
             _btnOtSid.Click += (_, _) =>
             {
                 if (Context is null || AppSessionHolder.ActiveEditor is not { } ed) return;
-                SearchablePickerDialog.ShowNumericInput(Context, "SID", ed.Pokemon.SID16, 0, ushort.MaxValue, val =>
+                var title = ed.UsesSevenDigitId ? "SID (4-digit)" : "SID";
+                SearchablePickerDialog.ShowNumericInput(Context, title, (int)ed.DisplaySid, 0, (int)ed.MaxDisplaySid, val =>
                 {
-                    ed.SetSid((ushort)val);
+                    ed.SetDisplaySid((uint)val);
                     AppSessionHolder.NotifyEditorPokemonChanged();
                 });
             };
@@ -253,6 +267,39 @@ public sealed class MetOtTabFragment : Fragment
                 });
             };
         }
+
+        if (_btnOtHandler is not null)
+        {
+            _btnOtHandler.Click += (_, _) =>
+            {
+                if (AppSessionHolder.ActiveEditor is not { SupportsHandlingTrainer: true } ed) return;
+                if (ed.Pokemon.CurrentHandler == 0 &&
+                    string.IsNullOrWhiteSpace(ed.Pokemon.HandlingTrainerName) &&
+                    string.IsNullOrWhiteSpace(ed.SaveFile.OT))
+                {
+                    ShowHtNameDialog();
+                    return;
+                }
+
+                ed.SetCurrentHandler((byte)(ed.Pokemon.CurrentHandler == 0 ? 1 : 0));
+                AppSessionHolder.NotifyEditorPokemonChanged();
+            };
+        }
+
+        if (_btnOtHtName is not null)
+        {
+            _btnOtHtName.Click += (_, _) => ShowHtNameDialog();
+        }
+
+        if (_btnOtHtGender is not null)
+        {
+            _btnOtHtGender.Click += (_, _) =>
+            {
+                if (AppSessionHolder.ActiveEditor is not { SupportsHandlingTrainer: true } ed) return;
+                ed.SetHandlingTrainerGender((byte)(ed.Pokemon.HandlingTrainerGender == 0 ? 1 : 0));
+                AppSessionHolder.NotifyEditorPokemonChanged();
+            };
+        }
     }
 
     private void ShowOtNameDialog()
@@ -261,13 +308,29 @@ public sealed class MetOtTabFragment : Fragment
 
         SearchablePickerDialog.ShowTextInput(
             Context,
-            "OT Name",
+            $"OT Name (max {ed.MaxOtLength})",
             ed.Pokemon.OriginalTrainerName,
             text =>
             {
                 ed.SetOtName(text);
                 AppSessionHolder.NotifyEditorPokemonChanged();
             });
+    }
+
+    private void ShowHtNameDialog()
+    {
+        if (Context is null || AppSessionHolder.ActiveEditor is not { SupportsHandlingTrainer: true } ed) return;
+
+        SearchablePickerDialog.ShowTextInput(
+            Context,
+            $"HT Name (max {ed.MaxOtLength})",
+            ed.Pokemon.HandlingTrainerName,
+            text =>
+            {
+                ed.SetHandlingTrainerName(text);
+                AppSessionHolder.NotifyEditorPokemonChanged();
+            },
+            hint: "Empty clears HT");
     }
 
     private void ShowDateDialog(string title, DateOnly? current, Action<DateOnly?> onApply)
@@ -287,6 +350,12 @@ public sealed class MetOtTabFragment : Fragment
                 }
                 else if (DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
                 {
+                    if (!PokemonEditorModel.IsValidMetDate(date))
+                    {
+                        Toast.MakeText(Context, "Date must be between 2000-01-01 and 2099-12-31.", ToastLength.Short)?.Show();
+                        return;
+                    }
+
                     onApply(date);
                 }
                 else
@@ -311,7 +380,7 @@ public sealed class MetOtTabFragment : Fragment
         {
             if (_btnOriginGame is not null)
             {
-                _btnOriginGame.Text = SaveDiscoveryService.GetGameDisplayName(pkm.Version, (byte)ed.Format);
+                _btnOriginGame.Text = ed.GetOriginVersionDisplayName();
             }
 
             if (_llMetLocationSection is not null)
@@ -348,24 +417,49 @@ public sealed class MetOtTabFragment : Fragment
 
             if (_btnMetSuggest is not null)
             {
-                _btnMetSuggest.Visibility = ed.SupportsMetLocation ? ViewStates.Visible : ViewStates.Gone;
+                _btnMetSuggest.Visibility = ed.SupportsSuggestMetLocation ? ViewStates.Visible : ViewStates.Gone;
             }
 
-            if (_btnOtName is not null) _btnOtName.Text = pkm.OriginalTrainerName;
-            if (_llOtGenderRow is not null) _llOtGenderRow.Visibility = ed.Format >= 2 ? ViewStates.Visible : ViewStates.Gone;
+            if (_btnOtName is not null) _btnOtName.Text = string.IsNullOrEmpty(pkm.OriginalTrainerName) ? "(None)" : pkm.OriginalTrainerName;
+            if (_llOtGenderRow is not null) _llOtGenderRow.Visibility = ed.SupportsOtGender ? ViewStates.Visible : ViewStates.Gone;
             if (_btnOtGender is not null)
             {
                 _btnOtGender.Text = pkm.OriginalTrainerGender == 1 ? "♀ Female" : "♂ Male";
             }
-            if (_btnOtTid is not null) _btnOtTid.Text = pkm.TID16.ToString("D5");
+            if (_tvOtTidLabel is not null)
+            {
+                _tvOtTidLabel.Text = ed.UsesSevenDigitId ? "TID (6-digit)" : "TID (0–65535)";
+            }
+            if (_btnOtTid is not null)
+            {
+                _btnOtTid.Text = ed.DisplayTid.ToString(ed.UsesSevenDigitId ? "D6" : "D5");
+            }
 
             if (_llOtSidCol is not null) _llOtSidCol.Visibility = ed.SupportsSid ? ViewStates.Visible : ViewStates.Gone;
-            if (_btnOtSid is not null) _btnOtSid.Text = pkm.SID16.ToString("D5");
+            if (_tvOtSidLabel is not null)
+            {
+                _tvOtSidLabel.Text = ed.UsesSevenDigitId ? "SID (4-digit)" : "SID (0–65535)";
+            }
+            if (_btnOtSid is not null)
+            {
+                _btnOtSid.Text = ed.DisplaySid.ToString(ed.UsesSevenDigitId ? "D4" : "D5");
+            }
 
             if (_llOtLanguageRow is not null) _llOtLanguageRow.Visibility = ed.SupportsLanguage ? ViewStates.Visible : ViewStates.Gone;
             if (_btnOtLanguage is not null && ed.SupportsLanguage)
             {
                 _btnOtLanguage.Text = ed.GetLanguageDisplayName();
+            }
+
+            if (_llOtHtSection is not null)
+            {
+                _llOtHtSection.Visibility = ed.SupportsHandlingTrainer ? ViewStates.Visible : ViewStates.Gone;
+            }
+            if (ed.SupportsHandlingTrainer)
+            {
+                if (_btnOtHandler is not null) _btnOtHandler.Text = pkm.CurrentHandler == 1 ? "HT" : "OT";
+                if (_btnOtHtName is not null) _btnOtHtName.Text = string.IsNullOrWhiteSpace(pkm.HandlingTrainerName) ? "(None)" : pkm.HandlingTrainerName;
+                if (_btnOtHtGender is not null) _btnOtHtGender.Text = pkm.HandlingTrainerGender == 1 ? "♀" : "♂";
             }
         }
         finally

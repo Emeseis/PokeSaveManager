@@ -35,8 +35,10 @@
           android:layout_marginBottom="6dp"
           android:background="@drawable/bg_button_secondary"
           android:clickable="true"
+          android:ellipsize="end"
           android:focusable="true"
           android:gravity="center_vertical"
+          android:maxLines="1"
           android:paddingStart="8dp"
           android:paddingEnd="8dp"
           android:text="Emerald"
@@ -238,8 +240,10 @@
           android:layout_marginBottom="6dp"
           android:background="@drawable/bg_button_secondary"
           android:clickable="true"
+          android:ellipsize="end"
           android:focusable="true"
           android:gravity="center_vertical"
+          android:maxLines="1"
           android:paddingStart="8dp"
           android:paddingEnd="8dp"
           android:text="MAYCON"
@@ -289,6 +293,7 @@
             android:orientation="vertical">
 
           <TextView
+              android:id="@+id/tvOtTidLabel"
               android:layout_width="wrap_content"
               android:layout_height="wrap_content"
               android:text="TID (0–65535)"
@@ -317,6 +322,7 @@
             android:orientation="vertical">
 
           <TextView
+              android:id="@+id/tvOtSidLabel"
               android:layout_width="wrap_content"
               android:layout_height="wrap_content"
               android:text="SID (0–65535)"
@@ -363,6 +369,74 @@
             android:text="ENG"
             android:textColor="@color/text_primary"
             android:textSize="11sp" />
+      </LinearLayout>
+
+      <!-- Handling Trainer (Gen 6–7) -->
+      <LinearLayout
+          android:id="@+id/llOtHtSection"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="6dp"
+          android:orientation="vertical"
+          android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Handler / Handling Trainer (HT)"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+          <TextView
+              android:id="@+id/btnOtHandler"
+              android:layout_width="52dp"
+              android:layout_height="match_parent"
+              android:layout_marginEnd="4dp"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="OT"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:id="@+id/btnOtHtName"
+              android:layout_width="0dp"
+              android:layout_height="match_parent"
+              android:layout_marginEnd="4dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:ellipsize="end"
+              android:focusable="true"
+              android:gravity="center_vertical"
+              android:maxLines="1"
+              android:paddingStart="6dp"
+              android:paddingEnd="6dp"
+              android:text="(None)"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+
+          <TextView
+              android:id="@+id/btnOtHtGender"
+              android:layout_width="40dp"
+              android:layout_height="match_parent"
+              android:background="@drawable/bg_button_secondary"
+              android:clickable="true"
+              android:focusable="true"
+              android:gravity="center"
+              android:text="♂"
+              android:textColor="@color/text_primary"
+              android:textSize="11sp" />
+        </LinearLayout>
       </LinearLayout>
     </LinearLayout>
   </LinearLayout>

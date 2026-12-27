@@ -319,6 +319,7 @@ public sealed class SaveDiscoveryService
         GameVersion.E => "Pokémon Emerald",
         GameVersion.FR => "Pokémon FireRed",
         GameVersion.LG => "Pokémon LeafGreen",
+        GameVersion.CXD => "Pokémon Colosseum / XD",
         GameVersion.FRLG => "Pokémon FireRed / LeafGreen",
         GameVersion.RS => "Pokémon Ruby / Sapphire",
         GameVersion.RSE => "Pokémon Ruby / Sapphire / Emerald",

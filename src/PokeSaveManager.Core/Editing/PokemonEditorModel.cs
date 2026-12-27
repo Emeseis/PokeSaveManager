@@ -38,6 +38,10 @@ public sealed class PokemonEditorModel
     public int Format => Pokemon.Format;
 
     public bool IsGen12 => Pokemon is GBPKM;
+    public bool IsThreeDs => ThreeDsSave.Supports(SaveFile);
+    public bool SupportsMetOtTab =>
+        Pokemon is PK1 or PK2 or PK3 or PK4 or PK5 or PK6 or PK7 &&
+        (SaveFile.Generation <= 5 || ThreeDsSave.Supports(SaveFile));
     public bool SupportsNature => Format >= 3;
     public bool SupportsAbility => Format >= 3;
     public bool SupportsHeldItem => Format >= 2;
@@ -46,14 +50,26 @@ public sealed class PokemonEditorModel
     public bool SupportsPokerus => Format >= 2;
     public bool SupportsFriendship => Format >= 2;
     public bool SupportsEgg => Format >= 2;
+    public bool SupportsOtGender => Format >= 2;
     public bool SupportsSid => Format >= 3;
+    public bool UsesSevenDigitId => Pokemon is PK7;
+    public bool SupportsHandlingTrainer => Pokemon is PK6 or PK7;
     public bool SupportsMetLocation => Format >= 2;
+    public bool SupportsSuggestMetLocation => SupportsMetLocation && !IsThreeDs;
     public bool SupportsMetDate => Format >= 4;
     public bool SupportsEggMetInfo => Format >= 4;
     public bool SupportsLanguage => Format >= 3;
     public bool SupportsFatefulEncounter => Format >= 3;
     public bool SupportsHiddenPower => Format >= 2;
     public bool SupportsShiny => Format >= 2;
+    public int MaxOtLength => Pokemon.MaxStringLengthTrainer;
+    public uint DisplayTid => UsesSevenDigitId ? Pokemon.ID32 % 1_000_000u : Pokemon.TID16;
+    public uint DisplaySid => UsesSevenDigitId ? Pokemon.ID32 / 1_000_000u : Pokemon.SID16;
+    public uint MaxDisplayTid => UsesSevenDigitId ? 999_999u : ushort.MaxValue;
+    public uint MaxDisplaySid => UsesSevenDigitId ? 4_294u : ushort.MaxValue;
+
+    public static bool IsValidMetDate(DateOnly? date) =>
+        date is null or { Year: >= 2000 and <= 2099 };
 
     public PokemonEditorModel(SaveFile saveFile, PKM sourcePokemon)
     {
@@ -560,6 +576,11 @@ public sealed class PokemonEditorModel
 
     public void SetOriginVersion(GameVersion version)
     {
+        if (!GetAllowedOriginVersions().Contains(version))
+        {
+            return;
+        }
+
         Pokemon.Version = version;
         FinalizeMutation();
     }
@@ -588,7 +609,7 @@ public sealed class PokemonEditorModel
 
     public void SetMetDate(DateOnly? date)
     {
-        if (!SupportsMetDate)
+        if (!SupportsMetDate || !IsValidMetDate(date))
         {
             return;
         }
@@ -610,7 +631,7 @@ public sealed class PokemonEditorModel
 
     public void SetEggMetDate(DateOnly? date)
     {
-        if (!SupportsEggMetInfo)
+        if (!SupportsEggMetInfo || !IsValidMetDate(date))
         {
             return;
         }
@@ -632,13 +653,19 @@ public sealed class PokemonEditorModel
 
     public void SetOtName(string otName)
     {
-        Pokemon.OriginalTrainerName = otName.Trim();
+        var trimmed = (otName ?? string.Empty).Trim();
+        if (trimmed.Length > MaxOtLength)
+        {
+            trimmed = trimmed[..MaxOtLength];
+        }
+
+        Pokemon.OriginalTrainerName = trimmed;
         FinalizeMutation();
     }
 
     public void SetOtGender(byte gender)
     {
-        if (Format < 2)
+        if (!SupportsOtGender)
         {
             return;
         }
@@ -664,9 +691,116 @@ public sealed class PokemonEditorModel
         FinalizeMutation();
     }
 
+    public void SetDisplayTid(uint displayTid)
+    {
+        if (!UsesSevenDigitId)
+        {
+            SetTid((ushort)Math.Min(displayTid, ushort.MaxValue));
+            return;
+        }
+
+        var clampedTid = Math.Min(displayTid, 999_999u);
+        var sid = DisplaySid;
+        var combined = (ulong)sid * 1_000_000ul + clampedTid;
+        if (combined > uint.MaxValue)
+        {
+            clampedTid = (uint)(uint.MaxValue - (ulong)sid * 1_000_000ul);
+        }
+
+        Pokemon.ID32 = (uint)((ulong)sid * 1_000_000ul + clampedTid);
+        FinalizeMutation();
+    }
+
+    public void SetDisplaySid(uint displaySid)
+    {
+        if (!SupportsSid)
+        {
+            return;
+        }
+
+        if (!UsesSevenDigitId)
+        {
+            SetSid((ushort)Math.Min(displaySid, ushort.MaxValue));
+            return;
+        }
+
+        var clampedSid = Math.Min(displaySid, 4_294u);
+        var tid = DisplayTid;
+        var combined = (ulong)clampedSid * 1_000_000ul + tid;
+        if (combined > uint.MaxValue)
+        {
+            tid = (uint)(uint.MaxValue - (ulong)clampedSid * 1_000_000ul);
+        }
+
+        Pokemon.ID32 = (uint)((ulong)clampedSid * 1_000_000ul + tid);
+        FinalizeMutation();
+    }
+
+    public void SetHandlingTrainerName(string htName)
+    {
+        if (!SupportsHandlingTrainer)
+        {
+            return;
+        }
+
+        var trimmed = (htName ?? string.Empty).Trim();
+        if (trimmed.Length > MaxOtLength)
+        {
+            trimmed = trimmed[..MaxOtLength];
+        }
+
+        Pokemon.HandlingTrainerName = trimmed;
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            Pokemon.CurrentHandler = 0;
+        }
+
+        FinalizeMutation();
+    }
+
+    public void SetHandlingTrainerGender(byte gender)
+    {
+        if (!SupportsHandlingTrainer)
+        {
+            return;
+        }
+
+        Pokemon.HandlingTrainerGender = (byte)(gender == 1 ? 1 : 0);
+        FinalizeMutation();
+    }
+
+    public void SetCurrentHandler(byte handler)
+    {
+        if (!SupportsHandlingTrainer)
+        {
+            return;
+        }
+
+        var normalized = (byte)(handler == 1 ? 1 : 0);
+        if (normalized == 1 && string.IsNullOrWhiteSpace(Pokemon.HandlingTrainerName))
+        {
+            var saveOt = (SaveFile.OT ?? string.Empty).Trim();
+            if (saveOt.Length > MaxOtLength)
+            {
+                saveOt = saveOt[..MaxOtLength];
+            }
+
+            if (string.IsNullOrEmpty(saveOt))
+            {
+                return;
+            }
+
+            Pokemon.HandlingTrainerName = saveOt;
+            Pokemon.HandlingTrainerGender = (byte)(SaveFile.Gender == 1 ? 1 : 0);
+        }
+
+        Pokemon.CurrentHandler = normalized;
+        FinalizeMutation();
+    }
+
     public void SetLanguage(int languageId)
     {
-        if (!SupportsLanguage)
+        if (!SupportsLanguage || GetLanguageOptions().All(o => o.Id != languageId))
         {
             return;
         }
@@ -690,6 +824,9 @@ public sealed class PokemonEditorModel
         return $"{baseName}{suffix}";
     }
 
+    public string GetOriginVersionDisplayName() =>
+        SaveDiscoveryService.GetGameDisplayName(Pokemon.Version, (byte)Format);
+
     public string GetMetLocationDisplayName(bool isEgg = false)
     {
         var locId = isEgg ? Pokemon.EggLocation : Pokemon.MetLocation;
@@ -711,6 +848,8 @@ public sealed class PokemonEditorModel
         LanguageID.German => "GER",
         LanguageID.Spanish => "SPA",
         LanguageID.Korean => "KOR",
+        LanguageID.ChineseS => "CHS",
+        LanguageID.ChineseT => "CHT",
         _ => $"Lang {Pokemon.Language}",
     };
 
@@ -731,6 +870,11 @@ public sealed class PokemonEditorModel
 
     public FixOutcome ApplySuggestMetLocation()
     {
+        if (!SupportsSuggestMetLocation)
+        {
+            return new FixOutcome(false, false, "Suggest Met Location is not available for 3DS saves.");
+        }
+
         var outcome = _fixService.SuggestMetLocation(Pokemon);
         if (outcome.Changed) FinalizeMutation();
         return outcome;
@@ -866,17 +1010,21 @@ public sealed class PokemonEditorModel
             .ToList();
     }
 
+    private GameVersion[] GetAllowedOriginVersions() => Pokemon switch
+    {
+        PK1 => [GameVersion.RD, GameVersion.BU, GameVersion.GN, GameVersion.YW],
+        PK2 => [GameVersion.GD, GameVersion.SI, GameVersion.C],
+        PK3 => [GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.CXD],
+        PK4 => [GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.CXD],
+        PK5 => [GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2, GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.CXD],
+        PK6 => [GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS, GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2, GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.CXD],
+        PK7 => [GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS, GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2, GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.CXD, GameVersion.RD, GameVersion.BU, GameVersion.GN, GameVersion.YW, GameVersion.GD, GameVersion.SI, GameVersion.C],
+        _ => [],
+    };
+
     public IReadOnlyList<PickerOption> GetOriginVersionOptions()
     {
-        GameVersion[] versions = Format switch
-        {
-            1 => [GameVersion.RD, GameVersion.BU, GameVersion.GN, GameVersion.YW],
-            2 => [GameVersion.GD, GameVersion.SI, GameVersion.C],
-            3 => [GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.CXD],
-            4 => [GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG],
-            _ => [GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2, GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG],
-        };
-
+        var versions = GetAllowedOriginVersions();
         var list = new List<PickerOption>(versions.Length);
         foreach (var v in versions)
         {
@@ -887,16 +1035,25 @@ public sealed class PokemonEditorModel
         return list;
     }
 
-    public IReadOnlyList<PickerOption> GetLanguageOptions() =>
-    [
-        new((int)LanguageID.Japanese, "JPN"),
-        new((int)LanguageID.English, "ENG"),
-        new((int)LanguageID.French, "FRA"),
-        new((int)LanguageID.Italian, "ITA"),
-        new((int)LanguageID.German, "GER"),
-        new((int)LanguageID.Spanish, "SPA"),
-        new((int)LanguageID.Korean, "KOR"),
-    ];
+    public IReadOnlyList<PickerOption> GetLanguageOptions()
+    {
+        List<PickerOption> list =
+        [
+            new((int)LanguageID.Japanese, "JPN"),
+            new((int)LanguageID.English, "ENG"),
+            new((int)LanguageID.French, "FRA"),
+            new((int)LanguageID.Italian, "ITA"),
+            new((int)LanguageID.German, "GER"),
+            new((int)LanguageID.Spanish, "SPA"),
+            new((int)LanguageID.Korean, "KOR"),
+        ];
+        if (Pokemon is PK7)
+        {
+            list.Add(new((int)LanguageID.ChineseS, "CHS"));
+            list.Add(new((int)LanguageID.ChineseT, "CHT"));
+        }
+        return list;
+    }
 
     private void FinalizeMutation()
     {
