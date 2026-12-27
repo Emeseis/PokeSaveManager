@@ -2,7 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_primary">
+    android:background="@drawable/bg_3ds_pattern">
 
   <!-- Estado sem save aberto -->
   <LinearLayout
@@ -55,17 +55,25 @@
         android:orientation="vertical">
 
       <LinearLayout
-          android:id="@+id/llPartyRow1"
           android:layout_width="match_parent"
-          android:layout_height="52dp"
-          android:layout_marginBottom="4dp"
-          android:orientation="horizontal" />
+          android:layout_height="wrap_content"
+          android:background="@drawable/bg_tray_3ds"
+          android:orientation="vertical"
+          android:padding="3dp">
 
-      <LinearLayout
-          android:id="@+id/llPartyRow2"
-          android:layout_width="match_parent"
-          android:layout_height="52dp"
-          android:orientation="horizontal" />
+        <LinearLayout
+            android:id="@+id/llPartyRow1"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginBottom="4dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/llPartyRow2"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:orientation="horizontal" />
+      </LinearLayout>
 
       <!-- Card do Pokémon Selecionado -->
       <LinearLayout
@@ -451,7 +459,10 @@
           android:layout_height="0dp"
           android:layout_marginTop="4dp"
           android:layout_weight="1"
-          android:overScrollMode="never" />
+          android:background="@drawable/bg_tray_3ds"
+          android:clipToPadding="false"
+          android:overScrollMode="never"
+          android:padding="3dp" />
     </LinearLayout>
   </LinearLayout>
 </FrameLayout>

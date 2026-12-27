@@ -32,31 +32,31 @@ public sealed class FeebasMapView : View
 
     private void Init()
     {
-        _waterPaint.Color = Color.ParseColor("#1B3A5C");
+        _waterPaint.Color = Color.ParseColor("#4DA6E8");
         _waterPaint.SetStyle(Paint.Style.Fill);
 
-        _blockedPaint.Color = Color.ParseColor("#3A2429");
+        _blockedPaint.Color = Color.ParseColor("#D8C7BC");
         _blockedPaint.SetStyle(Paint.Style.Fill);
 
-        _feebasPaint.Color = Color.ParseColor("#4CAF50");
+        _feebasPaint.Color = Color.ParseColor("#2E8B57");
         _feebasPaint.SetStyle(Paint.Style.Fill);
 
-        _selectedFillPaint.Color = Color.ParseColor("#4FC3F7");
+        _selectedFillPaint.Color = Color.ParseColor("#1CD8A4");
         _selectedFillPaint.SetStyle(Paint.Style.Fill);
 
-        _selectedStrokePaint.Color = Color.White;
+        _selectedStrokePaint.Color = Color.ParseColor("#1976D2");
         _selectedStrokePaint.SetStyle(Paint.Style.Stroke);
         _selectedStrokePaint.StrokeWidth = 2f;
 
-        _dividerPaint.Color = Color.ParseColor("#2A3342");
+        _dividerPaint.Color = Color.ParseColor("#B5BECB");
         _dividerPaint.SetStyle(Paint.Style.Stroke);
         _dividerPaint.StrokeWidth = 1.5f;
 
-        _textPaint.Color = Color.ParseColor("#12151C");
+        _textPaint.Color = Color.White;
         _textPaint.TextAlign = Paint.Align.Center;
         _textPaint.FakeBoldText = true;
 
-        _labelPaint.Color = Color.ParseColor("#9AA5B8");
+        _labelPaint.Color = Color.ParseColor("#5A6370");
         _labelPaint.TextSize = 10f * (Resources?.DisplayMetrics?.Density ?? 1f);
         _labelPaint.FakeBoldText = true;
     }

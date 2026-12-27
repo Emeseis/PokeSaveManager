@@ -6,14 +6,14 @@
   <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="match_parent"
-      android:background="@color/bg_primary"
+      android:background="@drawable/bg_3ds_pattern"
       android:orientation="vertical">
 
   <!-- Fixed Top Bar (40dp) -->
   <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="40dp"
-      android:background="@color/bg_surface"
+      android:background="@drawable/bg_topbar_3ds"
       android:gravity="center_vertical"
       android:orientation="horizontal"
       android:paddingStart="6dp"
@@ -68,7 +68,7 @@
           android:paddingStart="5dp"
           android:paddingEnd="5dp"
           android:text="@string/tab_saves"
-          android:textColor="@color/accent_focus"
+          android:textColor="@color/text_on_accent"
           android:textSize="10.5sp"
           android:textStyle="bold" />
 
@@ -218,7 +218,7 @@
       android:id="@+id/flLoadingOverlay"
       android:layout_width="match_parent"
       android:layout_height="match_parent"
-      android:background="#CC12151C"
+      android:background="@color/bg_overlay_scrim"
       android:clickable="true"
       android:focusable="true"
       android:visibility="gone">

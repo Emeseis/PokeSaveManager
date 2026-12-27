@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:state_focused="true">
+    <layer-list
+        android:paddingLeft="0dp"
+        android:paddingTop="0dp"
+        android:paddingRight="0dp"
+        android:paddingBottom="0dp">
+      <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="1dp">
+        <shape android:shape="rectangle">
+          <solid android:color="#80FFFFFF" />
+          <stroke android:width="1dp" android:color="@color/accent_3ds_mint" />
+          <corners android:radius="7dp" />
+        </shape>
+      </item>
+      <item android:width="11dp" android:height="11dp" android:gravity="center">
+        <shape android:shape="rectangle">
+          <solid android:color="@color/bg_slot_empty_dot" />
+          <corners android:radius="2.5dp" />
+        </shape>
+      </item>
+      <item android:drawable="@drawable/ic_focus_tl" android:width="11dp" android:height="11dp" android:gravity="top|left" />
+      <item android:drawable="@drawable/ic_focus_tr" android:width="11dp" android:height="11dp" android:gravity="top|right" />
+      <item android:drawable="@drawable/ic_focus_bl" android:width="11dp" android:height="11dp" android:gravity="bottom|left" />
+      <item android:drawable="@drawable/ic_focus_br" android:width="11dp" android:height="11dp" android:gravity="bottom|right" />
+    </layer-list>
+  </item>
+  <item>
+    <layer-list
+        android:paddingLeft="0dp"
+        android:paddingTop="0dp"
+        android:paddingRight="0dp"
+        android:paddingBottom="0dp">
+      <!-- Subtle recessed 3DS empty tile dot -->
+      <item android:width="12dp" android:height="12dp" android:gravity="center">
+        <shape android:shape="rectangle">
+          <solid android:color="@color/bg_slot_empty_dot" />
+          <stroke android:width="1dp" android:color="@color/bg_slot_empty_dot_rim" />
+          <corners android:radius="2.5dp" />
+        </shape>
+      </item>
+    </layer-list>
+  </item>
+</selector>

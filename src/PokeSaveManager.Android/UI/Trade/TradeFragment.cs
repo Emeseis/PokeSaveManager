@@ -253,12 +253,12 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
 
         if (_llPaneA is not null)
         {
-            _llPaneA.SetBackgroundResource(!_activePaneIsB ? Resource.Drawable.bg_slot_selected : Resource.Drawable.bg_slot_normal);
+            _llPaneA.SetBackgroundResource(!_activePaneIsB ? Resource.Drawable.bg_tray_3ds_active : Resource.Drawable.bg_tray_3ds);
         }
 
         if (_llPaneB is not null)
         {
-            _llPaneB.SetBackgroundResource(_activePaneIsB ? Resource.Drawable.bg_slot_selected : Resource.Drawable.bg_slot_normal);
+            _llPaneB.SetBackgroundResource(_activePaneIsB ? Resource.Drawable.bg_tray_3ds_active : Resource.Drawable.bg_tray_3ds);
         }
 
         RefreshPane(
@@ -656,9 +656,8 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
                     ItemView.LayoutParameters = lp;
                 }
 
-                ItemView.SetBackgroundResource(isSelected
-                    ? Resource.Drawable.bg_slot_selected
-                    : Resource.Drawable.bg_slot_normal);
+                ItemView.SetBackgroundResource(
+                    UiHelpers.GetSlotBackgroundResource(pkm.Species > 0, isSelected));
 
                 if (pkm.Species == 0)
                 {

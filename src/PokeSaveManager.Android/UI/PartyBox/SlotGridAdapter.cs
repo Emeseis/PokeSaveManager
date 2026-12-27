@@ -151,7 +151,8 @@ public sealed class SlotGridAdapter : RecyclerView.Adapter
         if (payloads.Count > 0 && holder is BoxSlotViewHolder vh && _session is not null && (uint)position < (uint)_session.BoxSlotCount)
         {
             var slotRef = PokemonSlotRef.Box(_boxIndex, position);
-            vh.UpdateBackgroundOnly(_selectedSlot == slotRef, _swapSource == slotRef);
+            var isOccupied = (uint)position < (uint)_cachedSlots.Length && _cachedSlots[position].Species > 0;
+            vh.UpdateBackgroundOnly(_selectedSlot == slotRef, _swapSource == slotRef, isOccupied);
             return;
         }
 
@@ -216,19 +217,14 @@ public sealed class SlotGridAdapter : RecyclerView.Adapter
             };
         }
 
-        public void UpdateBackgroundOnly(bool isSelected, bool isSwapSource)
+        public void UpdateBackgroundOnly(bool isSelected, bool isSwapSource, bool isOccupied)
         {
-            var bgRes = isSwapSource
-                ? Resource.Drawable.bg_slot_swap_source
-                : isSelected
-                    ? Resource.Drawable.bg_slot_selected
-                    : Resource.Drawable.bg_slot_normal;
-            ItemView.SetBackgroundResource(bgRes);
+            ItemView.SetBackgroundResource(UiHelpers.GetSlotBackgroundResource(isOccupied, isSelected, isSwapSource));
         }
 
         public void Bind(PKM pkm, bool isSelected, bool isSwapSource)
         {
-            UpdateBackgroundOnly(isSelected, isSwapSource);
+            UpdateBackgroundOnly(isSelected, isSwapSource, pkm.Species > 0);
 
             if (pkm.Species > 0)
             {

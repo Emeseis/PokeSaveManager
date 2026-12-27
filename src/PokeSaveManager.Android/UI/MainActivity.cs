@@ -634,7 +634,7 @@ public sealed class MainActivity : AppCompatActivity
         tab.SetBackgroundResource(isActive
             ? Resource.Drawable.bg_tab_active
             : Resource.Drawable.bg_tab_inactive);
-        var colorId = isActive ? Resource.Color.accent_focus : Resource.Color.text_secondary;
+        var colorId = isActive ? Resource.Color.text_on_accent : Resource.Color.text_secondary;
         tab.SetTextColor(new Color(ContextCompat.GetColor(this, colorId)));
     }
 

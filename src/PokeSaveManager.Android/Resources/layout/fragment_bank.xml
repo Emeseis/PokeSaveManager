@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_primary"
+    android:background="@drawable/bg_3ds_pattern"
     android:orientation="vertical"
     android:padding="6dp">
 
@@ -290,12 +290,15 @@
       <FrameLayout
           android:layout_width="match_parent"
           android:layout_height="0dp"
-          android:layout_weight="1">
+          android:layout_weight="1"
+          android:background="@drawable/bg_tray_3ds"
+          android:padding="3dp">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvBankGrid"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:clipToPadding="false" />
 
         <TextView
             android:id="@+id/tvBankEmpty"

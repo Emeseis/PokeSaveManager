@@ -1,24 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
   <item android:state_focused="true">
-    <shape android:shape="rectangle">
-      <solid android:color="@color/bg_surface_alt" />
-      <stroke android:width="2dp" android:color="@color/accent_focus" />
-      <corners android:radius="4dp" />
-    </shape>
+    <layer-list
+        android:paddingLeft="0dp"
+        android:paddingTop="0dp"
+        android:paddingRight="0dp"
+        android:paddingBottom="0dp">
+      <item>
+        <shape android:shape="rectangle">
+          <solid android:color="#B2E8DA" />
+          <corners android:radius="8dp" />
+        </shape>
+      </item>
+      <item android:bottom="2dp">
+        <shape android:shape="rectangle">
+          <solid android:color="#F1FEFA" />
+          <stroke android:width="1dp" android:color="@color/accent_3ds_mint" />
+          <corners android:radius="8dp" />
+        </shape>
+      </item>
+      <item android:drawable="@drawable/ic_focus_tl" android:width="11dp" android:height="11dp" android:gravity="top|left" />
+      <item android:drawable="@drawable/ic_focus_tr" android:width="11dp" android:height="11dp" android:gravity="top|right" />
+      <item android:drawable="@drawable/ic_focus_bl" android:width="11dp" android:height="11dp" android:gravity="bottom|left" />
+      <item android:drawable="@drawable/ic_focus_br" android:width="11dp" android:height="11dp" android:gravity="bottom|right" />
+    </layer-list>
   </item>
   <item android:state_pressed="true">
     <shape android:shape="rectangle">
-      <solid android:color="@color/bg_surface_alt" />
-      <stroke android:width="1dp" android:color="@color/accent_focus" />
-      <corners android:radius="4dp" />
+      <solid android:color="#E8F4FD" />
+      <stroke android:width="1.5dp" android:color="@color/accent_3ds_blue" />
+      <corners android:radius="8dp" />
     </shape>
   </item>
   <item>
-    <shape android:shape="rectangle">
-      <solid android:color="@color/bg_surface" />
-      <stroke android:width="1dp" android:color="@color/border_default" />
-      <corners android:radius="4dp" />
-    </shape>
+    <layer-list
+        android:paddingLeft="0dp"
+        android:paddingTop="0dp"
+        android:paddingRight="0dp"
+        android:paddingBottom="0dp">
+      <item>
+        <shape android:shape="rectangle">
+          <solid android:color="@color/border_bevel" />
+          <corners android:radius="8dp" />
+        </shape>
+      </item>
+      <item android:bottom="2dp">
+        <shape android:shape="rectangle">
+          <gradient
+              android:angle="270"
+              android:startColor="#FFFFFF"
+              android:endColor="#F7F9FC" />
+          <stroke android:width="1dp" android:color="@color/border_default" />
+          <corners android:radius="8dp" />
+        </shape>
+      </item>
+    </layer-list>
   </item>
 </selector>

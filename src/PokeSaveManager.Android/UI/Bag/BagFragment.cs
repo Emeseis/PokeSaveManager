@@ -216,7 +216,7 @@ public sealed class BagFragment : Fragment, IGamepadKeyHandler
             btn.SetBackgroundResource(isSelected ? Resource.Drawable.bg_tab_active : Resource.Drawable.bg_tab_inactive);
             btn.SetTextColor(UiHelpers.GetThemeColor(
                 Context,
-                isSelected ? Resource.Color.accent_focus : Resource.Color.text_secondary));
+                isSelected ? Resource.Color.text_on_accent : Resource.Color.text_secondary));
 
             var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, height);
             lp.RightMargin = gap;

@@ -1,17 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
   <item android:state_focused="true">
-    <shape android:shape="rectangle">
-      <solid android:color="#263649" />
-      <stroke android:width="2dp" android:color="@color/accent_focus" />
-      <corners android:radius="3dp" />
-    </shape>
+    <layer-list
+        android:paddingLeft="0dp"
+        android:paddingTop="0dp"
+        android:paddingRight="0dp"
+        android:paddingBottom="0dp">
+      <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="1dp">
+        <shape android:shape="rectangle">
+          <solid android:color="#A6E4D2" />
+          <corners android:radius="7dp" />
+        </shape>
+      </item>
+      <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="3dp">
+        <shape android:shape="rectangle">
+          <gradient
+              android:angle="270"
+              android:startColor="#F0FEFA"
+              android:endColor="#DDFBF2" />
+          <stroke android:width="1.5dp" android:color="@color/accent_3ds_mint" />
+          <corners android:radius="7dp" />
+        </shape>
+      </item>
+      <item android:drawable="@drawable/ic_focus_tl" android:width="11dp" android:height="11dp" android:gravity="top|left" />
+      <item android:drawable="@drawable/ic_focus_tr" android:width="11dp" android:height="11dp" android:gravity="top|right" />
+      <item android:drawable="@drawable/ic_focus_bl" android:width="11dp" android:height="11dp" android:gravity="bottom|left" />
+      <item android:drawable="@drawable/ic_focus_br" android:width="11dp" android:height="11dp" android:gravity="bottom|right" />
+    </layer-list>
   </item>
   <item>
-    <shape android:shape="rectangle">
-      <solid android:color="@color/bg_surface" />
-      <stroke android:width="1dp" android:color="@color/border_default" />
-      <corners android:radius="3dp" />
-    </shape>
+    <layer-list
+        android:paddingLeft="0dp"
+        android:paddingTop="0dp"
+        android:paddingRight="0dp"
+        android:paddingBottom="0dp">
+      <item>
+        <shape android:shape="rectangle">
+          <solid android:color="@color/accent_3ds_blue_dark" />
+          <corners android:radius="7dp" />
+        </shape>
+      </item>
+      <item android:bottom="2dp">
+        <shape android:shape="rectangle">
+          <gradient
+              android:angle="270"
+              android:startColor="@color/bg_slot_selected_top"
+              android:endColor="@color/bg_slot_selected_bottom" />
+          <stroke android:width="1.5dp" android:color="@color/accent_3ds_blue" />
+          <corners android:radius="7dp" />
+        </shape>
+      </item>
+    </layer-list>
   </item>
 </selector>

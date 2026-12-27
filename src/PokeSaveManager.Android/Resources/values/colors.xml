@@ -1,16 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="bg_primary">#12151C</color>
-  <color name="bg_surface">#1C222D</color>
-  <color name="bg_surface_alt">#232B38</color>
-  <color name="border_default">#2A3342</color>
-  <color name="accent_focus">#4FC3F7</color>
-  <color name="status_legal">#4CAF50</color>
-  <color name="status_fishy">#FFC107</color>
-  <color name="status_illegal">#EF5350</color>
-  <color name="text_primary">#ECEFF4</color>
-  <color name="text_secondary">#9AA5B8</color>
-  <color name="text_muted">#6C788C</color>
-  <color name="gender_male">#4FC3F7</color>
-  <color name="gender_female">#F48FB1</color>
+  <!-- 3DS Home Menu Light Surfaces -->
+  <color name="bg_primary">#ECEEF3</color>
+  <color name="bg_surface">#FFFFFF</color>
+  <color name="bg_surface_alt">#F2F5F9</color>
+  <color name="bg_tray">#DDDAD4</color>
+  <color name="bg_tray_border">#C2BEB5</color>
+  <color name="bg_tray_inner_shadow">#CFCCC4</color>
+  <color name="bg_slot_empty_dot">#CBC7BF</color>
+  <color name="bg_slot_empty_dot_rim">#BEB9B0</color>
+  <color name="border_default">#CCD2DC</color>
+  <color name="border_bevel">#B4BCC8</color>
+
+  <!-- 3DS Accents & Focus -->
+  <color name="accent_focus">#1976D2</color>
+  <color name="accent_3ds_blue">#2E97E6</color>
+  <color name="accent_3ds_blue_top">#4AB0F7</color>
+  <color name="accent_3ds_blue_dark">#1F7BC4</color>
+  <color name="accent_3ds_mint">#1CD8A4</color>
+  <color name="accent_3ds_mint_glow">#552AF5C0</color>
+  <color name="accent_3ds_mint_tint">#E4FCF5</color>
+  <color name="text_on_accent">#FFFFFF</color>
+
+  <!-- Interactive Tints -->
+  <color name="bg_btn_primary_top">#EFF8FF</color>
+  <color name="bg_btn_primary_bottom">#D6EEFF</color>
+  <color name="bg_btn_primary_pressed">#C4E5FD</color>
+  <color name="bg_btn_secondary_top">#FFFFFF</color>
+  <color name="bg_btn_secondary_bottom">#EFF2F7</color>
+  <color name="bg_btn_secondary_pressed">#E3E8F0</color>
+  <color name="bg_slot_selected_top">#EFF8FF</color>
+  <color name="bg_slot_selected_bottom">#DFF0FE</color>
+  <color name="bg_swap_source_fill">#FFF6D6</color>
+  <color name="bg_overlay_scrim">#B8DCE2EC</color>
+
+  <!-- Semantic Status & Gender (tuned for light surface legibility) -->
+  <color name="status_legal">#2E8B57</color>
+  <color name="status_fishy">#B87800</color>
+  <color name="status_illegal">#D32F2F</color>
+  <color name="text_primary">#2B3038</color>
+  <color name="text_secondary">#5A6370</color>
+  <color name="text_muted">#7A8392</color>
+  <color name="gender_male">#1976D2</color>
+  <color name="gender_female">#D81B60</color>
 </resources>

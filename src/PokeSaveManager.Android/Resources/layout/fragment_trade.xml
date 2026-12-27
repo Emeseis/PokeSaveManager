@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_primary"
+    android:background="@drawable/bg_3ds_pattern"
     android:orientation="vertical"
     android:padding="5dp">
 
@@ -96,7 +96,7 @@
         android:layout_height="match_parent"
         android:layout_marginEnd="3dp"
         android:layout_weight="1"
-        android:background="@drawable/bg_slot_selected"
+        android:background="@drawable/bg_tray_3ds_active"
         android:orientation="vertical"
         android:padding="4dp">
 
@@ -179,7 +179,7 @@
         android:layout_height="match_parent"
         android:layout_marginStart="3dp"
         android:layout_weight="1"
-        android:background="@drawable/bg_slot_normal"
+        android:background="@drawable/bg_tray_3ds"
         android:orientation="vertical"
         android:padding="4dp">
 

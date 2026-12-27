@@ -514,6 +514,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
 
     private void RefreshPartyHighlights(PokemonSlotRef selected)
     {
+        var session = AppSessionHolder.CurrentSession;
         for (var i = 0; i < PartySize; i++)
         {
             if (_partySlotViews[i] is not { } views)
@@ -522,12 +523,9 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
             }
 
             var slotRef = PokemonSlotRef.Party(i);
-            var bgRes = _swapSource == slotRef
-                ? Resource.Drawable.bg_slot_swap_source
-                : selected == slotRef
-                    ? Resource.Drawable.bg_slot_selected
-                    : Resource.Drawable.bg_slot_normal;
-            views.Root.SetBackgroundResource(bgRes);
+            var isOccupied = session is not null && session.GetPartySlot(i).Species > 0;
+            views.Root.SetBackgroundResource(
+                UiHelpers.GetSlotBackgroundResource(isOccupied, selected == slotRef, _swapSource == slotRef));
         }
     }
 

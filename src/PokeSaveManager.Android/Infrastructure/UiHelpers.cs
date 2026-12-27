@@ -17,6 +17,25 @@ public static class UiHelpers
     public static int DpToPx(Resources? resources, float dp) =>
         (int)(dp * (resources?.DisplayMetrics?.Density ?? 1f));
 
+    public static int GetSlotBackgroundResource(bool isOccupied, bool isSelected, bool isSwapSource = false)
+    {
+        if (isSwapSource)
+        {
+            return Resource.Drawable.bg_slot_swap_source;
+        }
+
+        if (isOccupied)
+        {
+            return isSelected
+                ? Resource.Drawable.bg_slot_selected
+                : Resource.Drawable.bg_slot_normal;
+        }
+
+        return isSelected
+            ? Resource.Drawable.bg_slot_empty_selected
+            : Resource.Drawable.bg_slot_empty;
+    }
+
     public static (string Label, int ColorResId) GetLegalityDisplay(LegalityStatus status, bool upperCase = false) =>
         status switch
         {
