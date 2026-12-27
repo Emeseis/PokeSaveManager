@@ -102,8 +102,9 @@ public sealed class LegalityReportService
         ArgumentNullException.ThrowIfNull(session);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var sw = Stopwatch.StartNew();
         var saveFile = session.SaveFile;
+        using var context = new PkhexLegalityContext(saveFile, cancellationToken);
+        var sw = Stopwatch.StartNew();
 
         var entries = new List<LegalityReportEntry>();
         var legal = 0;

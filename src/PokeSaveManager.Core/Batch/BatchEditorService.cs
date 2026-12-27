@@ -100,16 +100,22 @@ public sealed class BatchEditorService
         ArgumentNullException.ThrowIfNull(save);
         var gen = save.Generation;
 
+        var supportsLegalityRepairs = LegalizationService.SupportsSave(save);
         BatchOperationDescriptor Op(
             BatchOperationKind kind,
             BatchRuleCategory category,
             string name,
             string desc,
             int minGen = 1,
-            int maxGen = 7)
+            int maxGen = 7,
+            bool requiresLegalityRepair = false)
         {
-            var supported = gen >= minGen && gen <= maxGen;
-            var reason = supported ? null : $"Requires Gen {minGen}–{maxGen} (current save is Gen {gen}).";
+            var supported = gen >= minGen && gen <= maxGen && (!requiresLegalityRepair || supportsLegalityRepairs);
+            var reason = supported
+                ? null
+                : requiresLegalityRepair && !supportsLegalityRepairs
+                    ? "Legality repairs are not supported for this save format."
+                    : $"Requires Gen {minGen}–{maxGen} (current save is Gen {gen}).";
             return new BatchOperationDescriptor(kind, category, name, desc, minGen, maxGen, supported, reason);
         }
 
@@ -130,7 +136,7 @@ public sealed class BatchEditorService
             Op(BatchOperationKind.SetMetLevel, BatchRuleCategory.MetBall, "Set Met Level", "Set Met Level (0–100).", minGen: 2),
             Op(BatchOperationKind.SetMetLocation, BatchRuleCategory.MetBall, "Set Met Location", "Set Met Location ID for this game.", minGen: 2),
             Op(BatchOperationKind.SetMetDate, BatchRuleCategory.MetBall, "Set Met Date", "Set or clear Met Date.", minGen: 4),
-            Op(BatchOperationKind.SuggestLegalMetLocation, BatchRuleCategory.MetBall, "Suggest Legal Met Info", "Auto-fill legal Met Location & Met Level.", minGen: 2, maxGen: 5),
+            Op(BatchOperationKind.SuggestLegalMetLocation, BatchRuleCategory.MetBall, "Suggest Legal Met Info", "Auto-fill legal Met Location & Met Level.", minGen: 2, maxGen: 7, requiresLegalityRepair: true),
 
             Op(BatchOperationKind.SetFriendship, BatchRuleCategory.FriendshipCosmetic, "Set Friendship", "Set Friendship / Happiness (0–255).", minGen: 2),
             Op(BatchOperationKind.SetPokerus, BatchRuleCategory.FriendshipCosmetic, "Set Pokérus", "Clear, Infect, or Cure Pokérus.", minGen: 2),
@@ -148,8 +154,8 @@ public sealed class BatchEditorService
             Op(BatchOperationKind.HealPp, BatchRuleCategory.ItemMoves, "Heal All Move PP", "Restore current PP for all known moves."),
             Op(BatchOperationKind.MaxPpUps, BatchRuleCategory.ItemMoves, "Max Move PP Ups", "Set PP Ups to 3 on all known moves and heal PP."),
 
-            Op(BatchOperationKind.ReLegalize, BatchRuleCategory.Legality, "Re-Legalize", "Auto-legalize matching Pokémon (preserve-details + fallback).", maxGen: 5),
-            Op(BatchOperationKind.RemoveInvalidRibbons, BatchRuleCategory.Legality, "Remove Invalid Ribbons", "Strip ribbons that are illegal for the encounter.", minGen: 3, maxGen: 5),
+            Op(BatchOperationKind.ReLegalize, BatchRuleCategory.Legality, "Re-Legalize", "Auto-legalize matching Pokémon (preserve-details + fallback).", maxGen: 7, requiresLegalityRepair: true),
+            Op(BatchOperationKind.RemoveInvalidRibbons, BatchRuleCategory.Legality, "Remove Invalid Ribbons", "Strip ribbons that are illegal for the encounter.", minGen: 3, maxGen: 7, requiresLegalityRepair: true),
         ];
     }
 
@@ -920,9 +926,9 @@ public sealed class BatchEditorService
                 {
                     return new(true, "Skipped Suggest Met Info: not supported in Gen 1.");
                 }
-                if (pk.Format >= 6)
+                if (!LegalizationService.SupportsSave(save) || !LegalizationService.SupportsEntity(pk))
                 {
-                    return new(true, "Skipped Suggest Met Info: legality repairs are not available for 3DS saves.");
+                    return new(true, "Skipped Suggest Met Info: legality repairs are not supported for this save format.");
                 }
                 var outcome = _fixService.SuggestMetLocation(pk);
                 return outcome.Success ? new(false) : new(true, outcome.Message);
@@ -1134,9 +1140,9 @@ public sealed class BatchEditorService
 
             case BatchOperationKind.ReLegalize:
             {
-                if (pk.Format >= 6)
+                if (!LegalizationService.SupportsSave(save) || !LegalizationService.SupportsEntity(pk))
                 {
-                    return new(true, "Skipped Re-Legalize: Auto-Legalize is not available for 3DS saves.");
+                    return new(true, "Skipped Re-Legalize: Auto-Legalize is not supported for this save format.");
                 }
                 var outcome = _legalizationService
                     .LegalizeAsync(pk, save, progress: null, ct: ct, timeoutSeconds: reLegalizeTimeoutSeconds)
@@ -1158,9 +1164,9 @@ public sealed class BatchEditorService
                 {
                     return new(true, "Skipped Remove Invalid Ribbons: Gen 1–2 saves do not have Ribbons.");
                 }
-                if (pk.Format >= 6)
+                if (!LegalizationService.SupportsSave(save) || !LegalizationService.SupportsEntity(pk))
                 {
-                    return new(true, "Skipped Remove Invalid Ribbons: legality repairs are not available for 3DS saves.");
+                    return new(true, "Skipped Remove Invalid Ribbons: legality repairs are not supported for this save format.");
                 }
                 var la = LegalityReportService.AnalyzeSlot(save, pk, isParty);
                 var outcome = _fixService.RemoveInvalidRibbons(pk, la);

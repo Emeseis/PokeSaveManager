@@ -20,11 +20,17 @@ public sealed record BatchLegalizationResult(
     IReadOnlyList<LegalityReportEntry> UpdatedEntries,
     IReadOnlyDictionary<PokemonSlotRef, LegalizationChanges> ChangesBySlot);
 
-/// <summary>Legalizes Gen 1–5 Pokémon with a shared budget for preserving details and rebuilding.</summary>
+/// <summary>Legalizes Gen 1–7 Pokémon with a shared budget for preserving details and rebuilding.</summary>
 public sealed class LegalizationService
 {
     public const int DefaultTimeoutSeconds = 12;
     public const int DefaultBatchPerPokemonTimeoutSeconds = 5;
+
+    public static bool SupportsSave(SaveFile save) =>
+        save is SAV1 or SAV2 or SAV3 or SAV4 or SAV5 || ThreeDsSave.Supports(save);
+
+    public static bool SupportsEntity(PKM pk) =>
+        pk is PK1 or PK2 or PK3 or PK4 or PK5 or PK6 or PK7;
 
     public Task<LegalizationOutcome> LegalizeAsync(
         PKM pk,
@@ -65,7 +71,7 @@ public sealed class LegalizationService
     {
         var updatedList = entries.ToList();
         var targets = entries
-            .Where(static e => e.Status is LegalityStatus.Illegal or LegalityStatus.Fishy)
+            .Where(e => e.Status is LegalityStatus.Illegal or LegalityStatus.Fishy && !session.IsProtected(e.Slot))
             .OrderBy(static e => e.Status == LegalityStatus.Illegal ? 0 : 1)
             .ToList();
 
@@ -169,20 +175,28 @@ public sealed class LegalizationService
             return new LegalizationFailure(sav.BlankPKM, "Invalid species.");
         }
 
-        var timer = Stopwatch.StartNew();
+        if (!SupportsSave(sav) || !SupportsEntity(pk))
+        {
+            return new LegalizationFailure(pk.Clone(), "Auto-Legalize is not supported for this save format.");
+        }
+
         var budget = TimeSpan.FromSeconds(Math.Max(2, budgetSeconds));
-        using var overall = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        overall.CancelAfter(budget);
+        using var lockWait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        lockWait.CancelAfter(TimeSpan.FromSeconds(Math.Max(15, budgetSeconds * 2)));
         PkhexLegalityContext lockScope;
         try
         {
-            lockScope = new PkhexLegalityContext(sav, overall.Token);
+            lockScope = new PkhexLegalityContext(sav, lockWait.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             return new LegalizationTimeout(pk.Clone(), "Legalization budget exhausted waiting for PKHeX.");
         }
         using var context = lockScope;
+
+        var timer = Stopwatch.StartNew();
+        using var overall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        overall.CancelAfter(budget);
 
         var original = pk.Clone();
         var preserveBudget = budget / 2;
@@ -334,7 +348,7 @@ public sealed class LegalizationService
             changed = true;
         }
 
-        if (!candidate.FatefulEncounter && !MoveResult.AllValid(la.Info.Relearn))
+        if (candidate.Format >= 6 && !MoveResult.AllValid(la.Info.Relearn))
         {
             Span<ushort> suggestedRelearn = stackalloc ushort[4];
             la.GetSuggestedRelearnMovesFromEncounter(suggestedRelearn, enc);
@@ -374,11 +388,17 @@ public sealed class LegalizationService
         var hasAbilityIssue = la.Results.Any(static r => r is { Valid: false, Identifier: CheckIdentifier.Ability });
         if (hasAbilityIssue && candidate.Format >= 3 && candidate.PersonalInfo.AbilityCount > 0)
         {
-            var slot = candidate.Format is 3 or 4
-                ? Math.Clamp((int)(candidate.PID & 1u), 0, candidate.PersonalInfo.AbilityCount - 1)
-                : Math.Clamp((int)((candidate.PID >> 16) & 1u), 0, candidate.PersonalInfo.AbilityCount - 1);
+            var slot = ResolveLegalAbilitySlot(candidate, enc);
             candidate.RefreshAbility(slot);
             changed = true;
+        }
+
+        if (candidate is PK6 or PK7)
+        {
+            if (ApplyThreeDsSurgicalFixes(candidate, la, sav))
+            {
+                changed = true;
+            }
         }
 
         var hasPidIssue = candidate.Format is 3 or 4
@@ -478,9 +498,11 @@ public sealed class LegalizationService
 
         EncounterMovesetGenerator.OptimizeCriteria(probe, sav);
 
-        var versions = GameUtil.GetVersionsWithinRange(probe)
+        var allVersions = GameUtil.GetVersionsWithinRange(probe)
             .Where(v => v.Context != EntityContext.None && v.Generation <= sav.Generation)
-            .OrderByDescending(static v => (int)v)
+            .OrderBy(v => v == sav.Version ? 0 : 1)
+            .ThenByDescending(static v => v.Generation)
+            .ThenByDescending(static v => (int)v)
             .ToArray();
 
         var allowed = EncounterMutationUtil.GetSuggested(probe.Context, set.Level);
@@ -489,7 +511,7 @@ public sealed class LegalizationService
             ? ReadOnlyMemory<ushort>.Empty
             : set.Moves.AsMemory();
 
-        var encounters = GetAllEncounters(probe, searchMoves, versions);
+        var encounters = GetAllEncounters(probe, searchMoves, sav.Version, allVersions);
 
         PKM? bestAttempt = null;
         PKM? bestFishyAttempt = null;
@@ -800,7 +822,7 @@ public sealed class LegalizationService
             pk.HeldItem = 0;
         }
 
-        if (string.IsNullOrEmpty(pk.Nickname))
+        if (string.IsNullOrEmpty(pk.Nickname) || (!pk.IsNicknamed && pk.Species != enc.Species))
         {
             pk.SetDefaultNickname();
         }
@@ -813,8 +835,232 @@ public sealed class LegalizationService
             BallApplicator.ApplyBallLegalByColor(pk, ribbonLa, PersonalColorUtil.GetColor(pk));
         }
 
+        if (pk is PK6 or PK7)
+        {
+            if (pk.EncryptionConstant == 0)
+            {
+                if (pk.Generation <= 5 && pk.PID != 0)
+                {
+                    pk.EncryptionConstant = pk.PID;
+                }
+                else
+                {
+                    pk.SetRandomEC();
+                }
+            }
+
+            EnsureValidThreeDsRegion(pk, sav, force: false);
+            var postLa = new LegalityAnalysis(pk);
+            if (!postLa.Valid)
+            {
+                if (postLa.Results.Any(static r => r is { Valid: false, Identifier: CheckIdentifier.Ability }) &&
+                    pk.PersonalInfo.AbilityCount > 0)
+                {
+                    pk.RefreshAbility(ResolveLegalAbilitySlot(pk, enc));
+                }
+
+                if (ApplyThreeDsSurgicalFixes(pk, postLa, sav))
+                {
+                    var secondLa = new LegalityAnalysis(pk);
+                    if (!secondLa.Valid)
+                    {
+                        ApplyThreeDsSurgicalFixes(pk, secondLa, sav);
+                    }
+                }
+            }
+        }
+
         pk.ResetPartyStats();
         pk.RefreshChecksum();
+    }
+
+    private static bool EnsureValidThreeDsRegion(PKM pk, SaveFile sav, bool force)
+    {
+        if (pk is not IRegionOrigin pkRegion)
+        {
+            return false;
+        }
+
+        if (!force && pkRegion.Country != 0)
+        {
+            return false;
+        }
+
+        byte consoleRegion;
+        byte country;
+        byte region;
+        if (sav is IRegionOrigin savRegion && savRegion.Country != 0)
+        {
+            consoleRegion = savRegion.ConsoleRegion;
+            country = savRegion.Country;
+            region = savRegion.Region;
+        }
+        else
+        {
+            // Valid North America (USA / California) 3DS defaults accepted for all Gen 6–7 languages.
+            consoleRegion = 1;
+            country = 49;
+            region = 7;
+        }
+
+        var changed = pkRegion.ConsoleRegion != consoleRegion ||
+                      pkRegion.Country != country ||
+                      pkRegion.Region != region;
+        pkRegion.ConsoleRegion = consoleRegion;
+        pkRegion.Country = country;
+        pkRegion.Region = region;
+
+        if (pk is IGeoTrack geo && pk.CurrentHandler == 1 && geo.Geo1_Country == 0)
+        {
+            geo.Geo1_Country = country;
+            geo.Geo1_Region = region;
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    private static int ResolveLegalAbilitySlot(PKM candidate, IEncounterable enc)
+    {
+        var maxSlot = Math.Max(0, candidate.PersonalInfo.AbilityCount - 1);
+        if (candidate.Format is 3 or 4)
+        {
+            return Math.Clamp((int)(candidate.PID & 1u), 0, maxSlot);
+        }
+
+        if (enc is IEncounterTemplate template)
+        {
+            switch (template.Ability)
+            {
+                case AbilityPermission.OnlyFirst:
+                    return 0;
+                case AbilityPermission.OnlySecond:
+                    return Math.Min(1, maxSlot);
+                case AbilityPermission.OnlyHidden:
+                    return Math.Min(2, maxSlot);
+                case AbilityPermission.Any12:
+                    if (candidate.Format == 5)
+                    {
+                        return Math.Clamp((int)((candidate.PID >> 16) & 1u), 0, Math.Min(1, maxSlot));
+                    }
+                    return candidate.AbilityNumber == 2 ? Math.Min(1, maxSlot) : 0;
+                case AbilityPermission.Any12H:
+                    return candidate.AbilityNumber switch
+                    {
+                        4 when maxSlot >= 2 => 2,
+                        2 when maxSlot >= 1 => 1,
+                        _ => 0,
+                    };
+            }
+        }
+
+        return candidate.Format == 5
+            ? Math.Clamp((int)((candidate.PID >> 16) & 1u), 0, maxSlot)
+            : 0;
+    }
+
+    private static bool ApplyThreeDsSurgicalFixes(PKM candidate, LegalityAnalysis la, SaveFile sav)
+    {
+        var changed = false;
+
+        if (candidate.EncryptionConstant == 0 ||
+            la.Results.Any(static r => r is { Valid: false, Identifier: CheckIdentifier.EC }))
+        {
+            if (candidate.Generation <= 5 && candidate.PID != 0)
+            {
+                candidate.EncryptionConstant = candidate.PID;
+            }
+            else
+            {
+                candidate.SetRandomEC();
+            }
+            changed = true;
+        }
+
+        if (candidate.MetDate is null &&
+            la.Results.Any(static r => r is { Valid: false, Identifier: CheckIdentifier.Encounter or CheckIdentifier.Egg }))
+        {
+            candidate.MetDate = DateOnly.FromDateTime(DateTime.Today);
+            changed = true;
+        }
+
+        if (la.Results.Any(static r => r is { Valid: false, Identifier: CheckIdentifier.Geography }))
+        {
+            if (EnsureValidThreeDsRegion(candidate, sav, force: true))
+            {
+                changed = true;
+            }
+        }
+
+        var hasHandlerOrMemoryIssue = la.Results.Any(static r =>
+            r is { Valid: false, Identifier: CheckIdentifier.Memory or CheckIdentifier.Trainer });
+        if (hasHandlerOrMemoryIssue)
+        {
+            var isSaveOt = candidate.Version == sav.Version &&
+                           candidate.ID32 == sav.ID32 &&
+                           candidate.OriginalTrainerGender == sav.Gender &&
+                           string.Equals(candidate.OriginalTrainerName, sav.OT, StringComparison.Ordinal);
+
+            if (isSaveOt && candidate.CurrentHandler != 0)
+            {
+                candidate.CurrentHandler = 0;
+                candidate.HandlingTrainerName = string.Empty;
+                candidate.HandlingTrainerGender = 0;
+                changed = true;
+            }
+            else if (!isSaveOt && !string.IsNullOrWhiteSpace(sav.OT))
+            {
+                if (candidate.CurrentHandler != 1 ||
+                    !string.Equals(candidate.HandlingTrainerName, sav.OT, StringComparison.Ordinal) ||
+                    candidate.HandlingTrainerGender != sav.Gender)
+                {
+                    candidate.CurrentHandler = 1;
+                    candidate.HandlingTrainerName = sav.OT;
+                    candidate.HandlingTrainerGender = sav.Gender;
+                    changed = true;
+                }
+            }
+
+            if (candidate is ITrainerMemories mem &&
+                la.Results.Any(static r => r is { Valid: false, Identifier: CheckIdentifier.Memory }))
+            {
+                if (candidate.CurrentHandler == 0)
+                {
+                    if (mem.HandlingTrainerMemory != 0 || mem.HandlingTrainerMemoryVariable != 0 ||
+                        mem.HandlingTrainerMemoryIntensity != 0 || mem.HandlingTrainerMemoryFeeling != 0)
+                    {
+                        mem.HandlingTrainerMemory = 0;
+                        mem.HandlingTrainerMemoryVariable = 0;
+                        mem.HandlingTrainerMemoryIntensity = 0;
+                        mem.HandlingTrainerMemoryFeeling = 0;
+                        changed = true;
+                    }
+                }
+                else
+                {
+                    if (mem.HandlingTrainerMemory == 0)
+                    {
+                        mem.HandlingTrainerMemory = 4; // Met at / traded memory fallback
+                        mem.HandlingTrainerMemoryIntensity = 1;
+                        mem.HandlingTrainerMemoryFeeling = 1;
+                        changed = true;
+                    }
+                }
+
+                if (candidate.Generation < 6 &&
+                    (mem.OriginalTrainerMemory != 0 || mem.OriginalTrainerMemoryVariable != 0 ||
+                     mem.OriginalTrainerMemoryIntensity != 0 || mem.OriginalTrainerMemoryFeeling != 0))
+                {
+                    mem.OriginalTrainerMemory = 0;
+                    mem.OriginalTrainerMemoryVariable = 0;
+                    mem.OriginalTrainerMemoryIntensity = 0;
+                    mem.OriginalTrainerMemoryFeeling = 0;
+                    changed = true;
+                }
+            }
+        }
+
+        return changed;
     }
 
     private static void ClampEvsToLegalBudget(PKM pk)
@@ -877,37 +1123,52 @@ public sealed class LegalizationService
     private static IEnumerable<IEncounterable> GetAllEncounters(
         PKM probe,
         ReadOnlyMemory<ushort> moves,
-        GameVersion[] versions)
+        GameVersion preferredVersion,
+        GameVersion[] allVersions)
     {
-        foreach (var enc in EncounterMovesetGenerator.GenerateEncounters(probe, moves, versions))
-        {
-            yield return enc;
-        }
+        var hasPreferred = Array.IndexOf(allVersions, preferredVersion) >= 0;
+        GameVersion[] nativeOnly = hasPreferred ? [preferredVersion] : [];
+        GameVersion[] others = hasPreferred
+            ? allVersions.Where(v => v != preferredVersion).ToArray()
+            : allVersions;
 
-        var origForm = probe.Form;
-        var fc = probe.PersonalInfo.FormCount;
-        if (fc == 0)
+        foreach (var group in new[] { nativeOnly, others })
         {
-            yield break;
-        }
-
-        for (byte f = 0; f < fc; f++)
-        {
-            if (f == origForm || FormInfo.IsBattleOnlyForm(probe.Species, f, probe.Format))
+            if (group.Length == 0)
             {
                 continue;
             }
 
-            probe.Form = f;
-            probe.SetGender(probe.GetSaneGender());
-
-            foreach (var enc in EncounterMovesetGenerator.GenerateEncounters(probe, moves, versions))
+            foreach (var enc in EncounterMovesetGenerator.GenerateEncounters(probe, moves, group))
             {
                 yield return enc;
             }
-        }
 
-        probe.Form = origForm;
+            var origForm = probe.Form;
+            var fc = probe.PersonalInfo.FormCount;
+            if (fc == 0)
+            {
+                continue;
+            }
+
+            for (byte f = 0; f < fc; f++)
+            {
+                if (f == origForm || FormInfo.IsBattleOnlyForm(probe.Species, f, probe.Format))
+                {
+                    continue;
+                }
+
+                probe.Form = f;
+                probe.SetGender(probe.GetSaneGender());
+
+                foreach (var enc in EncounterMovesetGenerator.GenerateEncounters(probe, moves, group))
+                {
+                    yield return enc;
+                }
+            }
+
+            probe.Form = origForm;
+        }
     }
 
     private static void HatchEgg(PKM pk)
@@ -918,6 +1179,16 @@ public sealed class LegalizationService
             pk.EggMetDate = pk.MetDate;
             pk.EggLocation = pk.MetLocation;
             pk.MetDate = DateOnly.FromDateTime(DateTime.Now);
+            if (pk is PK6)
+            {
+                pk.MetLocation = pk.Version is GameVersion.OR or GameVersion.AS
+                    ? Locations.HatchLocation6AO
+                    : Locations.HatchLocation6XY;
+            }
+            else if (pk is PK7)
+            {
+                pk.MetLocation = Locations.HatchLocation7;
+            }
         }
     }
 }

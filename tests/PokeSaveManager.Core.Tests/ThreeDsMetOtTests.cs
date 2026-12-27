@@ -92,16 +92,11 @@ public sealed class ThreeDsMetOtTests
         Assert.True(editor.SupportsMetOtTab);
         Assert.True(editor.SupportsHandlingTrainer);
         Assert.False(editor.UsesSevenDigitId);
-        Assert.False(editor.SupportsSuggestMetLocation);
+        Assert.True(editor.SupportsLegalityRepairs);
+        Assert.True(editor.SupportsSuggestMetLocation);
         Assert.Equal(12, editor.MaxOtLength);
         Assert.Equal(ushort.MaxValue, (int)editor.MaxDisplayTid);
         Assert.Equal(ushort.MaxValue, (int)editor.MaxDisplaySid);
-
-        // Suggest Met Location must remain blocked on 3DS (legality repair).
-        var suggest = editor.ApplySuggestMetLocation();
-        Assert.False(suggest.Success);
-        Assert.False(suggest.Changed);
-        Assert.False(editor.HasUnsavedChanges);
 
         // Origin versions for PK6 include Gen 6 + Gen 3–5, never Gen 7 or VC.
         var originOptions = editor.GetOriginVersionOptions();
@@ -239,7 +234,8 @@ public sealed class ThreeDsMetOtTests
         Assert.True(editor.SupportsMetOtTab);
         Assert.True(editor.SupportsHandlingTrainer);
         Assert.True(editor.UsesSevenDigitId);
-        Assert.False(editor.SupportsSuggestMetLocation);
+        Assert.True(editor.SupportsLegalityRepairs);
+        Assert.True(editor.SupportsSuggestMetLocation);
         Assert.Equal(999_999u, editor.MaxDisplayTid);
         Assert.Equal(4_294u, editor.MaxDisplaySid);
 

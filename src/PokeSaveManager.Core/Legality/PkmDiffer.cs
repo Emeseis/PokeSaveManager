@@ -142,20 +142,72 @@ public static class PkmDiffer
                 FormatGender(b.OriginalTrainerGender), FormatGender(a.OriginalTrainerGender)));
         }
 
-        if (b.TID16 != a.TID16)
+        if (b is PK7 && a is PK7)
         {
-            changes.Add(new LegalizationChange(
-                LegalizationChangeCategory.Origin, "TID",
-                b.TID16.ToString(CultureInfo.InvariantCulture),
-                a.TID16.ToString(CultureInfo.InvariantCulture)));
+            var bTid = b.ID32 % 1_000_000u;
+            var aTid = a.ID32 % 1_000_000u;
+            if (bTid != aTid)
+            {
+                changes.Add(new LegalizationChange(
+                    LegalizationChangeCategory.Origin, "TID",
+                    bTid.ToString("D6", CultureInfo.InvariantCulture),
+                    aTid.ToString("D6", CultureInfo.InvariantCulture)));
+            }
+
+            var bSid = b.ID32 / 1_000_000u;
+            var aSid = a.ID32 / 1_000_000u;
+            if (bSid != aSid)
+            {
+                changes.Add(new LegalizationChange(
+                    LegalizationChangeCategory.Origin, "SID",
+                    bSid.ToString("D4", CultureInfo.InvariantCulture),
+                    aSid.ToString("D4", CultureInfo.InvariantCulture)));
+            }
+        }
+        else
+        {
+            if (b.TID16 != a.TID16)
+            {
+                changes.Add(new LegalizationChange(
+                    LegalizationChangeCategory.Origin, "TID",
+                    b.TID16.ToString(CultureInfo.InvariantCulture),
+                    a.TID16.ToString(CultureInfo.InvariantCulture)));
+            }
+
+            if (b.Format >= 3 && a.Format >= 3 && b.SID16 != a.SID16)
+            {
+                changes.Add(new LegalizationChange(
+                    LegalizationChangeCategory.Origin, "SID",
+                    b.SID16.ToString(CultureInfo.InvariantCulture),
+                    a.SID16.ToString(CultureInfo.InvariantCulture)));
+            }
         }
 
-        if (b.Format >= 3 && a.Format >= 3 && b.SID16 != a.SID16)
+        if (b is PK6 or PK7 && a is PK6 or PK7)
         {
-            changes.Add(new LegalizationChange(
-                LegalizationChangeCategory.Origin, "SID",
-                b.SID16.ToString(CultureInfo.InvariantCulture),
-                a.SID16.ToString(CultureInfo.InvariantCulture)));
+            if (b.CurrentHandler != a.CurrentHandler)
+            {
+                changes.Add(new LegalizationChange(
+                    LegalizationChangeCategory.Origin, "Handler",
+                    b.CurrentHandler == 1 ? "HT" : "OT",
+                    a.CurrentHandler == 1 ? "HT" : "OT"));
+            }
+
+            if (!string.Equals(b.HandlingTrainerName, a.HandlingTrainerName, StringComparison.Ordinal))
+            {
+                changes.Add(new LegalizationChange(
+                    LegalizationChangeCategory.Origin, "HT Name",
+                    string.IsNullOrEmpty(b.HandlingTrainerName) ? "—" : b.HandlingTrainerName,
+                    string.IsNullOrEmpty(a.HandlingTrainerName) ? "—" : a.HandlingTrainerName));
+            }
+
+            if (b.HandlingTrainerGender != a.HandlingTrainerGender)
+            {
+                changes.Add(new LegalizationChange(
+                    LegalizationChangeCategory.Origin, "HT Gender",
+                    FormatGender(b.HandlingTrainerGender),
+                    FormatGender(a.HandlingTrainerGender)));
+            }
         }
 
         if (b.Version != a.Version)

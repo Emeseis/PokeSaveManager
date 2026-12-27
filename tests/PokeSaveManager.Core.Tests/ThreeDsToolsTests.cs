@@ -273,7 +273,7 @@ public sealed class ThreeDsToolsTests : IDisposable
     }
 
     [Fact]
-    public async Task BatchEditor_Gen6And7_GatesLegalityRepairs_SkipsProtectedSlots_AndAppliesWithBackup()
+    public async Task BatchEditor_Gen6And7_EnablesLegalityRepairs_SkipsProtectedSlots_AndAppliesWithBackup()
     {
         var selfTest = BatchEditorService.VerifyAdvancedReflectionSelfTest();
         Assert.True(selfTest.Passed, selfTest.Summary);
@@ -282,7 +282,7 @@ public sealed class ThreeDsToolsTests : IDisposable
         var savX = OpenFixture("x.sav");
         var savMoon = OpenFixture("moon.sav");
 
-        // Legality repair operations remain disabled for Gen 6 and Gen 7
+        // All batch operations including legality repairs are enabled for validated Gen 6 and Gen 7 saves
         foreach (var save in new SaveFile[] { savX.SaveFile, savMoon.SaveFile })
         {
             var ops = BatchEditorService.GetOperationsForSave(save).ToDictionary(o => o.Kind);
@@ -293,6 +293,15 @@ public sealed class ThreeDsToolsTests : IDisposable
             Assert.True(ops[BatchOperationKind.SetHeldItem].IsSupportedForSave);
             Assert.True(ops[BatchOperationKind.HealPp].IsSupportedForSave);
 
+            Assert.True(ops[BatchOperationKind.ReLegalize].IsSupportedForSave);
+            Assert.True(ops[BatchOperationKind.SuggestLegalMetLocation].IsSupportedForSave);
+            Assert.True(ops[BatchOperationKind.RemoveInvalidRibbons].IsSupportedForSave);
+        }
+
+        // Unsupported formats (Let's Go, ORAS Demo) keep legality repairs disabled
+        foreach (var unsupported in new SaveFile[] { new SAV7b(), new SAV6AODemo() })
+        {
+            var ops = BatchEditorService.GetOperationsForSave(unsupported).ToDictionary(o => o.Kind);
             Assert.False(ops[BatchOperationKind.ReLegalize].IsSupportedForSave);
             Assert.False(ops[BatchOperationKind.SuggestLegalMetLocation].IsSupportedForSave);
             Assert.False(ops[BatchOperationKind.RemoveInvalidRibbons].IsSupportedForSave);
@@ -302,20 +311,27 @@ public sealed class ThreeDsToolsTests : IDisposable
         Assert.Equal(7, BatchEditorService.GetLanguageOptions(savX.SaveFile).Count);
         Assert.Equal(9, BatchEditorService.GetLanguageOptions(savMoon.SaveFile).Count);
 
-        // Running gated legality repair rules on 3DS skips cleanly without failing
-        var skippedDry = await _batch.DryRunAsync(
+        // Running legality repair rules on an illegal Gen 6 party Pokémon fixes it cleanly in dry-run
+        var brokenX = savX.GetPartySlot(0).Clone();
+        brokenX.Move1 = (ushort)Move.Judgment;
+        if (brokenX is PK6 pk6) pk6.RibbonChampionG3 = true;
+        savX.SetPartySlot(0, brokenX, EntityImportSettings.None);
+
+        var repairedDry = await _batch.DryRunAsync(
             savX,
             new BatchEditRequest(
                 new BatchTargetSelection(BatchEditScope.Party),
-                new PokemonSearchCriteria(Scope: SearchScope.Save),
+                new PokemonSearchCriteria(Species: brokenX.Species, Scope: SearchScope.Save),
                 [
-                    new BatchRule(BatchOperationKind.ReLegalize),
-                    new BatchRule(BatchOperationKind.SuggestLegalMetLocation),
                     new BatchRule(BatchOperationKind.RemoveInvalidRibbons),
+                    new BatchRule(BatchOperationKind.ReLegalize),
                 ]));
-        Assert.Equal(0, skippedDry.ModifiedCount);
-        Assert.Equal(0, skippedDry.FailedCount);
-        Assert.True(skippedDry.SkippedCount > 0);
+        Assert.Empty(repairedDry.ValidationErrors);
+        Assert.Equal(0, repairedDry.FailedCount);
+        Assert.True(repairedDry.ModifiedCount > 0);
+        var fixedSlot0 = repairedDry.Previews.First(p => p.Slot == PokemonSlotRef.Party(0)).AfterPokemon;
+        var fixedLa0 = LegalityReportService.AnalyzeSlot(savX.SaveFile, fixedSlot0, isParty: true);
+        Assert.True(LegalityUiHelper.GetStatus(fixedLa0) == LegalityStatus.Legal, $"{fixedLa0.Report()} (elapsed {repairedDry.ElapsedMs:F0}ms, previews={repairedDry.Previews.Count})");
 
         // Apply safe batch rules + advanced script on Moon with backup verification
         var backupService = new SaveBackupService(Path.Combine(_root, "backups"));

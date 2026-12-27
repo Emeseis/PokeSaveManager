@@ -55,7 +55,8 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
         if (_btnFixMet is not null) _btnFixMet.Click += (_, _) => RunFix(ed => ed.ApplySuggestMetLocation());
         if (_btnFixRibbons is not null) _btnFixRibbons.Click += (_, _) => RunFix(ed => ed.ApplyRemoveInvalidRibbons());
 
-        if (AppSessionHolder.CurrentSession?.IsThreeDs == true)
+        var supportsRepairs = AppSessionHolder.ActiveEditor?.SupportsLegalityRepairs == true;
+        if (!supportsRepairs)
         {
             if (_btnFixMoves?.Parent is View row) row.Visibility = ViewStates.Gone;
             if (_btnAutoLegalize is not null) _btnAutoLegalize.Visibility = ViewStates.Gone;
@@ -114,7 +115,7 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
 
     private void RunFix(Func<PokemonEditorModel, FixOutcome> action)
     {
-        if (AppSessionHolder.CurrentSession?.IsThreeDs == true || _legalizeCts is not null || AppSessionHolder.ActiveEditor is not { } ed)
+        if (_legalizeCts is not null || AppSessionHolder.ActiveEditor is not { SupportsLegalityRepairs: true } ed)
         {
             return;
         }
@@ -129,7 +130,7 @@ public sealed class PkmLegalityFragment : Fragment, IGamepadKeyHandler
 
     private async Task TriggerAutoLegalizeOrCancel()
     {
-        if (AppSessionHolder.CurrentSession?.IsThreeDs == true) return;
+        if (AppSessionHolder.ActiveEditor?.SupportsLegalityRepairs != true) return;
         if (_legalizeCts is not null)
         {
             CancelActiveLegalize();

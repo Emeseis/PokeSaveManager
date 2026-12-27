@@ -40,8 +40,8 @@ public sealed class PokemonEditorModel
     public bool IsGen12 => Pokemon is GBPKM;
     public bool IsThreeDs => ThreeDsSave.Supports(SaveFile);
     public bool SupportsMetOtTab =>
-        Pokemon is PK1 or PK2 or PK3 or PK4 or PK5 or PK6 or PK7 &&
-        (SaveFile.Generation <= 5 || ThreeDsSave.Supports(SaveFile));
+        LegalizationService.SupportsEntity(Pokemon) && LegalizationService.SupportsSave(SaveFile);
+    public bool SupportsLegalityRepairs => SupportsMetOtTab;
     public bool SupportsNature => Format >= 3;
     public bool SupportsAbility => Format >= 3;
     public bool SupportsHeldItem => Format >= 2;
@@ -55,7 +55,7 @@ public sealed class PokemonEditorModel
     public bool UsesSevenDigitId => Pokemon is PK7;
     public bool SupportsHandlingTrainer => Pokemon is PK6 or PK7;
     public bool SupportsMetLocation => Format >= 2;
-    public bool SupportsSuggestMetLocation => SupportsMetLocation && !IsThreeDs;
+    public bool SupportsSuggestMetLocation => SupportsMetLocation && SupportsLegalityRepairs;
     public bool SupportsMetDate => Format >= 4;
     public bool SupportsEggMetInfo => Format >= 4;
     public bool SupportsLanguage => Format >= 3;
@@ -855,6 +855,11 @@ public sealed class PokemonEditorModel
 
     public FixOutcome ApplySuggestMoves()
     {
+        if (!SupportsLegalityRepairs)
+        {
+            return new FixOutcome(false, false, "Suggest Moves is not supported for this save format.");
+        }
+
         var outcome = _fixService.SuggestMoves(Pokemon);
         if (outcome.Changed) FinalizeMutation();
         return outcome;
@@ -862,6 +867,11 @@ public sealed class PokemonEditorModel
 
     public FixOutcome ApplySuggestBall()
     {
+        if (!SupportsLegalityRepairs)
+        {
+            return new FixOutcome(false, false, "Suggest Ball is not supported for this save format.");
+        }
+
         var la = AnalyzeLegality();
         var outcome = _fixService.SuggestBall(Pokemon, la);
         if (outcome.Changed) FinalizeMutation();
@@ -872,7 +882,7 @@ public sealed class PokemonEditorModel
     {
         if (!SupportsSuggestMetLocation)
         {
-            return new FixOutcome(false, false, "Suggest Met Location is not available for 3DS saves.");
+            return new FixOutcome(false, false, "Suggest Met Location is not supported for this save format.");
         }
 
         var outcome = _fixService.SuggestMetLocation(Pokemon);
@@ -882,6 +892,11 @@ public sealed class PokemonEditorModel
 
     public FixOutcome ApplyRemoveInvalidRibbons()
     {
+        if (!SupportsLegalityRepairs)
+        {
+            return new FixOutcome(false, false, "Remove Invalid Ribbons is not supported for this save format.");
+        }
+
         var la = AnalyzeLegality();
         var outcome = _fixService.RemoveInvalidRibbons(Pokemon, la);
         if (outcome.Changed) FinalizeMutation();

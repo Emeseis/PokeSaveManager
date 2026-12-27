@@ -12,8 +12,23 @@ public sealed class LegalityFixService
     public FixOutcome SuggestMoves(PKM pokemon)
     {
         ArgumentNullException.ThrowIfNull(pokemon);
+        if (!LegalizationService.SupportsEntity(pokemon))
+        {
+            return new FixOutcome(false, false, "Suggest Moves is not supported for this format.");
+        }
 
         pokemon.SetMoveset();
+        if (pokemon is PK6 or PK7)
+        {
+            var la = new LegalityAnalysis(pokemon);
+            if (la.EncounterMatch is not EncounterInvalid && !MoveResult.AllValid(la.Info.Relearn))
+            {
+                Span<ushort> suggestedRelearn = stackalloc ushort[4];
+                la.GetSuggestedRelearnMovesFromEncounter(suggestedRelearn, la.EncounterMatch);
+                pokemon.SetRelearnMoves(suggestedRelearn);
+            }
+        }
+
         pokemon.HealPP();
         pokemon.RefreshChecksum();
         return new FixOutcome(true, true, "Moves updated to a legal moveset.");
@@ -23,6 +38,10 @@ public sealed class LegalityFixService
     {
         ArgumentNullException.ThrowIfNull(pokemon);
         ArgumentNullException.ThrowIfNull(analysis);
+        if (!LegalizationService.SupportsEntity(pokemon))
+        {
+            return new FixOutcome(false, false, "Suggest Ball is not supported for this format.");
+        }
 
         if (pokemon.Format < 3)
         {
@@ -37,6 +56,10 @@ public sealed class LegalityFixService
     public FixOutcome SuggestMetLocation(PKM pokemon)
     {
         ArgumentNullException.ThrowIfNull(pokemon);
+        if (!LegalizationService.SupportsEntity(pokemon))
+        {
+            return new FixOutcome(false, false, "Suggest Met Location is not supported for this format.");
+        }
 
         if (pokemon.Format < 2)
         {
@@ -64,6 +87,11 @@ public sealed class LegalityFixService
         var metLevel = encounter.GetSuggestedMetLevel(pokemon);
         pokemon.MetLevel = metLevel;
 
+        if (pokemon.Format >= 4 && pokemon.MetDate is null)
+        {
+            pokemon.MetDate = DateOnly.FromDateTime(DateTime.Today);
+        }
+
         if (pokemon.CurrentLevel < metLevel)
         {
             pokemon.CurrentLevel = metLevel;
@@ -79,6 +107,10 @@ public sealed class LegalityFixService
     {
         ArgumentNullException.ThrowIfNull(pokemon);
         ArgumentNullException.ThrowIfNull(analysis);
+        if (!LegalizationService.SupportsEntity(pokemon))
+        {
+            return new FixOutcome(false, false, "Remove Invalid Ribbons is not supported for this format.");
+        }
 
         if (pokemon.Format < 3)
         {

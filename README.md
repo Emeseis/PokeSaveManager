@@ -15,17 +15,17 @@ Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspi
 
 </div>
 
-## Compatibility and roadmap
+## Compatibility
 
-The project targets **Generations 1–7**, through **Ultra Sun and Ultra Moon**. Mainline 3DS saves support Party / Box, full Pokémon editing (including `Met/OT`), Trainer, Bag, Bank, Trade, legality reports, and Tools.
+The project supports mainline **Generations 1–7**, from **Red/Blue/Yellow** through **Ultra Sun and Ultra Moon**.
 
 | Platform | Games | Status |
 |---|---|---|
 | GB, GBC, GBA, DS | Mainline Gen 1–5 | Supported |
-| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, Search, Encounters, Mystery Gift (WC6), Batch Editor, full editor (`Main`, `Stats`, `PID+IV`, `Moves`, `Met/OT`, `Legal`) |
-| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, Search, Encounters, Mystery Gift (WC7), Batch Editor, full editor (`Main`, `Stats`, `PID+IV`, `Moves`, `Met/OT`, `Legal`) |
+| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Supported |
+| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Supported |
 
-For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal, Tools (Pokédex, Advanced Search, Encounter Database, Mystery Gift and Batch Editor), and all 6 Pokémon Editor tabs (`Main`, `Stats`, `PID+IV`, `Moves`, `Met/OT` with Handling Trainer / Gen 7 6-digit TID & 9 languages, and `Legal`) are active. Automatic legality repairs (Auto-Legalize, Quick Fixes, Suggest Met, Batch Re-Legalize/Suggest Met/Remove Invalid Ribbons) and legacy platform-specific utilities (RTC, Feebas, Records) remain Gen 1–5 only. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
+All core features — Saves, Party / Box, full 6-tab Pokémon Editor (`Main`, `Stats`, `PID+IV`, `Moves`, `Met/OT`, `Legal`), Trainer, Bag, Bank, Trade, Save-Wide Legality Report & Auto-Legalize, Pokédex, Advanced Search, Encounter Database, Mystery Gift (`WC3`–`WC7`), and Batch Editor — are supported across **Gen 1–7** (including Gen 6–7 Handling Trainer, Gen 7 6-digit TID / 4-digit SID / 9 languages / Alola Stamps, and automatic skipping of protected 3DS Battle Team Box slots). Legacy generation-specific utilities (`RTC`, `Feebas`, `Records`) apply only to their respective Gen 2–5 titles. Offline Pokémon sprites cover species 1–807. Demos, Let's Go, and Switch titles are outside this scope.
 
 ## Screenshots
 
@@ -57,7 +57,7 @@ For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal, Tools (Pokédex, 
   - Includes a **15-roll Undo stack** (`Undo`) so great rolls are never lost.
 - **Save-Wide Legality Report & Auto-Legalize:**
   - Scans Party and all Boxes in the background with progress/cancellation and clickable `Legal` / `Fishy` / `Illegal` filters.
-  - Gen 1–5 only — provides one-tap Quick Fixes (`Moves`, `Ball`, `Met Location`, `Ribbons`), individual and batch **Auto-Legalize** (`preserve-details` surgical/encounter repair with `rebuild` fallback), and a field-by-field `Diff` summary dialog.
+  - Across **Gen 1–7**, provides one-tap Quick Fixes (`Moves`, `Ball`, `Met Location`, `Ribbons`), individual and batch **Auto-Legalize** (`preserve-details` surgical/encounter repair with `rebuild` fallback, skipping protected 3DS Battle Team Box slots automatically), and a field-by-field `Diff` summary dialog.
 - **Trainer Info, Gym Badges & Alola Stamps (`Trainer` tab):**
   - Edit OT Name, Gender, TID, SID (including 6-digit TID / 4-digit SID in Gen 7 and read-only TSV), Rival Name, Money, Coins, Battle Frontier / Subway / Maison / Tree BP, Pokéathlon Points, and Playtime (`HH:MM:SS` + Reset), with optional automatic sync of OT/TID/SID/Gender to owned Pokémon.
   - Toggle 8-badge (Kanto, Hoenn RSE/ORAS, Sinnoh, Unova BW/B2W2, Kalos), 16-badge (Johto + Kanto in GSC/HGSS), and 15 Alola Passport Stamp (SM/USUM) layouts.
@@ -75,7 +75,7 @@ For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal, Tools (Pokédex, 
   - Browse **Gen 1–7** encounters and built-in events (`MGDB_G4`–`MGDB_G7`, plus Gen 1–3 gifts). Generate a Pokémon, inspect legality, then place it in a free Box or Party slot or store it in the Bank.
   - Inspect and edit supported Wonder Card slots (Gen 3 WC3, Gen 4 PCD/PGT, Gen 5 PGF, Gen 6 24× WC6, Gen 7 48× WC7). Import `.wc3`, `.pcd`, `.pgt`, `.pgf`, `.wc6`/`.wc6full`, or `.wc7`/`.wc7full` through SAF. Gen 3 card data alone may require a matching event script to work in the game.
 - **Batch Editor:**
-  - Use presets, typed rules, and shared search filters across **Gen 1–7** (legality-repair operations remain Gen 1–5 only, and protected 3DS Battle Team Box slots are skipped automatically). Review the dry-run diff before applying. Apply creates a safety backup and stages the edited save in memory until you save it.
+  - Use presets, typed rules (including `Re-Legalize`, `Suggest Legal Met Info`, and `Remove Invalid Ribbons`), and shared search filters across **Gen 1–7** (protected 3DS Battle Team Box slots are skipped automatically). Review the dry-run diff before applying. Apply creates a safety backup and stages the edited save in memory until you save it.
   - Advanced PKHeX scripts are available when the runtime reflection check passes (`PK1`–`PK7`).
 - **Generation Utilities:**
   - RTC fields and reset options for GSC and RSE, Feebas spot and seed tools for RSE and DPPt, and record editing for Gen 3–5.

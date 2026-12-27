@@ -9,6 +9,7 @@ using PokeSaveManager.Android.Infrastructure;
 using PokeSaveManager.Android.UI.Editor;
 using PokeSaveManager.Core.Batch;
 using PokeSaveManager.Core.Editing;
+using PokeSaveManager.Core.Legality;
 using PokeSaveManager.Core.Search;
 using AlertDialog = AndroidX.AppCompat.App.AlertDialog;
 using Fragment = AndroidX.Fragment.App.Fragment;
@@ -233,9 +234,9 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
     private void OpenMorePresetsPicker()
     {
         if (Context is null) return;
-        var isThreeDs = AppSessionHolder.CurrentSession?.IsThreeDs == true;
+        var supportsRepairs = AppSessionHolder.CurrentSession is { } s && LegalizationService.SupportsSave(s.SaveFile);
         var extra = BatchEditorService.GetPresets()
-            .Where(p => !p.IsFeatured && (!isThreeDs || p.Id != BatchPresetId.ReLegalizeMatches))
+            .Where(p => !p.IsFeatured && (supportsRepairs || p.Id != BatchPresetId.ReLegalizeMatches))
             .ToList();
         var options = extra.Select(p => new PickerOption((int)p.Id, $"{p.Name} — {p.ShortDescription}")).ToList();
         SearchablePickerDialog.ShowSimpleList(Context, "More Quick Presets", options, -1, chosen =>
@@ -939,9 +940,9 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
 
         if (_btnPresetMore is not null)
         {
-            var isThreeDs = session?.IsThreeDs == true;
+            var supportsRepairs = session is not null && LegalizationService.SupportsSave(session.SaveFile);
             var moreCount = BatchEditorService.GetPresets()
-                .Count(p => !p.IsFeatured && (!isThreeDs || p.Id != BatchPresetId.ReLegalizeMatches));
+                .Count(p => !p.IsFeatured && (supportsRepairs || p.Id != BatchPresetId.ReLegalizeMatches));
             _btnPresetMore.Text = $"More Presets ({moreCount})...";
         }
 

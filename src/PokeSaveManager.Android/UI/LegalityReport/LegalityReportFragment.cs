@@ -339,17 +339,18 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
     private async Task TriggerBatchLegalizeOrCancel()
     {
-        if (AppSessionHolder.CurrentSession?.IsThreeDs == true) return;
+        if (AppSessionHolder.CurrentSession is not { } activeSession || !LegalizationService.SupportsSave(activeSession.SaveFile)) return;
         if (_isLegalizing || _isScanning)
         {
             CancelActiveOperation();
             return;
         }
 
-        if (AppSessionHolder.CurrentSession is not { } session || _allEntries.Count == 0)
+        if (_allEntries.Count == 0)
         {
             return;
         }
+        var session = activeSession;
 
         if (AppSessionHolder.IsBusyMutatingSession)
         {
@@ -368,7 +369,8 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
         var revision = session.Revision;
         var view = View;
-        var pendingCount = _allEntries.Count(static e => e.Status is LegalityStatus.Illegal or LegalityStatus.Fishy);
+        var pendingCount = _allEntries.Count(e =>
+            e.Status is LegalityStatus.Illegal or LegalityStatus.Fishy && !session.IsProtected(e.Slot));
         if (pendingCount == 0)
         {
             if (Context is not null)
@@ -518,11 +520,13 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
     private void UpdateToolbarButtons()
     {
-        var hasSession = AppSessionHolder.CurrentSession is not null;
+        var session = AppSessionHolder.CurrentSession;
+        var hasSession = session is not null;
         var legalCount = _allEntries.Count(static e => e.Status == LegalityStatus.Legal);
         var fishyCount = _allEntries.Count(static e => e.Status == LegalityStatus.Fishy);
         var illegalCount = _allEntries.Count(static e => e.Status == LegalityStatus.Illegal);
-        var hasTargets = illegalCount + fishyCount > 0;
+        var hasTargets = session is not null && _allEntries.Any(e =>
+            e.Status is LegalityStatus.Illegal or LegalityStatus.Fishy && !session.IsProtected(e.Slot));
         var busy = _isScanning || _isLegalizing;
 
         if (_btnScan is not null)
@@ -534,7 +538,7 @@ public sealed class LegalityReportFragment : Fragment, IGamepadKeyHandler
 
         if (_btnAutoAll is not null)
         {
-            var supported = AppSessionHolder.CurrentSession?.IsThreeDs != true;
+            var supported = session is not null && LegalizationService.SupportsSave(session.SaveFile);
             _btnAutoAll.Visibility = supported ? ViewStates.Visible : ViewStates.Gone;
             _btnAutoAll.Enabled = supported && hasSession && !_isScanning && (_isLegalizing || hasTargets);
             _btnAutoAll.Text = _isLegalizing ? "Cancel" : "Auto-Legalize";
