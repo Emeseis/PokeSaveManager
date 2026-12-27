@@ -1,8 +1,19 @@
+<div align="center">
+
+<img src="docs/icon.svg" alt="PokéSaveManager" width="128" height="128">
+
 # PokéSaveManager
 
-Native **`.NET 11 for Android` (`arm64-v8a`)** Pokémon save manager and editor (**Gen 1–7**) built specifically for the **Anbernic RGDS** running **GammaOS Core 1.5.2** (`640×480` @ `160 dpi`).
+**A native `.NET 11` Android Pokémon save manager and editor (Gen 1–7) for the Anbernic RGDS.**
 
-Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspired by / based on [**`PKMDS-Blazor`**](https://github.com/codemonkey85/PKMDS-Blazor), reimagined with native Android XML Views and `RecyclerView` — **zero WebView, zero WebAssembly**, full **touch + physical gamepad (`gammapad`)** support, and offline nearest-neighbor pixel-art sprites.
+Powered natively by [**`PKHeX.Core`**](https://github.com/kwsch/PKHeX) and inspired by / based on [**`PKMDS-Blazor`**](https://github.com/codemonkey85/PKMDS-Blazor), reimagined with native Android XML Views and `RecyclerView` — **zero WebView, zero WebAssembly**, full **touch + physical gamepad (`gammapad`)** support on **GammaOS Core 1.5.2** (`640×480` @ `160 dpi`), and offline nearest-neighbor pixel-art sprites.
+
+[![platform](https://img.shields.io/badge/platform-Android%20(RGDS%20%7C%20GammaOS%201.5.2)-blue?style=flat)](https://github.com/Emeseis/PokeSaveManager)
+[![.NET](https://img.shields.io/badge/.NET-11%20Android-512BD4?style=flat)](https://dotnet.microsoft.com/)
+[![gens](https://img.shields.io/badge/gens-Gen%201--7-9E233A?style=flat)](#compatibility-and-roadmap)
+[![license](https://img.shields.io/badge/license-GPL--3.0-lightgrey?style=flat)](LICENSE.md)
+
+</div>
 
 ## Compatibility and roadmap
 
