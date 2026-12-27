@@ -166,12 +166,19 @@ public sealed class SavesFragment : Fragment
 
         try
         {
-            var discovered = await Task.Run(() => AppSessionHolder.DiscoveryService.Discover(cts.Token), cts.Token);
+            var directReadFailed = false;
+            var discovered = await Task.Run(() => AppSessionHolder.DiscoveryService.Discover(
+                cts.Token, () => directReadFailed = true), cts.Token);
             if (!IsAdded)
             {
                 return;
             }
 
+            if (directReadFailed && Context is { } context)
+            {
+                Log.Warn(LogTag, "A direct Nano save read failed.");
+                Toast.MakeText(context, "Could not read a Nano save. Close the emulator and refresh.", ToastLength.Long)?.Show();
+            }
             AppSessionHolder.LastDiscoveredSaves = discovered;
             _adapter?.SubmitList(discovered, AppSessionHolder.CurrentSession?.FilePath);
 
@@ -196,7 +203,8 @@ public sealed class SavesFragment : Fragment
                 });
             }
 
-            Log.Info(LogTag, $"Save scan completed ({discovered.Count} found).");
+            var dated = discovered.Count(item => item.LastModifiedUtc.HasValue);
+            Log.Info(LogTag, $"Save scan completed ({discovered.Count} found, {dated} with modification times).");
         }
         catch (System.OperationCanceledException)
         {

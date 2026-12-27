@@ -26,6 +26,7 @@
 ## Save Safety
 - Never write to the user's original save files during manual or automated testing; use fixtures in `tests/PokeSaveManager.Core.Tests/TestFiles/` or copies in a test folder.
 - Always preserve automatic `.bak` backups in `/storage/emulated/0/PokeSaveManager/backups/`, atomic writes (`.tmp` → size check → replace), and exclusion of `/Drastic/backup/` during save discovery.
+- Scan both `/storage/emulated/0/drastic-nano/saves/` and legacy `/storage/emulated/0/Drastic/saves/` non-recursively for NDS saves. Skip save states.
 - Azahar Nano can relocate its data folder. Match extensionless `main` only under a verified title save path. Never infer backup ownership from that basename. Preserve source identity, hash and version. Use isolated copies with the emulator closed.
 
 ## Linux build and RG DS validation

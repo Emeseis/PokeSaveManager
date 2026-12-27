@@ -29,22 +29,26 @@ public sealed record DiscoveredSave(
     string TrainerName,
     string PlayTimeDisplay,
     long FileSizeBytes,
-    DateTimeOffset LastModifiedUtc,
+    DateTimeOffset? LastModifiedUtc,
     bool ChecksumsValid)
 {
     public bool IsThreeDs => Platform == SavePlatform.ThreeDs;
 }
 
+/// <summary>File content and modification time obtained from the same read-only descriptor.</summary>
+public sealed record SaveTimestampSample(byte[] Content, DateTimeOffset ModifiedUtc);
+
 public sealed class SaveDiscoveryService
 {
-    private const long MaxSaveSizeBytes = 2 * 1024 * 1024;
+    private const long MaxSaveSizeBytes = SaveSource.MaxBytes;
 
     public static readonly IReadOnlyList<SaveSearchRoot> DefaultRgdsSearchRoots =
     [
         new("/storage/emulated/0/azahar-nano/sdmc/Nintendo 3DS", SavePlatform.ThreeDs, Recursive: true),
-        new("/storage/emulated/0/ROMs/gba", SavePlatform.Gba),
+        new("/storage/emulated/0/drastic-nano/saves", SavePlatform.Nds),
         new("/storage/emulated/0/Drastic/saves", SavePlatform.Nds),
         new("/storage/emulated/0/ROMs/gb", SavePlatform.Gb),
+        new("/storage/emulated/0/ROMs/gba", SavePlatform.Gba),
         new("/storage/emulated/0/ROMs/gbc", SavePlatform.Gbc),
         new("/storage/emulated/0/ROMs/nds", SavePlatform.Nds),
         new("/storage/emulated/0/RetroArch/saves", SavePlatform.Unknown, Recursive: true),
@@ -52,12 +56,17 @@ public sealed class SaveDiscoveryService
 
     private readonly IReadOnlyList<SaveSearchRoot> _searchRoots;
 
-    public SaveDiscoveryService(IReadOnlyList<SaveSearchRoot>? searchRoots = null)
+    private readonly Func<string, int, CancellationToken, SaveTimestampSample?>? _readTimestamp;
+
+    public SaveDiscoveryService(IReadOnlyList<SaveSearchRoot>? searchRoots = null,
+        Func<string, int, CancellationToken, SaveTimestampSample?>? readTimestamp = null)
     {
+        _readTimestamp = readTimestamp;
         _searchRoots = searchRoots ?? DefaultRgdsSearchRoots;
     }
 
-    public IReadOnlyList<DiscoveredSave> Discover(CancellationToken cancellationToken = default)
+    public IReadOnlyList<DiscoveredSave> Discover(
+        CancellationToken cancellationToken = default, Action? directReadFailed = null)
     {
         var pathComparer = OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase
@@ -80,8 +89,7 @@ public sealed class SaveDiscoveryService
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var canonicalPath = Path.GetFullPath(filePath);
-                var key = canonicalPath.StartsWith("/sdcard/", StringComparison.Ordinal)
-                    ? "/storage/emulated/0/" + canonicalPath[8..] : canonicalPath;
+                var key = SaveSource.NormalizeStorageAlias(canonicalPath);
                 if (IsExcludedPath(canonicalPath, root) || !seenPaths.Add(key))
                 {
                     continue;
@@ -90,17 +98,24 @@ public sealed class SaveDiscoveryService
                 try
                 {
                     var info = new FileInfo(canonicalPath);
-                    if (!info.Exists || info.Length <= 0 || info.Length > MaxSaveSizeBytes)
+                    var direct = SaveSource.UsesDirectRead(canonicalPath);
+                    if (!direct && (!info.Exists || info.Length <= 0 || info.Length > MaxSaveSizeBytes))
                     {
                         continue;
                     }
 
-                    if (root.DefaultPlatform == SavePlatform.ThreeDs && !ThreeDsSave.IsCandidateSize(info.Length))
+                    if (!direct && root.DefaultPlatform == SavePlatform.ThreeDs && !ThreeDsSave.IsCandidateSize(info.Length))
                         continue;
 
-                    var saveFile = root.DefaultPlatform == SavePlatform.ThreeDs
-                        ? ThreeDsSave.ReadFile(canonicalPath)
-                        : SaveFileLoader.LoadFromFile(canonicalPath).SaveFile;
+                    var snapshot = direct ? SaveSource.ReadAllBytes(canonicalPath) : null;
+                    // PKHeX may mutate its input. Capture the original identity before parsing.
+                    var sourceHash = snapshot is not null && _readTimestamp is not null
+                        ? SaveBackupService.HashBytes(snapshot) : null;
+                    var saveFile = snapshot is not null
+                        ? SaveFileLoader.Load(snapshot, canonicalPath).SaveFile
+                        : root.DefaultPlatform == SavePlatform.ThreeDs
+                            ? ThreeDsSave.ReadFile(canonicalPath)
+                            : SaveFileLoader.LoadFromFile(canonicalPath).SaveFile;
                     if (saveFile is null || (saveFile.Generation >= 6 && root.DefaultPlatform != SavePlatform.ThreeDs))
                     {
                         continue;
@@ -116,17 +131,25 @@ public sealed class SaveDiscoveryService
                         GameDisplayName: GetGameDisplayName(saveFile.Version, saveFile.Generation),
                         TrainerName: string.IsNullOrWhiteSpace(saveFile.OT) ? "—" : saveFile.OT,
                         PlayTimeDisplay: saveFile.PlayTimeString,
-                        FileSizeBytes: info.Length,
-                        LastModifiedUtc: new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero),
+                        FileSizeBytes: snapshot?.LongLength ?? info.Length,
+                        LastModifiedUtc: snapshot is null
+                            ? new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero)
+                            : GetVerifiedTime(key, snapshot.Length, sourceHash, cancellationToken),
                         ChecksumsValid: saveFile.ChecksumsValid));
                 }
                 catch (OperationCanceledException)
                 {
                     throw;
                 }
+                catch (InvalidDataException)
+                {
+                    // Other games can also have a file named main.
+                }
                 catch
                 {
-                    // Ignore unreadable or transiently locked files during discovery.
+                    // Keep scanning other games, but never substitute cached data.
+                    if (SaveSource.UsesDirectRead(canonicalPath))
+                        directReadFailed?.Invoke();
                 }
             }
         }
@@ -135,6 +158,26 @@ public sealed class SaveDiscoveryService
             .OrderByDescending(s => s.LastModifiedUtc)
             .ThenBy(s => s.FileName, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    private DateTimeOffset? GetVerifiedTime(string path, int size, string? sourceHash, CancellationToken token)
+    {
+        if (_readTimestamp is null || sourceHash is null) return null;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var sample = _readTimestamp(path, size, token);
+            token.ThrowIfCancellationRequested();
+            if (sample is null || sample.Content.Length != size || sample.ModifiedUtc <= DateTimeOffset.UnixEpoch ||
+                SaveBackupService.HashBytes(sample.Content) != sourceHash)
+                return null;
+            return sample.ModifiedUtc.ToUniversalTime();
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // A metadata provider failure must not hide an otherwise readable save.
+            return null;
+        }
     }
 
     internal static IEnumerable<string> EnumerateCandidateFiles(
@@ -193,7 +236,7 @@ public sealed class SaveDiscoveryService
     }
 
     // Only descend into ID0/ID1/title/00040000/<title>/data/00000001.
-    private static bool IsAzaharPath(string root, string path, bool file)
+    internal static bool IsAzaharPath(string root, string path, bool file)
     {
         var parts = Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar);
         if (file ? parts.Length != 8 : parts.Length > 7) return false;

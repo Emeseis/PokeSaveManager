@@ -68,11 +68,21 @@
         android:textStyle="bold" />
 
     <TextView
+        android:id="@+id/tvSavePlayTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Play time 07:26:30"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp" />
+
+    <TextView
         android:id="@+id/tvModifiedDate"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="11/28 21:07"
+        android:maxLines="1"
+        android:text="27/12/2026 16:08"
         android:textColor="@color/text_secondary"
-        android:textSize="10sp" />
+        android:textSize="10sp"
+        android:visibility="gone" />
   </LinearLayout>
 </LinearLayout>

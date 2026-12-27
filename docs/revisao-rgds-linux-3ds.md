@@ -1,5 +1,7 @@
 # PokéSaveManager no RG DS · revisão de 26/12/2026
 
+> Registro histórico. Para o suporte atual, consulte o [README](../README.md) e os [testes dos saves Nano](nano-save-cache.md).
+
 Escopo proposto para o próximo ciclo, mantendo Gen 1–5 e a interface atual. Incluir X/Y, Omega Ruby/Alpha Sapphire, Sun/Moon e Ultra Sun/Ultra Moon. Não incluir Let's Go, demos ou outras plataformas por coincidência de geração. Atualizar AGENTS.md e README quando a ampliação entrar em implementação, indicando capacidades por jogo.
 
 ## Evidência e limites

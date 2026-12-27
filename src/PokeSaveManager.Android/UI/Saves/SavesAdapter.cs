@@ -54,6 +54,7 @@ public sealed class SavesAdapter : RecyclerView.Adapter
         private readonly TextView _tvGameName;
         private readonly TextView _tvFileName;
         private readonly TextView _tvTrainerInfo;
+        private readonly TextView _tvSavePlayTime;
         private readonly TextView _tvModifiedDate;
 
         public SaveViewHolder(View itemView, Action<int> onClick) : base(itemView)
@@ -63,6 +64,7 @@ public sealed class SavesAdapter : RecyclerView.Adapter
             _tvFileName = itemView.FindViewById<TextView>(Resource.Id.tvFileName)!;
             _tvTrainerInfo = itemView.FindViewById<TextView>(Resource.Id.tvTrainerInfo)!;
             _tvModifiedDate = itemView.FindViewById<TextView>(Resource.Id.tvModifiedDate)!;
+            _tvSavePlayTime = itemView.FindViewById<TextView>(Resource.Id.tvSavePlayTime)!;
 
             itemView.Click += (_, _) =>
             {
@@ -88,9 +90,12 @@ public sealed class SavesAdapter : RecyclerView.Adapter
 
             _tvPlatformBadge.Text = $"{platformText} G{item.Generation}";
             _tvGameName.Text = isOpen ? $"{item.GameDisplayName} • Open" : item.GameDisplayName;
-            _tvFileName.Text = item.IsThreeDs ? $"Azahar Nano • {item.PlayTimeDisplay}" : item.FileName;
+            _tvFileName.Text = item.IsThreeDs ? "Azahar Nano" : item.FileName;
             _tvTrainerInfo.Text = $"OT: {item.TrainerName}";
-            _tvModifiedDate.Text = item.LastModifiedUtc.ToLocalTime().ToString("MM/dd HH:mm");
+            _tvSavePlayTime.Text = $"Play time {item.PlayTimeDisplay}";
+            _tvModifiedDate.Text = item.LastModifiedUtc?.ToLocalTime()
+                .ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            _tvModifiedDate.Visibility = item.LastModifiedUtc.HasValue ? ViewStates.Visible : ViewStates.Gone;
         }
     }
 }

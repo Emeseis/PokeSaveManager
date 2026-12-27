@@ -89,11 +89,30 @@ Use touch or the RGDS physical controls (`gammapad`). Text entry and the Android
 | Purpose | Path on RGDS | Notes |
 |---|---|---|
 | **GBA (RetroArch / gpSP)** | `/storage/emulated/0/ROMs/gba/` | Scans `.srm` / `.sav` (ignores `.state.auto`) |
-| **NDS (DraStic-nano)** | `/storage/emulated/0/Drastic/saves/` | Scans `.sav` / `.dsv` (**excludes** `/storage/emulated/0/Drastic/backup/`) |
+| **NDS (DraStic Nano)** | `/storage/emulated/0/drastic-nano/saves/` | Confirmed on GammaOS Core 1.5.2 with Pokémon Platinum. Save states in `savestates/` are excluded. |
+| **NDS (legacy DraStic)** | `/storage/emulated/0/Drastic/saves/` | Scans `.sav` / `.dsv` (**excludes** `/storage/emulated/0/Drastic/backup/`) |
 | **GB / GBC / NDS / RetroArch** | `/storage/emulated/0/ROMs/gb/`, `/storage/emulated/0/ROMs/gbc/`, `/storage/emulated/0/ROMs/nds/`, `/storage/emulated/0/RetroArch/saves/` | Scanned as additional save roots (`RetroArch/saves` recursively) |
 | **App Backups** | `/storage/emulated/0/PokeSaveManager/backups/` | Timestamped `.bak` backups and Bank JSON exports |
 | **QA saves** | A dedicated test folder | Use copies when testing edits, restore, SAF, or Trade |
 | **Pokémon Bank DB** | `/storage/emulated/0/PokeSaveManager/bank.db` | Offline SQLite database storing banked Gen 1–7 Pokémon |
+
+The **Saves** list shows **Play time** and, when available, the local file modification time (`dd/MM/yyyy HH:mm`). This time includes edits and restores made by the manager. The most recently modified files appear first. Files without a reliable time appear last.
+
+### Direct reads on GammaOS
+
+Close the emulator after saving in-game. In **Saves**, use **Refresh** and select the file to reload it. Refreshing the list leaves any open editing session intact.
+
+The arm64 app requests `O_DIRECT` and compares two independent reads for these local paths on internal storage.
+
+- DraStic Nano files in `drastic-nano/saves`.
+- RetroArch Nano files directly in `ROMs/gb`, `ROMs/gbc`, `ROMs/gba`, and recursively under `RetroArch/saves`.
+- Azahar Nano files named `main` in the verified title layout below.
+
+For these Nano files the app opens a read-only MediaStore descriptor to obtain the modification time. If a recognized save has a missing or pending entry, the app asks Android to index that file once and checks again. The app ignores the cached database date and only displays a stable timestamp if the descriptor points outside the emulated mount and the bytes match the direct read. A missing timestamp never blocks editing.
+
+If direct reads fail or disagree, the app skips the file and blocks replacement. Backup and conflict checks use the same reader. SAF documents still use the Android content resolver and export to a new copy. The app requires no root access.
+
+On GammaOS Core 1.5.2, two consecutive scans displayed modification times for Emerald, Platinum and Omega Ruby. See [device tests and remaining checks](docs/nano-save-cache.md) for the scope of this validation.
 
 ### Azahar Nano storage and basic editing
 

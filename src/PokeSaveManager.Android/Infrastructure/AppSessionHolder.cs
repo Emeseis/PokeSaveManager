@@ -17,7 +17,7 @@ namespace PokeSaveManager.Android.Infrastructure;
 
 public static class AppSessionHolder
 {
-    public static SaveDiscoveryService DiscoveryService { get; } = new();
+    public static SaveDiscoveryService DiscoveryService { get; } = new(readTimestamp: MediaStoreSaveTime.Read);
     public static SaveBackupService BackupService { get; } = new();
     public static PokemonBankService BankService { get; } = new();
     public static PokedexService PokedexService { get; } = new();

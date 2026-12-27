@@ -58,7 +58,7 @@ public sealed class SaveSession
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         var fullPath = Path.GetFullPath(filePath);
-        return OpenFromBytes(File.ReadAllBytes(fullPath), Path.GetFileName(fullPath), fullPath);
+        return OpenFromBytes(SaveSource.ReadAllBytes(fullPath), Path.GetFileName(fullPath), fullPath);
     }
 
     public static SaveSession OpenFromBytes(

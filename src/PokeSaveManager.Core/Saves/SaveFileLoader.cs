@@ -42,7 +42,7 @@ public static class SaveFileLoader
     public static SaveLoadResult LoadFromFile(string filePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
-        var data = File.ReadAllBytes(filePath);
+        var data = SaveSource.ReadAllBytes(filePath);
         return Load(data, filePath);
     }
 

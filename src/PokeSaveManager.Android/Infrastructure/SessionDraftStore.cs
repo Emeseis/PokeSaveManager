@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using PokeSaveManager.Core.Editing;
 using PokeSaveManager.Core.Saves;
 
@@ -110,18 +109,12 @@ internal static class SessionDraftStore
         var uri = reader.ReadString();
         var dirty = reader.ReadBoolean();
         var fingerprint = reader.ReadString();
-        if (path.Length != 0 && Fingerprint(path) != fingerprint)
+        if (path.Length != 0 && SaveSource.Fingerprint(path) != fingerprint)
             throw new IOException("The original save changed since the draft was captured.");
 
         var session = SaveSession.OpenFromBytes(ReadBytes(reader), name, path.Length == 0 ? null : path, fingerprint);
         if (dirty) session.MarkDirty();
         return (session, uri.Length == 0 ? null : global::Android.Net.Uri.Parse(uri));
-    }
-
-    private static string Fingerprint(string path)
-    {
-        using var input = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(input));
     }
 
     private static string DraftPath(string directory) => Path.Combine(directory, "save-draft.bin");

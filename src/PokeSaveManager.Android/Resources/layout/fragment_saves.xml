@@ -22,7 +22,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:text="All-files access permission is required to read saves in /ROMs/gba and /Drastic/saves."
+        android:text="Allow all-files access to scan emulator save folders."
         android:textColor="@color/status_fishy"
         android:textSize="11sp" />
 

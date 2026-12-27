@@ -48,17 +48,18 @@ public sealed partial class SaveBackupService
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceSavePath);
 
         var sourceInfo = new FileInfo(sourceSavePath);
-        if (!sourceInfo.Exists)
+        var direct = SaveSource.UsesDirectRead(sourceInfo.FullName);
+        if (!direct && !sourceInfo.Exists)
         {
             throw new FileNotFoundException("Original save not found for backup.", sourceSavePath);
         }
 
-        if (sourceInfo.Length <= 0)
+        if (!direct && sourceInfo.Length <= 0)
         {
             throw new InvalidDataException($"Save '{sourceSavePath}' is empty and cannot be backed up.");
         }
 
-        var bytes = File.ReadAllBytes(sourceInfo.FullName);
+        var bytes = SaveSource.ReadAllBytes(sourceInfo.FullName);
         return CreateBackupFromBytes(sourceInfo.Name, bytes, timestampUtc, sourceInfo.FullName);
     }
 
@@ -81,17 +82,22 @@ public sealed partial class SaveBackupService
         var originalName = Path.GetFileName(originalFileName);
         var hash = HashBytes(originalBytes);
         string backupPath;
-        while (true)
+        // Keep name selection and publication together across service instances.
+        // Concurrent no-overwrite moves alone can race on Unix filesystems.
+        lock (GetDestinationLock(BackupDirectory))
         {
-            backupPath = BuildUniqueBackupPath(originalName, createdUtc);
-            try
+            while (true)
             {
-                WriteBytesAtomically(backupPath, originalBytes, overwrite: false);
-                break;
-            }
-            catch (IOException ex) when (IsNameCollision(ex) && File.Exists(backupPath))
-            {
-                // Another caller published that name first.
+                backupPath = BuildUniqueBackupPath(originalName, createdUtc);
+                try
+                {
+                    WriteBytesAtomically(backupPath, originalBytes, overwrite: false);
+                    break;
+                }
+                catch (IOException ex) when (IsNameCollision(ex) && File.Exists(backupPath))
+                {
+                    // Another caller published that name first.
+                }
             }
         }
 
@@ -108,11 +114,12 @@ public sealed partial class SaveBackupService
         }
         WriteBytesAtomically(backupPath + ".meta", metadata.ToArray(), overwrite: false);
 
-        if (file is { Generation: >= 6 } &&
-            (GetFileHash(backupPath) != hash || ReadOriginMetadata(backupPath) is not { } saved ||
+        var direct = originalPath is not null && SaveSource.UsesDirectRead(originalPath);
+        if ((direct || file is { Generation: >= 6 }) &&
+            (file is null || GetFileHash(backupPath) != hash || ReadOriginMetadata(backupPath) is not { } saved ||
              saved.Hash != hash || saved.Path != (originalPath ?? "") || saved.Version != file.Version ||
              saved.Format != file.GetType().Name))
-            throw new IOException("Could not verify the 3DS backup and its origin.");
+            throw new IOException("Could not verify the backup and its origin.");
 
         var backupInfo = new FileInfo(backupPath);
 
@@ -141,6 +148,9 @@ public sealed partial class SaveBackupService
         var target = Path.GetFullPath(targetSavePath);
         lock (GetDestinationLock(target))
         {
+            var direct = SaveSource.UsesDirectRead(target);
+            if (direct && expectedHash is null)
+                throw new IOException("Reopen the Nano save before replacing it.");
             var original = ReadExisting(target);
             CheckHash(original is null ? null : HashBytes(original), expectedHash);
             if (saveFile.Generation >= 6 && (original is not { Length: > 0 } || !ThreeDsSave.Supports(saveFile)))
@@ -161,6 +171,8 @@ public sealed partial class SaveBackupService
                 ValidateStage(stage, target, saveFile, hash);
                 CheckHash(GetFileHash(target), expectedHash);
             });
+            if (direct)
+                CheckHash(GetFileHash(target), hash);
             return new SaveWriteResult(target, backupPath, bytes.Length) { ContentHash = hash };
         }
     }
@@ -247,9 +259,12 @@ public sealed partial class SaveBackupService
 
         lock (GetDestinationLock(target))
         {
+            var direct = SaveSource.UsesDirectRead(target);
             var original = ReadExisting(target);
             var expectedHash = original is null ? null : HashBytes(original);
             var targetSave = original is null ? null : SaveFileLoader.Load((byte[])original.Clone(), target).SaveFile;
+            if (direct && targetSave is null)
+                throw new InvalidDataException("The existing Nano save could not be verified.");
             if (backupSave.Generation >= 6 && original is not null && targetSave is null)
                 throw new InvalidDataException("The existing 3DS destination could not be verified.");
             if (targetSave is not null)
@@ -258,7 +273,7 @@ public sealed partial class SaveBackupService
                 throw new InvalidDataException("The destination format cannot be verified for this backup.");
 
             string? safetyBackupPath = null;
-            if (backupCurrentBeforeRestore && original is { Length: > 0 })
+            if ((backupCurrentBeforeRestore || direct) && original is { Length: > 0 })
             {
                 safetyBackupPath = CreateBackupFromBytes(
                     Path.GetFileName(target), original, timestampUtc, target).BackupFilePath;
@@ -269,22 +284,27 @@ public sealed partial class SaveBackupService
                 ValidateStage(stage, target, backupSave, hash, requireChecksums);
                 CheckHash(GetFileHash(target), expectedHash);
             });
+            if (direct)
+                CheckHash(GetFileHash(target), hash);
             return new SaveWriteResult(target, safetyBackupPath, backupBytes.Length) { ContentHash = hash };
         }
     }
+
+    private static bool BackupNameAvailable(string path) =>
+        !File.Exists(path) && !File.Exists(path + ".meta");
 
     private string BuildUniqueBackupPath(string originalFileName, DateTimeOffset createdUtc)
     {
         var stamp = createdUtc.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
         var candidate = Path.Combine(BackupDirectory, $"{originalFileName}_{stamp}.bak");
-        if (!File.Exists(candidate))
+        if (BackupNameAvailable(candidate))
         {
             return candidate;
         }
 
         var milliStamp = createdUtc.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture);
         candidate = Path.Combine(BackupDirectory, $"{originalFileName}_{milliStamp}.bak");
-        if (!File.Exists(candidate))
+        if (BackupNameAvailable(candidate))
         {
             return candidate;
         }
@@ -293,7 +313,7 @@ public sealed partial class SaveBackupService
         while (true)
         {
             var numbered = Path.Combine(BackupDirectory, $"{originalFileName}_{milliStamp}_{counter}.bak");
-            if (!File.Exists(numbered))
+            if (BackupNameAvailable(numbered))
             {
                 return numbered;
             }
@@ -310,8 +330,7 @@ public sealed partial class SaveBackupService
     {
         try
         {
-            using var stream = File.OpenRead(path);
-            return Convert.ToHexString(SHA256.HashData(stream));
+            return SaveSource.Fingerprint(path);
         }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
@@ -319,7 +338,7 @@ public sealed partial class SaveBackupService
 
     private static byte[]? ReadExisting(string path)
     {
-        try { return File.ReadAllBytes(path); }
+        try { return SaveSource.ReadAllBytes(path); }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
     }

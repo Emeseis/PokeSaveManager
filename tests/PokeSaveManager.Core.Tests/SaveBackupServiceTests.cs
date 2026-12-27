@@ -206,11 +206,24 @@ public class SaveBackupServiceTests : IDisposable
         var bytes = TestFixtures.ReadFixtureBytes("POKEMON EMER_BPEE-0.sav");
         var time = DateTimeOffset.UtcNow;
         var copies = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
-            Task.Run(() => _backupService.CreateBackupFromBytes("emerald.sav", bytes, time))));
+            Task.Run(() => new SaveBackupService(_backupsDir).CreateBackupFromBytes("emerald.sav", bytes, time))));
 
         Assert.Equal(copies.Length, copies.Select(x => x.BackupFilePath).Distinct().Count());
         Assert.Equal(copies.Length, _backupService.ListBackups().Count);
         Assert.All(copies, entry => Assert.Equal(bytes, File.ReadAllBytes(entry.BackupFilePath)));
+    }
+
+    [Fact]
+    public void CreateBackup_SkipsNameReservedByOrphanedMetadata()
+    {
+        var bytes = TestFixtures.ReadFixtureBytes("POKEMON EMER_BPEE-0.sav");
+        var time = DateTimeOffset.UtcNow;
+        var first = _backupService.CreateBackupFromBytes("emerald.sav", bytes, time);
+        File.Delete(first.BackupFilePath);
+        var second = _backupService.CreateBackupFromBytes("emerald.sav", bytes, time);
+        Assert.NotEqual(first.BackupFilePath, second.BackupFilePath);
+        Assert.True(File.Exists(first.BackupFilePath + ".meta"));
+        Assert.True(File.Exists(second.BackupFilePath + ".meta"));
     }
 
     [Fact]

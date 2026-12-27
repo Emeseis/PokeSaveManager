@@ -13,6 +13,51 @@ public class SaveDiscoveryServiceTests : IDisposable
         Directory.CreateDirectory(_tempRoot);
     }
 
+    [Theory]
+    [InlineData("drastic-nano")]
+    [InlineData("Drastic")]
+    public void Discover_DefaultNdsRootsFindPlatinum(string emulator)
+    {
+        var path = $"/storage/emulated/0/{emulator}/saves";
+        var root = Assert.Single(SaveDiscoveryService.DefaultRgdsSearchRoots, r => r.DirectoryPath == path);
+        Assert.Equal(SavePlatform.Nds, root.DefaultPlatform);
+        Assert.False(root.Recursive);
+        var directory = Directory.CreateDirectory(Path.Combine(_tempRoot, emulator, "saves")).FullName;
+        File.Copy(TestFixtures.GetFixturePath("Pokemon Platinum.sav"), Path.Combine(directory, "Pokemon Platinum.sav"));
+        var service = new SaveDiscoveryService([root with { DirectoryPath = directory }]);
+        Assert.Single(service.Discover());
+    }
+
+    [Fact]
+    public void Discover_PlatinumRewrittenAtSamePath_RefreshesTimeAndReopensCurrentParty()
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(_tempRoot, "drastic-nano", "saves")).FullName;
+        var path = Path.Combine(directory, "Platinum.sav");
+        File.Copy(TestFixtures.GetFixturePath("Pokemon Platinum.sav"), path);
+        var service = new SaveDiscoveryService([new(directory, SavePlatform.Nds)]);
+        var first = Assert.Single(service.Discover());
+        var original = SaveSession.OpenFromFile(first.FilePath);
+
+        var updated = SaveSession.OpenFromFile(path).SaveFile;
+        var lead = updated.GetPartySlotAtIndex(0);
+        Assert.NotEqual(0, lead.Species);
+        lead.Nickname = "Refresh";
+        lead.IsNicknamed = true;
+        updated.SetPartySlotAtIndex(lead, 0);
+        updated.PlayedHours++;
+        var bytes = updated.Write().ToArray();
+        Assert.Equal(first.FileSizeBytes, bytes.Length);
+        File.WriteAllBytes(path, bytes);
+        File.SetLastWriteTimeUtc(path, first.LastModifiedUtc!.Value.UtcDateTime.AddMinutes(5));
+
+        var refreshed = Assert.Single(service.Discover());
+        Assert.True(refreshed.LastModifiedUtc > first.LastModifiedUtc);
+        Assert.NotEqual(first.PlayTimeDisplay, refreshed.PlayTimeDisplay);
+        var reopened = SaveSession.OpenFromFile(first.FilePath);
+        Assert.NotEqual(original.GetSourceHash(), reopened.GetSourceHash());
+        Assert.Equal("Refresh", reopened.SaveFile.GetPartySlotAtIndex(0).Nickname);
+    }
+
     public void Dispose()
     {
         try
