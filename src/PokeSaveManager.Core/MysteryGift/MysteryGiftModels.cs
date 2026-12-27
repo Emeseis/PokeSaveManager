@@ -9,6 +9,8 @@ public enum SaveWonderCardMode
     Gen3WonderCard,
     Gen4MysteryBlock,
     Gen5MysteryBlock,
+    Gen6MysteryBlock,
+    Gen7MysteryBlock,
 }
 
 public sealed record SaveWonderCardCapabilities(
@@ -22,13 +24,17 @@ public sealed record SaveWonderCardCapabilities(
     bool CanImportPcd,
     bool CanImportPgt,
     bool CanImportPgf,
-    bool CanImportWc3);
+    bool CanImportWc3,
+    bool CanImportWc6 = false,
+    bool CanImportWc7 = false);
 
 public enum MysteryEventSourceKind
 {
     BuiltInGen1To3Gift,
     BuiltInGen4Pcd,
     BuiltInGen5Pgf,
+    BuiltInGen6Wc6,
+    BuiltInGen7Wc7,
 }
 
 public sealed record MysteryEventEntry(
@@ -64,6 +70,8 @@ public enum SaveCardSlotKind
     Gen4Pcd,
     Gen4Pgt,
     Gen5Pgf,
+    Gen6Wc6,
+    Gen7Wc7,
     Gen3WonderCard,
     Gen3WonderNews,
     Gen3MysteryEvent,

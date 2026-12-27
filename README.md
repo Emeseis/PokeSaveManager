@@ -11,10 +11,10 @@ The project targets **Generations 1–7**, through **Ultra Sun and Ultra Moon**.
 | Platform | Games | Status |
 |---|---|---|
 | GB, GBC, GBA, DS | Mainline Gen 1–5 | Supported |
-| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, editing, legality and PID+IV |
-| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, editing, legality and PID+IV |
+| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, Search, Encounters, Mystery Gift (WC6), Batch Editor, editing, legality and PID+IV |
+| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, Search, Encounters, Mystery Gift (WC7), Batch Editor, editing, legality and PID+IV |
 
-For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal and Pokédex (inside Tools) are active. Met/OT, legality repairs and remaining Tools remain unavailable. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
+For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal and Tools (Pokédex, Advanced Search, Encounter Database, Mystery Gift and Batch Editor) are active. Met/OT, legality repairs (Auto-Legalize, Quick Fixes, Batch Re-Legalize/Suggest Met/Remove Invalid Ribbons) and platform-specific utilities (RTC, Feebas, Records) remain unavailable for 3DS. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
 
 ## Screenshots
 
@@ -59,13 +59,13 @@ For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal and Pokédex (insi
   - Trade requires two distinct local save files. `Save Both` prepares both backups and temporary files, then records the operation so an interrupted replacement can be recovered. Export a local copy before trading from a SAF document.
 
 - **Tools Hub, Pokédex & Advanced Search:**
-  - The eighth tab hosts generation-aware Pokédex editing across **Gen 1–7** (`Zukan4`–`Zukan7` with Seen/Caught, forms, gender/shiny flags, and 6/7/9 languages) and combined search across Party, Boxes, and Bank (Gen 1–5). Search results can open the matching Pokémon in the editor.
+  - The eighth tab hosts generation-aware Pokédex editing across **Gen 1–7** (`Zukan4`–`Zukan7` with Seen/Caught, forms, gender/shiny flags, and 6/7/9 languages) and combined search across Party, Boxes, and Bank (**Gen 1–7**, species 1–807, moves 1–728, abilities 1–233). Search results can open the matching Pokémon in the editor (respecting protected 3DS Box slots).
 - **Encounter Database & Mystery Gift:**
-  - Browse Gen 1–5 encounters and built-in events. Generate a Pokémon, inspect legality, then place it in a free Box or Party slot or store it in the Bank.
-  - Inspect and edit supported Wonder Card slots. Import `.pcd`, `.pgt`, `.pgf`, or `.wc3` through SAF. Gen 3 card data alone may require a matching event script to work in the game.
+  - Browse **Gen 1–7** encounters and built-in events (`MGDB_G4`–`MGDB_G7`, plus Gen 1–3 gifts). Generate a Pokémon, inspect legality, then place it in a free Box or Party slot or store it in the Bank.
+  - Inspect and edit supported Wonder Card slots (Gen 3 WC3, Gen 4 PCD/PGT, Gen 5 PGF, Gen 6 24× WC6, Gen 7 48× WC7). Import `.wc3`, `.pcd`, `.pgt`, `.pgf`, `.wc6`/`.wc6full`, or `.wc7`/`.wc7full` through SAF. Gen 3 card data alone may require a matching event script to work in the game.
 - **Batch Editor:**
-  - Use presets, typed rules, and shared search filters. Review the dry-run diff before applying. Apply creates a safety backup and stages the edited save in memory until you save it.
-  - Advanced PKHeX scripts are available when the runtime reflection check passes.
+  - Use presets, typed rules, and shared search filters across **Gen 1–7** (legality-repair operations remain Gen 1–5 only, and protected 3DS Battle Team Box slots are skipped automatically). Review the dry-run diff before applying. Apply creates a safety backup and stages the edited save in memory until you save it.
+  - Advanced PKHeX scripts are available when the runtime reflection check passes (`PK1`–`PK7`).
 - **Generation Utilities:**
   - RTC fields and reset options for GSC and RSE, Feebas spot and seed tools for RSE and DPPt, and record editing for Gen 3–5.
 

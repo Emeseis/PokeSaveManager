@@ -47,14 +47,14 @@ public sealed class EncounterService
         if (specificVersion is { } sv and not GameVersion.Any)
         {
             var g = GetGenerationForConcreteVersion(sv);
-            if (g is >= 1 and <= 5 && (!generationFilter.HasValue || generationFilter.Value == g))
+            if (g is >= 1 and <= 7 && (!generationFilter.HasValue || generationFilter.Value == g))
             {
                 list.Add((g, sv));
             }
             return list;
         }
 
-        if (generationFilter is { } genFilter and >= 1 and <= 5)
+        if (generationFilter is { } genFilter and >= 1 and <= 7)
         {
             if (save is not null && save.Generation == genFilter && scope == EncounterSearchScope.CurrentSaveVersion)
             {
@@ -74,7 +74,7 @@ public sealed class EncounterService
 
         if (save is null || scope == EncounterSearchScope.AllGen1To5)
         {
-            for (var gen = 1; gen <= 5; gen++)
+            for (var gen = 1; gen <= 7; gen++)
             {
                 foreach (var v in PokemonInsertionService.GetMainlineVersionsForGeneration(gen))
                 {
@@ -162,7 +162,7 @@ public sealed class EncounterService
                 break;
             }
 
-            var maxSpecies = GetMaxSpeciesForGeneration(gen);
+            var maxSpecies = GetMaxSpeciesForVersion(gen, version);
             ushort startSpecies;
             ushort endSpecies;
             if (criteria.Species is { } targetSpecies and > 0)
@@ -359,6 +359,14 @@ public sealed class EncounterService
         GameVersion.W => "White",
         GameVersion.B2 => "Black 2",
         GameVersion.W2 => "White 2",
+        GameVersion.X => "X",
+        GameVersion.Y => "Y",
+        GameVersion.OR => "Omega Ruby",
+        GameVersion.AS => "Alpha Sapphire",
+        GameVersion.SN => "Sun",
+        GameVersion.MN => "Moon",
+        GameVersion.US => "Ultra Sun",
+        GameVersion.UM => "Ultra Moon",
         _ => version.ToString(),
     };
 
@@ -496,7 +504,7 @@ public sealed class EncounterService
 
     private static int GetGenerationForConcreteVersion(GameVersion version)
     {
-        for (var gen = 1; gen <= 5; gen++)
+        for (var gen = 1; gen <= 7; gen++)
         {
             if (PokemonInsertionService.GetMainlineVersionsForGeneration(gen).Contains(version))
             {
@@ -506,14 +514,16 @@ public sealed class EncounterService
         return 0;
     }
 
-    private static ushort GetMaxSpeciesForGeneration(int gen) => gen switch
+    private static ushort GetMaxSpeciesForVersion(int gen, GameVersion version) => gen switch
     {
         1 => 151,
         2 => 251,
         3 => 386,
         4 => 493,
         5 => 649,
-        _ => 649,
+        6 => 721,
+        7 => version is GameVersion.SN or GameVersion.MN ? (ushort)802 : (ushort)807,
+        _ => 807,
     };
 
     private static PKM CreateBlankForGeneration(int gen) => gen switch
@@ -522,7 +532,9 @@ public sealed class EncounterService
         2 => new PK2(),
         3 => new PK3(),
         4 => new PK4(),
-        _ => new PK5(),
+        5 => new PK5(),
+        6 => new PK6(),
+        _ => new PK7(),
     };
 
     private static EntityContext GenerationToContext(int gen) => gen switch
@@ -531,6 +543,8 @@ public sealed class EncounterService
         2 => EntityContext.Gen2,
         3 => EntityContext.Gen3,
         4 => EntityContext.Gen4,
-        _ => EntityContext.Gen5,
+        5 => EntityContext.Gen5,
+        6 => EntityContext.Gen6,
+        _ => EntityContext.Gen7,
     };
 }

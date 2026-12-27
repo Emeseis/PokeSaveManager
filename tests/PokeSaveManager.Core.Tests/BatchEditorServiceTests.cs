@@ -517,7 +517,7 @@ public sealed class BatchEditorServiceTests : IDisposable
     {
         var selfTest = BatchEditorService.VerifyAdvancedReflectionSelfTest();
         Assert.True(selfTest.Passed, selfTest.Summary);
-        Assert.Equal(5, selfTest.TestedFormats);
+        Assert.Equal(7, selfTest.TestedFormats);
 
         var session = OpenFixture("POKEMON EMER_BPEE-0.sav");
         var dryRun = await _service.DryRunAsync(

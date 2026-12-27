@@ -412,6 +412,11 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
                 _ = RunSearchAsync();
                 return;
             }
+            if (session.IsProtected(slot))
+            {
+                Toast.MakeText(Context, "This Box slot is protected.", ToastLength.Short)?.Show();
+                return;
+            }
 
             _lastEditedRevision = session.Revision;
             _lastEditedSlot = slot;
@@ -475,7 +480,7 @@ public sealed class AdvancedSearchFragment : Fragment, IGamepadKeyHandler
         _generation = _generation switch
         {
             null => 1,
-            >= 1 and < 5 => _generation + 1,
+            >= 1 and < 7 => _generation + 1,
             _ => null,
         };
         UpdateFilterUi();

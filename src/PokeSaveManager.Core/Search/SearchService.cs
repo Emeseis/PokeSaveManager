@@ -12,8 +12,8 @@ namespace PokeSaveManager.Core.Search;
 public sealed class SearchService
 {
     public const int DefaultMaxResults = 500;
-    private const int MaxGen1To5MoveId = 559;
-    private const int MaxGen1To5AbilityId = 164;
+    public const int MaxSupportedMoveId = 728;
+    public const int MaxSupportedAbilityId = 233;
 
     public bool Matches(
         PKM pokemon,
@@ -36,7 +36,7 @@ public sealed class SearchService
             return false;
         }
 
-        if (criteria.Generation is { } gen and >= 1 and <= 5 && pokemon.Format != gen)
+        if (criteria.Generation is { } gen and >= 1 and <= 7 && pokemon.Format != gen)
         {
             return false;
         }
@@ -262,7 +262,7 @@ public sealed class SearchService
     {
         PkhexRuntimeInfo.EnsureInitialized();
         var names = GameInfo.Strings.specieslist;
-        var max = Math.Min(PkhexRuntimeInfo.MaxGen1To5SpeciesId, names.Length - 1);
+        var max = Math.Min(PkhexRuntimeInfo.MaxSupportedSpeciesId, names.Length - 1);
         var list = new List<PickerOption>(max + 1) { new(0, "(Any Species)") };
         for (var i = 1; i <= max; i++)
         {
@@ -278,7 +278,7 @@ public sealed class SearchService
     {
         PkhexRuntimeInfo.EnsureInitialized();
         var names = GameInfo.Strings.movelist;
-        var max = Math.Min(MaxGen1To5MoveId, names.Length - 1);
+        var max = Math.Min(MaxSupportedMoveId, names.Length - 1);
         var list = new List<PickerOption>(max + 1) { new(0, "(Any Move)") };
         for (var i = 1; i <= max; i++)
         {
@@ -294,7 +294,7 @@ public sealed class SearchService
     {
         PkhexRuntimeInfo.EnsureInitialized();
         var names = GameInfo.Strings.abilitylist;
-        var max = Math.Min(MaxGen1To5AbilityId, names.Length - 1);
+        var max = Math.Min(MaxSupportedAbilityId, names.Length - 1);
         var list = new List<PickerOption>(max + 1) { new(0, "(Any Ability)") };
         for (var i = 1; i <= max; i++)
         {
@@ -332,7 +332,7 @@ public sealed class SearchService
         var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var source = activeSave is { Generation: >= 2 }
             ? GameInfo.Strings.GetItemStrings(activeSave.Context, activeSave.Version)
-            : GameInfo.Strings.GetItemStrings(EntityContext.Gen5, GameVersion.B2);
+            : GameInfo.Strings.GetItemStrings(EntityContext.Gen7, GameVersion.US);
 
         for (var i = 1; i < source.Length; i++)
         {

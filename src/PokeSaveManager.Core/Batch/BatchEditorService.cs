@@ -42,55 +42,55 @@ public sealed class BatchEditorService
         new(
             BatchPresetId.MaxFriendship,
             "Max Friendship",
-            "Set Friendship to 255 (Gen 2–5).",
+            "Set Friendship to 255 (Gen 2–7).",
             IsFeatured: true,
             [new BatchRule(BatchOperationKind.SetFriendship, IntValue: 255)]),
         new(
             BatchPresetId.ClearHeldItems,
             "Clear Held Items",
-            "Remove Held Item from all matching Pokémon (Gen 2–5).",
+            "Remove Held Item from all matching Pokémon (Gen 2–7).",
             IsFeatured: true,
             [new BatchRule(BatchOperationKind.ClearHeldItem)]),
         new(
             BatchPresetId.HealPp,
             "Heal PP",
-            "Restore current PP of all moves to max (Gen 1–5).",
+            "Restore current PP of all moves to max (Gen 1–7).",
             IsFeatured: true,
             [new BatchRule(BatchOperationKind.HealPp)]),
         new(
             BatchPresetId.MaxPpUpsAndHeal,
             "Max PP Ups + Heal PP",
-            "Set all move PP Ups to 3 and restore PP (Gen 1–5).",
+            "Set all move PP Ups to 3 and restore PP (Gen 1–7).",
             IsFeatured: false,
             [new BatchRule(BatchOperationKind.MaxPpUps), new BatchRule(BatchOperationKind.HealPp)]),
         new(
             BatchPresetId.ClearEvs,
             "Reset EVs / Stat EXP",
-            "Clear all EVs (Gen 3–5) or Stat EXP (Gen 1–2) to 0.",
+            "Clear all EVs (Gen 3–7) or Stat EXP (Gen 1–2) to 0.",
             IsFeatured: false,
             [new BatchRule(BatchOperationKind.ClearEvs)]),
         new(
             BatchPresetId.MaximizeIvs,
             "Max IVs / DVs",
-            "Set all IVs to 31 (Gen 3–5) or all DVs to 15 (Gen 1–2).",
+            "Set all IVs to 31 (Gen 3–7) or all DVs to 15 (Gen 1–2).",
             IsFeatured: false,
             [new BatchRule(BatchOperationKind.MaximizeIvs)]),
         new(
             BatchPresetId.MakeShiny,
             "Make Shiny",
-            "Make matching Pokémon Shiny (Gen 2–5).",
+            "Make matching Pokémon Shiny (Gen 2–7).",
             IsFeatured: false,
             [new BatchRule(BatchOperationKind.SetShiny, BoolValue: true)]),
         new(
             BatchPresetId.CurePokerus,
             "Mark Pokérus Cured",
-            "Set Pokérus to Cured (Strain 1, 0 days; Gen 2–5).",
+            "Set Pokérus to Cured (Strain 1, 0 days; Gen 2–7).",
             IsFeatured: false,
             [new BatchRule(BatchOperationKind.SetPokerus, IntValue: (int)BatchPokerusMode.Cured)]),
         new(
             BatchPresetId.ReLegalizeMatches,
             "Re-Legalize Matching",
-            "Run Auto-Legalize (preserve-details + fallback) on matching Pokémon.",
+            "Run Auto-Legalize (preserve-details + fallback) on matching Pokémon (Gen 1–5).",
             IsFeatured: false,
             [new BatchRule(BatchOperationKind.ReLegalize)]),
     ];
@@ -106,7 +106,7 @@ public sealed class BatchEditorService
             string name,
             string desc,
             int minGen = 1,
-            int maxGen = 5)
+            int maxGen = 7)
         {
             var supported = gen >= minGen && gen <= maxGen;
             var reason = supported ? null : $"Requires Gen {minGen}–{maxGen} (current save is Gen {gen}).";
@@ -130,13 +130,13 @@ public sealed class BatchEditorService
             Op(BatchOperationKind.SetMetLevel, BatchRuleCategory.MetBall, "Set Met Level", "Set Met Level (0–100).", minGen: 2),
             Op(BatchOperationKind.SetMetLocation, BatchRuleCategory.MetBall, "Set Met Location", "Set Met Location ID for this game.", minGen: 2),
             Op(BatchOperationKind.SetMetDate, BatchRuleCategory.MetBall, "Set Met Date", "Set or clear Met Date.", minGen: 4),
-            Op(BatchOperationKind.SuggestLegalMetLocation, BatchRuleCategory.MetBall, "Suggest Legal Met Info", "Auto-fill legal Met Location & Met Level.", minGen: 2),
+            Op(BatchOperationKind.SuggestLegalMetLocation, BatchRuleCategory.MetBall, "Suggest Legal Met Info", "Auto-fill legal Met Location & Met Level.", minGen: 2, maxGen: 5),
 
             Op(BatchOperationKind.SetFriendship, BatchRuleCategory.FriendshipCosmetic, "Set Friendship", "Set Friendship / Happiness (0–255).", minGen: 2),
             Op(BatchOperationKind.SetPokerus, BatchRuleCategory.FriendshipCosmetic, "Set Pokérus", "Clear, Infect, or Cure Pokérus.", minGen: 2),
             Op(BatchOperationKind.SetShiny, BatchRuleCategory.FriendshipCosmetic, "Set Shiny State", "Force Shiny or Non-Shiny.", minGen: 2),
 
-            Op(BatchOperationKind.MaximizeIvs, BatchRuleCategory.Ivs, "Maximize All IVs / DVs", "Set all IVs to 31 (Gen 3–5) or DVs to 15 (Gen 1–2)."),
+            Op(BatchOperationKind.MaximizeIvs, BatchRuleCategory.Ivs, "Maximize All IVs / DVs", "Set all IVs to 31 (Gen 3–7) or DVs to 15 (Gen 1–2)."),
             Op(BatchOperationKind.SetStatIv, BatchRuleCategory.Ivs, "Set Single Stat IV / DV", "Set one stat's IV (0–31) or DV (0–15)."),
 
             Op(BatchOperationKind.ClearEvs, BatchRuleCategory.Evs, "Clear All EVs / Stat EXP", "Reset all EVs / Stat EXP to 0."),
@@ -148,8 +148,8 @@ public sealed class BatchEditorService
             Op(BatchOperationKind.HealPp, BatchRuleCategory.ItemMoves, "Heal All Move PP", "Restore current PP for all known moves."),
             Op(BatchOperationKind.MaxPpUps, BatchRuleCategory.ItemMoves, "Max Move PP Ups", "Set PP Ups to 3 on all known moves and heal PP."),
 
-            Op(BatchOperationKind.ReLegalize, BatchRuleCategory.Legality, "Re-Legalize", "Auto-legalize matching Pokémon (preserve-details + fallback)."),
-            Op(BatchOperationKind.RemoveInvalidRibbons, BatchRuleCategory.Legality, "Remove Invalid Ribbons", "Strip ribbons that are illegal for the encounter.", minGen: 3),
+            Op(BatchOperationKind.ReLegalize, BatchRuleCategory.Legality, "Re-Legalize", "Auto-legalize matching Pokémon (preserve-details + fallback).", maxGen: 5),
+            Op(BatchOperationKind.RemoveInvalidRibbons, BatchRuleCategory.Legality, "Remove Invalid Ribbons", "Strip ribbons that are illegal for the encounter.", minGen: 3, maxGen: 5),
         ];
     }
 
@@ -276,23 +276,32 @@ public sealed class BatchEditorService
         return locations.Select(c => new PickerOption(c.Value, c.Text)).ToList();
     }
 
-    public static IReadOnlyList<PickerOption> GetLanguageOptions() =>
-    [
-        new((int)LanguageID.Japanese, "JPN"),
-        new((int)LanguageID.English, "ENG"),
-        new((int)LanguageID.French, "FRA"),
-        new((int)LanguageID.Italian, "ITA"),
-        new((int)LanguageID.German, "GER"),
-        new((int)LanguageID.Spanish, "SPA"),
-        new((int)LanguageID.Korean, "KOR"),
-    ];
+    public static IReadOnlyList<PickerOption> GetLanguageOptions(SaveFile? save = null)
+    {
+        List<PickerOption> options =
+        [
+            new((int)LanguageID.Japanese, "JPN"),
+            new((int)LanguageID.English, "ENG"),
+            new((int)LanguageID.French, "FRA"),
+            new((int)LanguageID.Italian, "ITA"),
+            new((int)LanguageID.German, "GER"),
+            new((int)LanguageID.Spanish, "SPA"),
+            new((int)LanguageID.Korean, "KOR"),
+        ];
+        if (save is { Generation: >= 7 })
+        {
+            options.Add(new((int)LanguageID.ChineseS, "CHS"));
+            options.Add(new((int)LanguageID.ChineseT, "CHT"));
+        }
+        return options;
+    }
 
     public static IReadOnlyList<(string Name, string Script)> GetAdvancedScriptTemplates() =>
     [
         ("Set Level 50", ".CurrentLevel=50"),
-        ("Set Poké Ball (Gen 3–5)", ".Ball=4"),
-        ("Max Friendship (Gen 2–5)", ".CurrentFriendship=255"),
-        ("Clear Held Item (Gen 2–5)", ".HeldItem=0"),
+        ("Set Poké Ball (Gen 3–7)", ".Ball=4"),
+        ("Max Friendship (Gen 2–7)", ".CurrentFriendship=255"),
+        ("Clear Held Item (Gen 2–7)", ".HeldItem=0"),
         ("Non-Shiny Only → Level 100", "=IsShiny=false\n.CurrentLevel=100"),
     ];
 
@@ -456,6 +465,7 @@ public sealed class BatchEditorService
 
                 if (failedError is null && scriptSets is { Length: > 0 })
                 {
+                    candidate.RefreshChecksum();
                     var scriptRes = ApplyAdvancedScriptSets(candidate, scriptSets, notes);
                     if (scriptRes.FailedError is not null)
                     {
@@ -682,6 +692,8 @@ public sealed class BatchEditorService
             (new PK3 { Species = (ushort)Species.Pikachu }, "RibbonChampionG3", "True"),
             (new PK4 { Species = (ushort)Species.Pikachu }, "RibbonChampionSinnoh", "True"),
             (new PK5 { Species = (ushort)Species.Pikachu }, "RibbonChampionSinnoh", "True"),
+            (new PK6 { Species = (ushort)Species.Pikachu }, "RibbonChampionKalos", "True"),
+            (new PK7 { Species = (ushort)Species.Pikachu }, "RibbonChampionAlola", "True"),
         ];
 
         var passed = 0;
@@ -706,7 +718,7 @@ public sealed class BatchEditorService
                 passed++;
             }
 
-            return new BatchReflectionSelfTestResult(true, passed, $"Passed ({passed}/5 formats: PK1–PK5, including ribbon differences).");
+            return new BatchReflectionSelfTestResult(true, passed, $"Passed ({passed}/{samples.Length} formats: PK1–PK7, including ribbon differences).");
         }
         catch (Exception ex)
         {
@@ -748,10 +760,15 @@ public sealed class BatchEditorService
             var box = Math.Clamp(target.CurrentBoxIndex, 0, session.BoxCount - 1);
             for (var s = 0; s < session.BoxSlotCount; s++)
             {
+                var slot = PokemonSlotRef.Box(box, s);
+                if (session.IsProtected(slot))
+                {
+                    continue;
+                }
                 var pk = session.GetBoxSlot(box, s);
                 if (pk.Species > 0)
                 {
-                    list.Add((PokemonSlotRef.Box(box, s), pk));
+                    list.Add((slot, pk));
                 }
             }
         }
@@ -761,10 +778,15 @@ public sealed class BatchEditorService
             {
                 for (var s = 0; s < session.BoxSlotCount; s++)
                 {
+                    var slot = PokemonSlotRef.Box(b, s);
+                    if (session.IsProtected(slot))
+                    {
+                        continue;
+                    }
                     var pk = session.GetBoxSlot(b, s);
                     if (pk.Species > 0)
                     {
-                        list.Add((PokemonSlotRef.Box(b, s), pk));
+                        list.Add((slot, pk));
                     }
                 }
             }
@@ -887,7 +909,7 @@ public sealed class BatchEditorService
             case BatchOperationKind.SetMetDate:
                 if (pk.Format < 4)
                 {
-                    return new(true, "Skipped Set Met Date: only supported in Gen 4–5.");
+                    return new(true, "Skipped Set Met Date: only supported in Gen 4–7.");
                 }
                 pk.MetDate = rule.DateValue;
                 return new(false);
@@ -897,6 +919,10 @@ public sealed class BatchEditorService
                 if (pk.Format < 2)
                 {
                     return new(true, "Skipped Suggest Met Info: not supported in Gen 1.");
+                }
+                if (pk.Format >= 6)
+                {
+                    return new(true, "Skipped Suggest Met Info: legality repairs are not available for 3DS saves.");
                 }
                 var outcome = _fixService.SuggestMetLocation(pk);
                 return outcome.Success ? new(false) : new(true, outcome.Message);
@@ -1045,7 +1071,7 @@ public sealed class BatchEditorService
 
                 if (pk is GBPKM)
                 {
-                    return new(true, "Skipped EV Spread: Gen 3–5 EV spreads do not apply to Gen 1–2.");
+                    return new(true, "Skipped EV Spread: Gen 3–7 EV spreads do not apply to Gen 1–2.");
                 }
 
                 pk.EV_HP = 0;
@@ -1108,6 +1134,10 @@ public sealed class BatchEditorService
 
             case BatchOperationKind.ReLegalize:
             {
+                if (pk.Format >= 6)
+                {
+                    return new(true, "Skipped Re-Legalize: Auto-Legalize is not available for 3DS saves.");
+                }
                 var outcome = _legalizationService
                     .LegalizeAsync(pk, save, progress: null, ct: ct, timeoutSeconds: reLegalizeTimeoutSeconds)
                     .GetAwaiter()
@@ -1127,6 +1157,10 @@ public sealed class BatchEditorService
                 if (pk.Format < 3)
                 {
                     return new(true, "Skipped Remove Invalid Ribbons: Gen 1–2 saves do not have Ribbons.");
+                }
+                if (pk.Format >= 6)
+                {
+                    return new(true, "Skipped Remove Invalid Ribbons: legality repairs are not available for 3DS saves.");
                 }
                 var la = LegalityReportService.AnalyzeSlot(save, pk, isParty);
                 var outcome = _fixService.RemoveInvalidRibbons(pk, la);
@@ -1279,6 +1313,8 @@ public sealed class BatchEditorService
         LanguageID.German => "GER",
         LanguageID.Spanish => "SPA",
         LanguageID.Korean => "KOR",
+        LanguageID.ChineseS => "CHS",
+        LanguageID.ChineseT => "CHT",
         _ => $"Lang {langId}",
     };
 

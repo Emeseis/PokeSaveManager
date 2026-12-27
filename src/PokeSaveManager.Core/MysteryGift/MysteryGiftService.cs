@@ -12,6 +12,8 @@ public sealed class MysteryGiftService
     public const int Gen4PcdSlotCount = 3;
     public const int Gen4PgtSlotCount = 8;
     public const int Gen5PgfSlotCount = 12;
+    public const int Gen6Wc6SlotCount = 24;
+    public const int Gen7Wc7SlotCount = 48;
 
     private static readonly object CatalogLock = new();
     private static IReadOnlyList<MysteryEventEntry>? _cachedBuiltInEvents;
@@ -31,7 +33,7 @@ public sealed class MysteryGiftService
             }
 
             EncounterService.EnsureMgdbInitialized();
-            var list = new List<MysteryEventEntry>(2100);
+            var list = new List<MysteryEventEntry>(4000);
             var speciesNames = GameInfo.Strings.specieslist;
 
             // 1. Gen 1–3 built-in Mystery/Gift encounters
@@ -63,6 +65,32 @@ public sealed class MysteryGiftService
                 list.Add(BuildEventEntryFromCard(pgf, MysteryEventSourceKind.BuiltInGen5Pgf, i, speciesNames));
             }
 
+            // 4. Gen 6 MGDB (WC6)
+            var g6 = EncounterEvent.MGDB_G6;
+            for (var i = 0; i < g6.Length; i++)
+            {
+                var wc6 = g6[i];
+                if (wc6.IsEmpty)
+                {
+                    continue;
+                }
+
+                list.Add(BuildEventEntryFromCard(wc6, MysteryEventSourceKind.BuiltInGen6Wc6, i, speciesNames));
+            }
+
+            // 5. Gen 7 MGDB (WC7)
+            var g7 = EncounterEvent.MGDB_G7;
+            for (var i = 0; i < g7.Length; i++)
+            {
+                var wc7 = g7[i];
+                if (wc7.IsEmpty)
+                {
+                    continue;
+                }
+
+                list.Add(BuildEventEntryFromCard(wc7, MysteryEventSourceKind.BuiltInGen7Wc7, i, speciesNames));
+            }
+
             _cachedBuiltInEvents = list;
             return _cachedBuiltInEvents;
         }
@@ -81,7 +109,7 @@ public sealed class MysteryGiftService
         var results = new List<MysteryEventEntry>(Math.Min(limit, 128));
         foreach (var item in all)
         {
-            if (query.Generation is { } gen and >= 1 and <= 5 && item.Generation != gen)
+            if (query.Generation is { } gen and >= 1 and <= 7 && item.Generation != gen)
             {
                 continue;
             }
@@ -171,6 +199,8 @@ public sealed class MysteryGiftService
             PCD card => card.Clone(),
             PGT card => card.Clone(),
             PGF card => card.Clone(),
+            WC6 card => card.Clone(),
+            WC7 card => card.Clone(),
             _ => gift,
         };
         var generated = template.ConvertToPKM(trainer, EncounterCriteria.Unrestricted);
@@ -230,6 +260,40 @@ public sealed class MysteryGiftService
                 CanImportPgt: false,
                 CanImportPgf: true,
                 CanImportWc3: false);
+        }
+
+        if (save is SAV6XY or SAV6AO && TryGetMysteryBlock6((SAV6)save, out _))
+        {
+            return new SaveWonderCardCapabilities(
+                SaveWonderCardMode.Gen6MysteryBlock,
+                6,
+                $"Gen 6 ({EncounterService.GetShortVersionLabel(save.Version)}) • 24 WC6 Cards",
+                Gen6Wc6SlotCount,
+                0,
+                true,
+                false,
+                CanImportPcd: false,
+                CanImportPgt: false,
+                CanImportPgf: false,
+                CanImportWc3: false,
+                CanImportWc6: true);
+        }
+
+        if (save is SAV7SM or SAV7USUM && TryGetMysteryBlock7((SAV7)save, out _))
+        {
+            return new SaveWonderCardCapabilities(
+                SaveWonderCardMode.Gen7MysteryBlock,
+                7,
+                $"Gen 7 ({EncounterService.GetShortVersionLabel(save.Version)}) • 48 WC7 Cards",
+                Gen7Wc7SlotCount,
+                0,
+                true,
+                false,
+                CanImportPcd: false,
+                CanImportPgt: false,
+                CanImportPgf: false,
+                CanImportWc3: false,
+                CanImportWc7: true);
         }
 
         if (save is SAV3E or SAV3FRLG)
@@ -314,6 +378,28 @@ public sealed class MysteryGiftService
             {
                 var pgf = mb5.GetMysteryGift(i);
                 slots.Add(BuildSaveSlotInfo(SaveCardSlotKind.Gen5Pgf, i, $"PGF #{i + 1}", pgf, speciesNames));
+            }
+
+            return slots;
+        }
+
+        if (save is SAV6XY or SAV6AO && TryGetMysteryBlock6((SAV6)save, out var mb6))
+        {
+            for (var i = 0; i < Gen6Wc6SlotCount; i++)
+            {
+                var wc6 = mb6.GetMysteryGift(i);
+                slots.Add(BuildSaveSlotInfo(SaveCardSlotKind.Gen6Wc6, i, $"WC6 #{i + 1}", wc6, speciesNames));
+            }
+
+            return slots;
+        }
+
+        if (save is SAV7SM or SAV7USUM && TryGetMysteryBlock7((SAV7)save, out var mb7))
+        {
+            for (var i = 0; i < Gen7Wc7SlotCount; i++)
+            {
+                var wc7 = mb7.GetMysteryGift(i);
+                slots.Add(BuildSaveSlotInfo(SaveCardSlotKind.Gen7Wc7, i, $"WC7 #{i + 1}", wc7, speciesNames));
             }
 
             return slots;
@@ -463,6 +549,56 @@ public sealed class MysteryGiftService
             return true;
         }
 
+        if (save is SAV6XY or SAV6AO && TryGetMysteryBlock6((SAV6)save, out var mb6) && card is WC6 wc6)
+        {
+            if ((uint)targetSlotIndex >= Gen6Wc6SlotCount)
+            {
+                message = $"Invalid WC6 slot index {targetSlotIndex}. Must be 0–23.";
+                return false;
+            }
+
+            if (!allowReplace && !mb6.GetMysteryGift(targetSlotIndex).IsEmpty)
+            {
+                message = "Confirm replacement of the occupied WC6 slot first.";
+                return false;
+            }
+            var clone = wc6.Clone();
+            mb6.SetMysteryGift(targetSlotIndex, clone);
+            if (markReceivedFlag && clone.CardID is > 0 && clone.CardID < mb6.MysteryGiftReceivedFlagMax)
+            {
+                mb6.SetMysteryGiftReceivedFlag(clone.CardID, true);
+            }
+
+            session.PublishWorkingCopy(working);
+            message = $"Injected WC6 into slot #{targetSlotIndex + 1}.";
+            return true;
+        }
+
+        if (save is SAV7SM or SAV7USUM && TryGetMysteryBlock7((SAV7)save, out var mb7) && card is WC7 wc7)
+        {
+            if ((uint)targetSlotIndex >= Gen7Wc7SlotCount)
+            {
+                message = $"Invalid WC7 slot index {targetSlotIndex}. Must be 0–47.";
+                return false;
+            }
+
+            if (!allowReplace && !mb7.GetMysteryGift(targetSlotIndex).IsEmpty)
+            {
+                message = "Confirm replacement of the occupied WC7 slot first.";
+                return false;
+            }
+            var clone = wc7.Clone();
+            mb7.SetMysteryGift(targetSlotIndex, clone);
+            if (markReceivedFlag && clone.CardID is > 0 && clone.CardID < mb7.MysteryGiftReceivedFlagMax)
+            {
+                mb7.SetMysteryGiftReceivedFlag(clone.CardID, true);
+            }
+
+            session.PublishWorkingCopy(working);
+            message = $"Injected WC7 into slot #{targetSlotIndex + 1}.";
+            return true;
+        }
+
         message = $"Cannot inject {card.Type} into a Gen {save.Generation} save.";
         return false;
     }
@@ -571,6 +707,28 @@ public sealed class MysteryGiftService
                 message = $"Cleared PGF #{slotIndex + 1}.";
                 return true;
 
+            case SaveCardSlotKind.Gen6Wc6 when save is SAV6XY or SAV6AO && TryGetMysteryBlock6((SAV6)save, out var mb6):
+                if ((uint)slotIndex >= Gen6Wc6SlotCount)
+                {
+                    message = "Invalid WC6 slot index.";
+                    return false;
+                }
+                mb6.SetMysteryGift(slotIndex, new WC6());
+                session.MarkDirty();
+                message = $"Cleared WC6 #{slotIndex + 1}.";
+                return true;
+
+            case SaveCardSlotKind.Gen7Wc7 when save is SAV7SM or SAV7USUM && TryGetMysteryBlock7((SAV7)save, out var mb7):
+                if ((uint)slotIndex >= Gen7Wc7SlotCount)
+                {
+                    message = "Invalid WC7 slot index.";
+                    return false;
+                }
+                mb7.SetMysteryGift(slotIndex, new WC7());
+                session.MarkDirty();
+                message = $"Cleared WC7 #{slotIndex + 1}.";
+                return true;
+
             case SaveCardSlotKind.Gen3WonderCard when save is SAV3E sav3e:
                 sav3e.LargeBlock.SetWonderCard(sav3e.Japanese, new byte[sav3e.Japanese ? WonderCard3.SIZE_JAP : WonderCard3.SIZE]);
                 session.MarkDirty();
@@ -614,7 +772,41 @@ public sealed class MysteryGiftService
             return true;
         }
 
-        message = "Toggling Used status is only supported for Gen 5 PGF cards.";
+        if (kind == SaveCardSlotKind.Gen6Wc6 && save is SAV6XY or SAV6AO &&
+            TryGetMysteryBlock6((SAV6)save, out var mb6) && (uint)slotIndex < Gen6Wc6SlotCount)
+        {
+            var wc6 = mb6.GetMysteryGift(slotIndex);
+            if (wc6.IsEmpty)
+            {
+                message = "Slot is empty.";
+                return false;
+            }
+
+            wc6.GiftUsed = !wc6.GiftUsed;
+            mb6.SetMysteryGift(slotIndex, wc6);
+            session.MarkDirty();
+            message = wc6.GiftUsed ? $"Marked WC6 #{slotIndex + 1} as Used." : $"Marked WC6 #{slotIndex + 1} as Unused.";
+            return true;
+        }
+
+        if (kind == SaveCardSlotKind.Gen7Wc7 && save is SAV7SM or SAV7USUM &&
+            TryGetMysteryBlock7((SAV7)save, out var mb7) && (uint)slotIndex < Gen7Wc7SlotCount)
+        {
+            var wc7 = mb7.GetMysteryGift(slotIndex);
+            if (wc7.IsEmpty)
+            {
+                message = "Slot is empty.";
+                return false;
+            }
+
+            wc7.GiftUsed = !wc7.GiftUsed;
+            mb7.SetMysteryGift(slotIndex, wc7);
+            session.MarkDirty();
+            message = wc7.GiftUsed ? $"Marked WC7 #{slotIndex + 1} as Used." : $"Marked WC7 #{slotIndex + 1} as Unused.";
+            return true;
+        }
+
+        message = "Toggling Used status is only supported for Gen 5–7 cards (PGF, WC6, WC7).";
         return false;
     }
 
@@ -632,8 +824,8 @@ public sealed class MysteryGiftService
         }
 
         // Gen 3 Wonder Card (.wc3)
-        var knownDsExtension = ext is ".pcd" or ".pgt" or ".pgf";
-        if (ext == ".wc3" || (!knownDsExtension && data.Length is WonderCard3.SIZE or WonderCard3.SIZE_JAP))
+        var knownCardExtension = ext is ".pcd" or ".pgt" or ".pgf" or ".wc6" or ".wc6full" or ".wc7" or ".wc7full";
+        if (ext == ".wc3" || (!knownCardExtension && data.Length is WonderCard3.SIZE or WonderCard3.SIZE_JAP))
         {
             if (data.Length != WonderCard3.SIZE && data.Length != WonderCard3.SIZE_JAP)
             {
@@ -683,26 +875,26 @@ public sealed class MysteryGiftService
                 null);
         }
 
-        // Gen 4–5 Mystery Gift (.pcd, .pgt, .pgf)
+        // Gen 4–7 Mystery Gift (.pcd, .pgt, .pgf, .wc6, .wc6full, .wc7, .wc7full)
         if (!FileUtil.TryGetMysteryGift(data.ToArray(), out var mg, ext) || mg is null)
         {
             return InvalidImport(
                 safeName,
                 ext,
-                $"Unsupported or corrupted Mystery Gift file '{safeName}' ({data.Length} bytes). Supported: .pcd, .pgt, .pgf, .wc3.");
+                $"Unsupported or corrupted Mystery Gift file '{safeName}' ({data.Length} bytes). Supported: .wc3, .pcd, .pgt, .pgf, .wc6, .wc7.");
         }
 
-        if (mg is not (PCD or PGT or PGF))
+        if (mg is not (PCD or PGT or PGF or WC6 or WC7))
         {
             return InvalidImport(
                 safeName,
                 ext,
-                $"Only Gen 3–5 Mystery Gift files (.wc3, .pcd, .pgt, .pgf) are supported (found Gen {mg.Generation} {mg.Type}).");
+                $"Only Gen 3–7 Mystery Gift files (.wc3, .pcd, .pgt, .pgf, .wc6, .wc7) are supported (found Gen {mg.Generation} {mg.Type}).");
         }
 
         var dmg = (DataMysteryGift)mg;
-        if (!IsValidCard(dmg) || (knownDsExtension && (ext, dmg) is not
-            ((".pcd", PCD) or (".pgt", PGT) or (".pgf", PGF))))
+        if (!IsValidCard(dmg) || (knownCardExtension && (ext, dmg) is not
+            ((".pcd", PCD) or (".pgt", PGT) or (".pgf", PGF) or (".wc6" or ".wc6full", WC6) or (".wc7" or ".wc7full", WC7))))
         {
             return InvalidImport(safeName, ext, "The Wonder Card is empty, malformed, or does not match its file extension.");
         }
@@ -789,6 +981,30 @@ public sealed class MysteryGiftService
             return -1;
         }
 
+        if (save is SAV6XY or SAV6AO && TryGetMysteryBlock6((SAV6)save, out var mb6))
+        {
+            for (var i = 0; i < Gen6Wc6SlotCount; i++)
+            {
+                if (mb6.GetMysteryGift(i).IsEmpty)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        if (save is SAV7SM or SAV7USUM && TryGetMysteryBlock7((SAV7)save, out var mb7))
+        {
+            for (var i = 0; i < Gen7Wc7SlotCount; i++)
+            {
+                if (mb7.GetMysteryGift(i).IsEmpty)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         return -1;
     }
 
@@ -807,10 +1023,20 @@ public sealed class MysteryGiftService
             PCD pcd => pcd.Data.Length == PCD.Size && Enum.IsDefined(pcd.GiftType),
             PGT pgt => pgt.Data.Length == PGT.Size && Enum.IsDefined(pgt.GiftType),
             PGF pgf => pgf.Data.Length == PGF.Size && pgf.CardType is >= 1 and <= 3,
+            WC6 wc6 => wc6.Data.Length == WC6.Size && wc6.CardType is 0 or 1,
+            WC7 wc7 => wc7.Data.Length == WC7.Size && wc7.CardType is 0 or 1 or 3,
             _ => false,
         };
+        var maxSpecies = card.Generation switch
+        {
+            4 => 493,
+            5 => 649,
+            6 => 721,
+            7 => 807,
+            _ => 0,
+        };
         return hasValidTypeAndSize && !card.IsEmpty &&
-            (!card.IsEntity || (card.Species > 0 && card.Species <= (card.Generation == 4 ? 493 : 649))) &&
+            (!card.IsEntity || (card.Species > 0 && card.Species <= maxSpecies)) &&
             (!card.IsItem || card.ItemID > 0);
     }
 
@@ -846,6 +1072,30 @@ public sealed class MysteryGiftService
         if (((IMysteryGiftStorageProvider)sav4).MysteryGiftStorage is MysteryBlock4 mb4)
         {
             block = mb4;
+            return true;
+        }
+
+        block = null!;
+        return false;
+    }
+
+    private static bool TryGetMysteryBlock6(SAV6 sav6, out MysteryBlock6 block)
+    {
+        if (((IMysteryGiftStorageProvider)sav6).MysteryGiftStorage is MysteryBlock6 mb6)
+        {
+            block = mb6;
+            return true;
+        }
+
+        block = null!;
+        return false;
+    }
+
+    private static bool TryGetMysteryBlock7(SAV7 sav7, out MysteryBlock7 block)
+    {
+        if (((IMysteryGiftStorageProvider)sav7).MysteryGiftStorage is MysteryBlock7 mb7)
+        {
+            block = mb7;
             return true;
         }
 

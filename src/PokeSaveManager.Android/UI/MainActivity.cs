@@ -412,7 +412,7 @@ public sealed class MainActivity : AppCompatActivity
         catch (Exception ex)
         {
             Log.Error(LogTag, $"Mystery Gift import failed ({ex.GetType().Name}).");
-            if (CanUpdateUi) Toast.MakeText(this, "Could not read the selected Gen 3–5 Mystery Gift file.", ToastLength.Long)?.Show();
+            if (CanUpdateUi) Toast.MakeText(this, "Could not read the selected Gen 3–7 Mystery Gift file.", ToastLength.Long)?.Show();
         }
     }
 

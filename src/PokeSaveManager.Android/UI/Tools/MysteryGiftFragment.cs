@@ -240,10 +240,7 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
         _genFilter = _genFilter switch
         {
             null => 1,
-            1 => 2,
-            2 => 3,
-            3 => 4,
-            4 => 5,
+            >= 1 and < 7 => _genFilter + 1,
             _ => null,
         };
         UpdateFilterLabels();
@@ -259,11 +256,11 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
         PkhexRuntimeInfo.EnsureInitialized();
         var names = GameInfo.Strings.specieslist;
-        var options = new List<PickerOption>(PkhexRuntimeInfo.MaxGen1To5SpeciesId + 1)
+        var options = new List<PickerOption>(PkhexRuntimeInfo.MaxSupportedSpeciesId + 1)
         {
             new(0, "Any Species"),
         };
-        for (var i = 1; i <= PkhexRuntimeInfo.MaxGen1To5SpeciesId && i < names.Length; i++)
+        for (var i = 1; i <= PkhexRuntimeInfo.MaxSupportedSpeciesId && i < names.Length; i++)
         {
             if (!string.IsNullOrWhiteSpace(names[i]))
             {
@@ -495,7 +492,12 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
 
         if (slot.IsEmpty)
         {
-            if (slot.Kind is SaveCardSlotKind.Gen4Pcd or SaveCardSlotKind.Gen4Pgt or SaveCardSlotKind.Gen5Pgf or SaveCardSlotKind.Gen3WonderCard)
+            if (slot.Kind is SaveCardSlotKind.Gen4Pcd
+                or SaveCardSlotKind.Gen4Pgt
+                or SaveCardSlotKind.Gen5Pgf
+                or SaveCardSlotKind.Gen6Wc6
+                or SaveCardSlotKind.Gen7Wc7
+                or SaveCardSlotKind.Gen3WonderCard)
             {
                 LaunchSafImport();
             }
@@ -518,7 +520,7 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
         actions.Add("View Details");
         handlers.Add(() => ShowTextDialog($"{slot.SlotLabel} — {slot.Title}", slot.DetailSummary));
 
-        if (slot.Kind == SaveCardSlotKind.Gen5Pgf)
+        if (slot.Kind is SaveCardSlotKind.Gen5Pgf or SaveCardSlotKind.Gen6Wc6 or SaveCardSlotKind.Gen7Wc7)
         {
             actions.Add(slot.GiftUsed ? "Mark as Unused" : "Mark as Used");
             handlers.Add(() =>
@@ -532,7 +534,12 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
             });
         }
 
-        if (slot.Kind is SaveCardSlotKind.Gen4Pcd or SaveCardSlotKind.Gen4Pgt or SaveCardSlotKind.Gen5Pgf or SaveCardSlotKind.Gen3WonderCard)
+        if (slot.Kind is SaveCardSlotKind.Gen4Pcd
+            or SaveCardSlotKind.Gen4Pgt
+            or SaveCardSlotKind.Gen5Pgf
+            or SaveCardSlotKind.Gen6Wc6
+            or SaveCardSlotKind.Gen7Wc7
+            or SaveCardSlotKind.Gen3WonderCard)
         {
             actions.Add("Clear Slot");
             handlers.Add(() =>
@@ -650,6 +657,8 @@ public sealed class MysteryGiftFragment : Fragment, IGamepadKeyHandler
         {
             PCD => SaveCardSlotKind.Gen4Pcd,
             PGT => SaveCardSlotKind.Gen4Pgt,
+            WC6 => SaveCardSlotKind.Gen6Wc6,
+            WC7 => SaveCardSlotKind.Gen7Wc7,
             _ => SaveCardSlotKind.Gen5Pgf,
         };
 

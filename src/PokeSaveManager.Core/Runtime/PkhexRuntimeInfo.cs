@@ -21,6 +21,7 @@ public sealed record PkhexRuntimeSnapshot(
 public static class PkhexRuntimeInfo
 {
     public const int MaxGen1To5SpeciesId = 649;
+    public const int MaxSupportedSpeciesId = 807;
 
     private static PkhexRuntimeSnapshot? _cachedSnapshot;
 

@@ -175,8 +175,7 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
                 return;
             }
         }
-        else if ((AppSessionHolder.CurrentSession.IsThreeDs && _activeTool is not (null or ToolId.Pokedex)) ||
-                 (_activeTool == ToolId.RtcClock && !AppSessionHolder.RtcService.GetCapabilities(AppSessionHolder.CurrentSession.SaveFile).IsSupported) ||
+        else if ((_activeTool == ToolId.RtcClock && !AppSessionHolder.RtcService.GetCapabilities(AppSessionHolder.CurrentSession.SaveFile).IsSupported) ||
                  (_activeTool == ToolId.FeebasLocator && !AppSessionHolder.FeebasService.GetCapabilities(AppSessionHolder.CurrentSession.SaveFile).IsSupported) ||
                  (_activeTool == ToolId.Records && !AppSessionHolder.RecordsService.GetCapabilities(AppSessionHolder.CurrentSession.SaveFile).IsSupported))
         {
@@ -248,7 +247,6 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         }
 
         var session = AppSessionHolder.CurrentSession;
-        var isThreeDs = session?.IsThreeDs == true;
         var bankCount = _bankCount;
 
         if (_tvContextBadge is not null)
@@ -295,34 +293,24 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             Id: ToolId.AdvancedSearch,
             Title: GetString(Resource.String.tool_search_title),
             Description: "Find Pokémon by stats, moves, and legality.",
-            StatusBadge: isThreeDs ? "Gen 1–5" : (session is not null ? "All Scopes" : "Bank Only"),
-            MetaLine: isThreeDs
-                ? "Not available for 3DS saves yet"
-                : (session is not null
-                    ? $"Party • Boxes • Bank ({bankCount})"
-                    : $"Bank ({bankCount} stored) • Open save for Party/Boxes"),
-            IsAvailable: !isThreeDs,
-            BadgeColorRes: isThreeDs
-                ? Resource.Color.text_muted
-                : (session is not null ? Resource.Color.status_legal : Resource.Color.status_fishy),
-            UnavailableReason: isThreeDs ? "Advanced Search is not available for 3DS saves yet." : null));
+            StatusBadge: session is not null ? "All Scopes" : "Bank Only",
+            MetaLine: session is not null
+                ? $"Party • Boxes • Bank ({bankCount})"
+                : $"Bank ({bankCount} stored) • Open save for Party/Boxes",
+            IsAvailable: true,
+            BadgeColorRes: session is not null ? Resource.Color.status_legal : Resource.Color.status_fishy));
 
         // 3. Encounter Database
         items.Add(new ToolHubItem(
             Id: ToolId.EncounterDatabase,
             Title: GetString(Resource.String.tool_encounters_title),
-            Description: "Browse Gen 1–5 encounters and preview Pokémon.",
-            StatusBadge: isThreeDs ? "Gen 1–5" : (session is not null ? $"Gen {session.SaveFile.Generation}" : "Bank Only"),
-            MetaLine: isThreeDs
-                ? "Not available for 3DS saves yet"
-                : (session is not null
-                    ? "Insert to Box • Party • Bank"
-                    : "Gen 1–5 catalog • Insert to Bank"),
-            IsAvailable: !isThreeDs,
-            BadgeColorRes: isThreeDs
-                ? Resource.Color.text_muted
-                : (session is not null ? Resource.Color.status_legal : Resource.Color.status_fishy),
-            UnavailableReason: isThreeDs ? "Encounter Database is not available for 3DS saves yet." : null));
+            Description: "Browse Gen 1–7 encounters and preview Pokémon.",
+            StatusBadge: session is not null ? $"Gen {session.SaveFile.Generation}" : "Bank Only",
+            MetaLine: session is not null
+                ? "Insert to Box • Party • Bank"
+                : "Gen 1–7 catalog • Insert to Bank",
+            IsAvailable: true,
+            BadgeColorRes: session is not null ? Resource.Color.status_legal : Resource.Color.status_fishy));
 
         // 4. Mystery Gift / Wonder Cards
         var mgCaps = AppSessionHolder.MysteryGiftService.GetCapabilities(session?.SaveFile);
@@ -330,6 +318,8 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
         {
             SaveWonderCardMode.Gen4MysteryBlock => "Gen 4 WC",
             SaveWonderCardMode.Gen5MysteryBlock => "Gen 5 WC",
+            SaveWonderCardMode.Gen6MysteryBlock => "Gen 6 WC",
+            SaveWonderCardMode.Gen7MysteryBlock => "Gen 7 WC",
             SaveWonderCardMode.Gen3WonderCard => "Gen 3 WC",
             SaveWonderCardMode.Gen3MysteryEventOnly => "Gen 3 Info",
             _ => "Events DB",
@@ -338,17 +328,16 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
             Id: ToolId.MysteryGift,
             Title: GetString(Resource.String.tool_mystery_gift_title),
             Description: "Browse events, manage Wonder Cards, and import gifts.",
-            StatusBadge: isThreeDs ? "Gen 1–5" : mgBadge,
-            MetaLine: isThreeDs ? "Not available for 3DS saves yet" : mgCaps.Summary,
-            IsAvailable: !isThreeDs,
-            BadgeColorRes: isThreeDs
-                ? Resource.Color.text_muted
-                : (mgCaps.Mode is SaveWonderCardMode.Gen4MysteryBlock
-                    or SaveWonderCardMode.Gen5MysteryBlock
-                    or SaveWonderCardMode.Gen3WonderCard
-                    ? Resource.Color.status_legal
-                    : Resource.Color.status_fishy),
-            UnavailableReason: isThreeDs ? "Mystery Gift is not available for 3DS saves yet." : null));
+            StatusBadge: mgBadge,
+            MetaLine: mgCaps.Summary,
+            IsAvailable: true,
+            BadgeColorRes: mgCaps.Mode is SaveWonderCardMode.Gen4MysteryBlock
+                or SaveWonderCardMode.Gen5MysteryBlock
+                or SaveWonderCardMode.Gen6MysteryBlock
+                or SaveWonderCardMode.Gen7MysteryBlock
+                or SaveWonderCardMode.Gen3WonderCard
+                ? Resource.Color.status_legal
+                : Resource.Color.status_fishy));
 
         // 5. Batch Editor
         if (session is null)
@@ -362,18 +351,6 @@ public sealed class ToolsFragment : Fragment, IGamepadKeyHandler, IToolSubScreen
                 IsAvailable: false,
                 BadgeColorRes: Resource.Color.text_muted,
                 UnavailableReason: "Open a save in the Saves tab to use the Batch Editor."));
-        }
-        else if (isThreeDs)
-        {
-            items.Add(new ToolHubItem(
-                Id: ToolId.BatchEditor,
-                Title: GetString(Resource.String.tool_batch_editor_title),
-                Description: "Edit multiple Pokémon with a dry-run preview.",
-                StatusBadge: "Gen 1–5",
-                MetaLine: "Not available for 3DS saves yet",
-                IsAvailable: false,
-                BadgeColorRes: Resource.Color.text_muted,
-                UnavailableReason: "Batch Editor is not available for 3DS saves yet."));
         }
         else
         {

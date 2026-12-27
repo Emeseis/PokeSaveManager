@@ -16,6 +16,8 @@ public static class PokemonInsertionService
     private static readonly GameVersion[] Gen3Versions = [GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG];
     private static readonly GameVersion[] Gen4Versions = [GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS];
     private static readonly GameVersion[] Gen5Versions = [GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2];
+    private static readonly GameVersion[] Gen6Versions = [GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS];
+    private static readonly GameVersion[] Gen7Versions = [GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM];
 
     public static GameVersion[] GetMainlineVersionsForGeneration(int generation) => generation switch
     {
@@ -24,6 +26,8 @@ public static class PokemonInsertionService
         3 => Gen3Versions,
         4 => Gen4Versions,
         5 => Gen5Versions,
+        6 => Gen6Versions,
+        7 => Gen7Versions,
         _ => [],
     };
 
@@ -179,7 +183,9 @@ public static class PokemonInsertionService
         var natureName = displayPkm.Format >= 3 ? GetNatureName(displayPkm.Nature) : "N/A";
         var abilityName = displayPkm.Format >= 3 ? GetAbilityName(displayPkm.Ability) : "N/A";
         var otName = string.IsNullOrWhiteSpace(displayPkm.OriginalTrainerName) ? "(None)" : displayPkm.OriginalTrainerName;
-        var otSummary = $"{otName} ({displayPkm.TID16:D5})";
+        var otSummary = displayPkm.Format >= 7
+            ? $"{otName} ({displayPkm.DisplayTID:D6})"
+            : $"{otName} ({displayPkm.TID16:D5})";
         var ivSummary = displayPkm.Format <= 2
             ? $"DVs {displayPkm.IV_HP}/{displayPkm.IV_ATK}/{displayPkm.IV_DEF}/{displayPkm.IV_SPA}/{displayPkm.IV_SPE}"
             : $"IVs {displayPkm.IV_HP}/{displayPkm.IV_ATK}/{displayPkm.IV_DEF}/{displayPkm.IV_SPA}/{displayPkm.IV_SPD}/{displayPkm.IV_SPE}";

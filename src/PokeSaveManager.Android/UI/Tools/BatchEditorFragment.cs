@@ -233,7 +233,10 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
     private void OpenMorePresetsPicker()
     {
         if (Context is null) return;
-        var extra = BatchEditorService.GetPresets().Where(static p => !p.IsFeatured).ToList();
+        var isThreeDs = AppSessionHolder.CurrentSession?.IsThreeDs == true;
+        var extra = BatchEditorService.GetPresets()
+            .Where(p => !p.IsFeatured && (!isThreeDs || p.Id != BatchPresetId.ReLegalizeMatches))
+            .ToList();
         var options = extra.Select(p => new PickerOption((int)p.Id, $"{p.Name} — {p.ShortDescription}")).ToList();
         SearchablePickerDialog.ShowSimpleList(Context, "More Quick Presets", options, -1, chosen =>
         {
@@ -263,7 +266,11 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
 
         var options = ops.Select(o =>
         {
-            var tag = o.IsSupportedForSave ? string.Empty : $" [Gen {o.MinGeneration}+]";
+            var tag = o.IsSupportedForSave
+                ? string.Empty
+                : (o.MaxGeneration < session.SaveFile.Generation
+                    ? $" [Gen {o.MinGeneration}–{o.MaxGeneration}]"
+                    : $" [Gen {o.MinGeneration}+]");
             return new PickerOption((int)o.Kind, $"{o.Name}{tag}");
         }).ToList();
 
@@ -378,7 +385,7 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
                 SearchablePickerDialog.ShowSimpleList(
                     Context,
                     "Set Language",
-                    BatchEditorService.GetLanguageOptions(),
+                    BatchEditorService.GetLanguageOptions(save),
                     existingRule?.IntValue ?? (save.Language > 0 ? save.Language : (int)LanguageID.English),
                     opt => Commit(new BatchRule(kind, IntValue: opt.Id, ValueDisplayLabel: opt.Name)));
                 break;
@@ -930,9 +937,19 @@ public sealed class BatchEditorFragment : Fragment, IGamepadKeyHandler
                 hasScript ? Resource.Color.accent_focus : Resource.Color.text_secondary));
         }
 
+        if (_btnPresetMore is not null)
+        {
+            var isThreeDs = session?.IsThreeDs == true;
+            var moreCount = BatchEditorService.GetPresets()
+                .Count(p => !p.IsFeatured && (!isThreeDs || p.Id != BatchPresetId.ReLegalizeMatches));
+            _btnPresetMore.Text = $"More Presets ({moreCount})...";
+        }
+
         if (_tvGenNote is not null && save is not null)
         {
-            _tvGenNote.Text = $"Gen {save.Generation} save • Dry-run preview & auto-backup (.bak) are enforced before applying.";
+            _tvGenNote.Text = save.Generation >= 6
+                ? $"Gen {save.Generation} save • Protected Box slots skipped • Dry-run & auto-backup enforced."
+                : $"Gen {save.Generation} save • Dry-run preview & auto-backup (.bak) are enforced before applying.";
         }
 
         if (_tvStatus is not null && !_isRunning)

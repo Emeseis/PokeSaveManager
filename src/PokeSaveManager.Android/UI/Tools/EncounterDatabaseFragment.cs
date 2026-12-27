@@ -212,10 +212,7 @@ public sealed class EncounterDatabaseFragment : Fragment, IGamepadKeyHandler
         _generation = _generation switch
         {
             null => 1,
-            1 => 2,
-            2 => 3,
-            3 => 4,
-            4 => 5,
+            >= 1 and < 7 => _generation + 1,
             _ => null,
         };
         UpdateFilterUi();
@@ -277,11 +274,11 @@ public sealed class EncounterDatabaseFragment : Fragment, IGamepadKeyHandler
 
         PkhexRuntimeInfo.EnsureInitialized();
         var names = GameInfo.Strings.specieslist;
-        var options = new List<PickerOption>(PkhexRuntimeInfo.MaxGen1To5SpeciesId + 1)
+        var options = new List<PickerOption>(PkhexRuntimeInfo.MaxSupportedSpeciesId + 1)
         {
             new(0, "Any Species"),
         };
-        for (var i = 1; i <= PkhexRuntimeInfo.MaxGen1To5SpeciesId && i < names.Length; i++)
+        for (var i = 1; i <= PkhexRuntimeInfo.MaxSupportedSpeciesId && i < names.Length; i++)
         {
             if (!string.IsNullOrWhiteSpace(names[i]))
             {
@@ -314,11 +311,11 @@ public sealed class EncounterDatabaseFragment : Fragment, IGamepadKeyHandler
 
         PkhexRuntimeInfo.EnsureInitialized();
         var names = GameInfo.Strings.movelist;
-        var options = new List<PickerOption>(560)
+        var options = new List<PickerOption>(SearchService.MaxSupportedMoveId + 1)
         {
             new(0, "Any Move"),
         };
-        for (var i = 1; i <= 559 && i < names.Length; i++)
+        for (var i = 1; i <= SearchService.MaxSupportedMoveId && i < names.Length; i++)
         {
             if (!string.IsNullOrWhiteSpace(names[i]))
             {
