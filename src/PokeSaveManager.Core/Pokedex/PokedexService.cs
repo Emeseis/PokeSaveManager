@@ -5,7 +5,7 @@ using PokeSaveManager.Core.Sprites;
 
 namespace PokeSaveManager.Core.Pokedex;
 
-public sealed class PokedexService
+public sealed partial class PokedexService
 {
     public static readonly string[] UnownFormLabels =
     [
@@ -104,6 +104,30 @@ public sealed class PokedexService
                 SupportsForms: true,
                 SupportsLanguages: true,
                 ModeSummary: "Gen 5 • Zukan5 (Forms, Gender, Shiny, Lang)"),
+
+            SAV6XY or SAV6AO => new PokedexCapabilities(
+                PokedexGenerationMode.Gen6Zukan,
+                saveFile.MaxSpeciesID,
+                SupportsNationalDex: true,
+                SupportsUnownPid: false,
+                SupportsSpindaPid: true,
+                SupportsGenderFlags: true,
+                SupportsShinyFlags: true,
+                SupportsForms: true,
+                SupportsLanguages: true,
+                ModeSummary: "Gen 6 • Zukan6 (Forms, Gender, Shiny, Lang)"),
+
+            SAV7SM or SAV7USUM => new PokedexCapabilities(
+                PokedexGenerationMode.Gen7Zukan,
+                saveFile.MaxSpeciesID,
+                SupportsNationalDex: false,
+                SupportsUnownPid: false,
+                SupportsSpindaPid: false,
+                SupportsGenderFlags: true,
+                SupportsShinyFlags: true,
+                SupportsForms: true,
+                SupportsLanguages: true,
+                ModeSummary: "Gen 7 • Zukan7 (Forms, Gender, Shiny, Lang)"),
 
             _ => new PokedexCapabilities(
                 PokedexGenerationMode.Unsupported,
@@ -280,6 +304,27 @@ public sealed class PokedexService
                     spindaPid = sav5.Zukan.Spinda;
                 }
                 break;
+
+            case SAV6XY or SAV6AO:
+                var sav6 = (SAV6)save;
+                (seenMale, seenFemale, seenShinyMale, seenShinyFemale) = ReadZukan6GenderShinyFlags(sav6, species, pi);
+                forms = ReadZukan6Forms(sav6, species);
+                supportsLang = true;
+                languages = ReadZukan6Languages(sav6, species);
+                if (species == (ushort)Species.Spinda)
+                {
+                    hasSpindaPid = true;
+                    spindaPid = GetZukan6(sav6).Spinda;
+                }
+                break;
+
+            case SAV7SM or SAV7USUM:
+                var sav7 = (SAV7)save;
+                (seenMale, seenFemale, seenShinyMale, seenShinyFemale) = ReadZukan7GenderShinyFlags(sav7, species, pi);
+                forms = ReadZukan7Forms(sav7, species);
+                supportsLang = true;
+                languages = ReadZukan7Languages(sav7, species);
+                break;
         }
 
         return new PokedexEntryDetail(
@@ -379,6 +424,14 @@ public sealed class PokedexService
                         sav5.Zukan.SetLanguageFlag(species, lang, true);
                     }
                 }
+                break;
+
+            case SAV6XY or SAV6AO:
+                SetGen6SpeciesState((SAV6)save, species, seen, caught, defaultGender);
+                break;
+
+            case SAV7SM or SAV7USUM:
+                SetGen7SpeciesState((SAV7)save, species, seen, caught, defaultGender);
                 break;
         }
 
@@ -509,6 +562,16 @@ public sealed class PokedexService
 
             session.MarkDirty();
         }
+        else if (save is SAV6XY or SAV6AO)
+        {
+            SetGen6GenderShinyFlags((SAV6)save, species, pi, seenMale, seenFemale, seenShinyMale, seenShinyFemale);
+            session.MarkDirty();
+        }
+        else if (save is SAV7SM or SAV7USUM)
+        {
+            SetGen7GenderShinyFlags((SAV7)save, species, pi, seenMale, seenFemale, seenShinyMale, seenShinyFemale);
+            session.MarkDirty();
+        }
 
         return GetEntryDetail(session, species);
     }
@@ -591,6 +654,16 @@ public sealed class PokedexService
                 session.MarkDirty();
             }
         }
+        else if (save is SAV6XY or SAV6AO)
+        {
+            if (SetGen6FormSeen((SAV6)save, species, formIndex, seenNormal, seenShiny))
+                session.MarkDirty();
+        }
+        else if (save is SAV7SM or SAV7USUM)
+        {
+            if (SetGen7FormSeen((SAV7)save, species, formIndex, seenNormal, seenShiny))
+                session.MarkDirty();
+        }
 
         return GetEntryDetail(session, species);
     }
@@ -659,6 +732,16 @@ public sealed class PokedexService
                 session.MarkDirty();
             }
         }
+        else if (save is SAV6XY or SAV6AO)
+        {
+            if (SetGen6AllFormsSeen((SAV6)save, species, seen, includeShiny))
+                session.MarkDirty();
+        }
+        else if (save is SAV7SM or SAV7USUM)
+        {
+            if (SetGen7AllFormsSeen((SAV7)save, species, seen, includeShiny))
+                session.MarkDirty();
+        }
 
         return GetEntryDetail(session, species);
     }
@@ -682,6 +765,19 @@ public sealed class PokedexService
         else if (save is SAV5 sav5 && species <= Gen5MaxLanguageSpecies)
         {
             sav5.Zukan.SetLanguageFlag(species, languageId, value);
+            session.MarkDirty();
+        }
+        else if (save is SAV6XY or SAV6AO && bitIndex is >= 0 and < 7)
+        {
+            GetZukan6((SAV6)save).SetLanguageFlag(species, bitIndex, value);
+            session.MarkDirty();
+        }
+        else if (save is SAV7SM or SAV7USUM && bitIndex is >= 0 and < 9)
+        {
+            var zukan = ((SAV7)save).Zukan;
+            var flags = zukan.GetLanguageBitflags(species);
+            flags[bitIndex] = value;
+            zukan.SetLanguageBitflags(species, flags);
             session.MarkDirty();
         }
 
@@ -710,6 +806,13 @@ public sealed class PokedexService
                 sav5.Zukan.IsNationalDexMode = unlocked;
                 session.MarkDirty();
                 return sav5.Zukan.IsNationalDexUnlocked;
+
+            case SAV6XY or SAV6AO:
+                var zukan6 = GetZukan6((SAV6)save);
+                zukan6.IsNationalDexUnlocked = unlocked;
+                zukan6.IsNationalDexMode = unlocked;
+                session.MarkDirty();
+                return zukan6.IsNationalDexUnlocked;
 
             default:
                 return false;
@@ -781,6 +884,17 @@ public sealed class PokedexService
                 }
                 session.MarkDirty();
                 break;
+
+            case SAV6XY or SAV6AO:
+                var zukan6 = GetZukan6((SAV6)save);
+                zukan6.Spinda = pid;
+                if (!zukan6.GetSeen((ushort)Species.Spinda))
+                {
+                    zukan6.SetSeen((ushort)Species.Spinda, 0, false, true);
+                    RefreshGen6Display(zukan6, (ushort)Species.Spinda);
+                }
+                session.MarkDirty();
+                break;
         }
 
         return GetEntryDetail(session, (ushort)Species.Spinda);
@@ -815,6 +929,14 @@ public sealed class PokedexService
 
             case SAV5 sav5:
                 sav5.Zukan.SeenAll(includeShiny);
+                break;
+
+            case SAV6XY or SAV6AO:
+                GetZukan6((SAV6)save).SeenAll(includeShiny);
+                break;
+
+            case SAV7SM or SAV7USUM:
+                ((SAV7)save).Zukan.SeenAll(includeShiny);
                 break;
         }
 
@@ -864,6 +986,14 @@ public sealed class PokedexService
             case SAV5 sav5:
                 sav5.Zukan.SeenAll(includeShiny);
                 sav5.Zukan.CaughtAll(ResolveGen5Language(sav5.Language), allLanguages);
+                break;
+
+            case SAV6XY or SAV6AO:
+                MarkGen6CaughtAll((SAV6)save, includeShiny, allLanguages);
+                break;
+
+            case SAV7SM or SAV7USUM:
+                MarkGen7CaughtAll((SAV7)save, includeShiny, allLanguages);
                 break;
         }
 
@@ -920,6 +1050,14 @@ public sealed class PokedexService
                         sav5.Zukan.SetFormSeen(start + pkm.Form, pkm.IsShiny);
                         RefreshGen5FormDisplay(sav5.Zukan, start, count);
                     }
+                    break;
+
+                case SAV6XY or SAV6AO:
+                    SyncGen6Owned((SAV6)save, pkm);
+                    break;
+
+                case SAV7SM or SAV7USUM:
+                    SyncGen7Owned((SAV7)save, pkm);
                     break;
             }
         }
@@ -992,6 +1130,14 @@ public sealed class PokedexService
                     sav5.Zukan.ClearDisplayed(species);
                 sav5.Zukan.ClearFormSeen();
                 sav5.Zukan.Spinda = 0;
+                break;
+
+            case SAV6XY or SAV6AO:
+                ClearGen6All((SAV6)save, max);
+                break;
+
+            case SAV7SM or SAV7USUM:
+                ClearGen7All((SAV7)save, max);
                 break;
         }
 
@@ -1068,6 +1214,7 @@ public sealed class PokedexService
         SAV3 sav3 => sav3.NationalDex,
         SAV4 sav4 => sav4.NationalDex,
         SAV5 sav5 => sav5.Zukan.IsNationalDexUnlocked,
+        SAV6XY or SAV6AO => GetZukan6((SAV6)save).IsNationalDexUnlocked,
         _ => false,
     };
 
@@ -1116,6 +1263,12 @@ public sealed class PokedexService
             }
             return (count, seen);
         }
+
+        if (save is SAV6XY or SAV6AO)
+            return GetGen6FormCounts((SAV6)save, species);
+
+        if (save is SAV7SM or SAV7USUM)
+            return GetGen7FormCounts((SAV7)save, species);
 
         return (0, 0);
     }

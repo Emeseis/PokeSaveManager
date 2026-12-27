@@ -92,14 +92,47 @@ public static class TrainerBadgeData
         new(7, "Wave", 42, "Unova"),
     ];
 
+    public static readonly IReadOnlyList<BadgeDefinition> KalosBadges =
+    [
+        new(0, "Bug", 0, "Kalos"),
+        new(1, "Cliff", 0, "Kalos"),
+        new(2, "Rumble", 0, "Kalos"),
+        new(3, "Plant", 0, "Kalos"),
+        new(4, "Voltage", 0, "Kalos"),
+        new(5, "Fairy", 0, "Kalos"),
+        new(6, "Psychic", 0, "Kalos"),
+        new(7, "Iceberg", 0, "Kalos"),
+    ];
+
+    public static readonly IReadOnlyList<BadgeDefinition> AlolaStamps =
+    [
+        new(0, "Trainer", 0, "Alola"),
+        new(1, "Melemele", 0, "Alola"),
+        new(2, "Akala", 0, "Alola"),
+        new(3, "Ula'ula", 0, "Alola"),
+        new(4, "Poni", 0, "Alola"),
+        new(5, "Champion", 0, "Alola"),
+        new(6, "Mel. Dex", 0, "Alola"),
+        new(7, "Aka. Dex", 0, "Alola"),
+        new(8, "Ula. Dex", 0, "Alola"),
+        new(9, "Poni Dex", 0, "Alola"),
+        new(10, "Alola Dex", 0, "Alola"),
+        new(11, "50 Single", 0, "Alola"),
+        new(12, "50 Double", 0, "Alola"),
+        new(13, "50 Multi", 0, "Alola"),
+        new(14, "PokéFind", 0, "Alola"),
+    ];
+
     public static IReadOnlyList<BadgeDefinition> GetBadgesForSave(SaveFile save) => save switch
     {
         SAV1 or SAV3FRLG => KantoBadges,
         SAV2 or SAV4HGSS => JohtoKantoBadges,
-        SAV3RS or SAV3E => HoennBadges,
+        SAV3RS or SAV3E or SAV6AO => HoennBadges,
         SAV4DP or SAV4Pt => SinnohBadges,
         SAV5BW => UnovaBwBadges,
         SAV5B2W2 => UnovaB2W2Badges,
+        SAV6XY => KalosBadges,
+        SAV7SM or SAV7USUM => AlolaStamps,
         _ => [],
     };
 }

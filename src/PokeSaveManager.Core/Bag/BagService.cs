@@ -20,7 +20,10 @@ public sealed record BagPouchSummary(
     int OccupiedCount,
     int Capacity,
     int MaxCount,
-    bool IsKeyItems);
+    bool IsKeyItems)
+{
+    public bool IsSingleUnit => IsKeyItems || MaxCount <= 1;
+}
 
 public sealed record BagItemEntry(
     int SlotIndex,
@@ -175,7 +178,7 @@ public static class BagService
             return false;
         }
 
-        var clampedAdd = pouch.Type == InventoryType.KeyItems ? 1 : Math.Clamp(count, 1, max);
+        var clampedAdd = pouch.Type == InventoryType.KeyItems || max == 1 ? 1 : Math.Clamp(count, 1, max);
 
         // Stack onto existing slot if present.
         foreach (var existing in pouch.Items)
@@ -185,6 +188,12 @@ public static class BagService
                 if (pouch.Type == InventoryType.KeyItems)
                 {
                     error = "This Key Item is already in the pouch.";
+                    return false;
+                }
+
+                if (max == 1)
+                {
+                    error = "This item is already in the pouch.";
                     return false;
                 }
 
@@ -318,6 +327,12 @@ public static class BagService
             return false;
         }
 
+        if (pouch.MaxCount <= 1)
+        {
+            error = "Bulk quantity edits are not needed for single-count pouches.";
+            return false;
+        }
+
         var changed = false;
         foreach (var item in pouch.Items)
         {
@@ -347,6 +362,7 @@ public static class BagService
         InventoryType.MailItems => "Mail",
         InventoryType.PCItems => "PC Items",
         InventoryType.FreeSpace => "Free Space",
+        InventoryType.ZCrystals => "Z-Crystals",
         _ => type.ToString(),
     };
 

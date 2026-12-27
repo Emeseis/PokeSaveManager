@@ -34,7 +34,16 @@ public sealed record TrainerSnapshot(
     int PlayedMinutes,
     int PlayedSeconds,
     int MaxPlayedHours,
-    IReadOnlyList<BadgeState> Badges);
+    IReadOnlyList<BadgeState> Badges)
+{
+    public bool UsesSevenDigitId { get; init; }
+    public uint DisplayTid { get; init; } = Tid16;
+    public uint DisplaySid { get; init; } = Sid16;
+    public uint MaxDisplayTid => UsesSevenDigitId ? 999_999u : ushort.MaxValue;
+    public uint MaxDisplaySid => UsesSevenDigitId ? 4_294u : ushort.MaxValue;
+    public string ProgressTitle { get; init; } = "GYM BADGES";
+    public bool UsesAlolaStamps { get; init; }
+}
 
 public static class TrainerInfoService
 {
@@ -47,7 +56,15 @@ public static class TrainerInfoService
 
     public static bool HasRivalName(SaveFile save) => save is SAV1 or SAV2 or SAV3FRLG;
 
-    public static int MaxPlayedHours(SaveFile save) => save is SAV1 ? byte.MaxValue : ushort.MaxValue;
+    public static int MaxPlayedHours(SaveFile save) => save switch
+    {
+        SAV1 => byte.MaxValue,
+        SAV6 or SAV7 => 999,
+        _ => ushort.MaxValue,
+    };
+
+    public static bool UsesSevenDigitId(SaveFile save) =>
+        save.GetTrainerIDFormat() == TrainerIDFormat.SixDigit;
 
     public static uint? GetTrainerShinyValue(SaveFile save)
     {
@@ -56,7 +73,8 @@ public static class TrainerInfoService
             return null;
         }
 
-        return (uint)(save.SID16 ^ save.TID16) >> 3;
+        var shift = save.Generation >= 6 ? 4 : 3;
+        return (uint)(save.SID16 ^ save.TID16) >> shift;
     }
 
     public static TrainerSnapshot GetSnapshot(SaveFile save)
@@ -64,6 +82,8 @@ public static class TrainerInfoService
         ArgumentNullException.ThrowIfNull(save);
 
         var (extraLabel, extraValue, extraMax) = GetExtraCurrency(save);
+        var usesSevenDigitId = UsesSevenDigitId(save);
+        var usesAlolaStamps = save is SAV7;
         return new TrainerSnapshot(
             OtName: save.OT,
             MaxOtLength: save.MaxStringLengthTrainer,
@@ -87,7 +107,14 @@ public static class TrainerInfoService
             PlayedMinutes: save.PlayedMinutes,
             PlayedSeconds: save.PlayedSeconds,
             MaxPlayedHours: MaxPlayedHours(save),
-            Badges: GetBadgeStates(save));
+            Badges: GetBadgeStates(save))
+        {
+            UsesSevenDigitId = usesSevenDigitId,
+            DisplayTid = usesSevenDigitId ? save.DisplayTID : save.TID16,
+            DisplaySid = usesSevenDigitId ? save.DisplaySID : save.SID16,
+            ProgressTitle = usesAlolaStamps ? "ALOLA STAMPS" : "GYM BADGES",
+            UsesAlolaStamps = usesAlolaStamps,
+        };
     }
 
     public static int SetOtName(SaveSession session, string newName, bool syncOwnedPokemon)
@@ -156,6 +183,68 @@ public static class TrainerInfoService
 
         var oldId32 = save.ID32;
         save.SID16 = sid;
+        var synced = syncOwnedPokemon ? SyncOtidToPokemon(save, oldId32) : 0;
+        session.ApplyParseSettings();
+        session.MarkDirty();
+        return synced;
+    }
+
+    public static int SetDisplayTid(SaveSession session, uint displayTid, bool syncOwnedPokemon)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var save = session.SaveFile;
+        if (!UsesSevenDigitId(save))
+        {
+            return SetTid(session, (ushort)Math.Min(displayTid, ushort.MaxValue), syncOwnedPokemon);
+        }
+
+        var clampedTid = Math.Min(displayTid, 999_999u);
+        var sid = save.DisplaySID;
+        var combined = (ulong)sid * 1_000_000ul + clampedTid;
+        if (combined > uint.MaxValue)
+        {
+            clampedTid = (uint)(uint.MaxValue - (ulong)sid * 1_000_000ul);
+        }
+
+        var oldId32 = save.ID32;
+        var newId32 = (uint)((ulong)sid * 1_000_000ul + clampedTid);
+        if (oldId32 == newId32)
+        {
+            return 0;
+        }
+
+        save.ID32 = newId32;
+        var synced = syncOwnedPokemon ? SyncOtidToPokemon(save, oldId32) : 0;
+        session.ApplyParseSettings();
+        session.MarkDirty();
+        return synced;
+    }
+
+    public static int SetDisplaySid(SaveSession session, uint displaySid, bool syncOwnedPokemon)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var save = session.SaveFile;
+        if (!UsesSevenDigitId(save))
+        {
+            return SetSid(session, (ushort)Math.Min(displaySid, ushort.MaxValue), syncOwnedPokemon);
+        }
+
+        var clampedSid = Math.Min(displaySid, 4_294u);
+        var tid = save.DisplayTID;
+        var combined = (ulong)clampedSid * 1_000_000ul + tid;
+        if (combined > uint.MaxValue)
+        {
+            tid = (uint)(uint.MaxValue - (ulong)clampedSid * 1_000_000ul);
+        }
+
+        var oldId32 = save.ID32;
+        var newId32 = (uint)((ulong)clampedSid * 1_000_000ul + tid);
+        if (oldId32 == newId32)
+        {
+            return 0;
+        }
+
+        save.ID32 = newId32;
         var synced = syncOwnedPokemon ? SyncOtidToPokemon(save, oldId32) : 0;
         session.ApplyParseSettings();
         session.MarkDirty();
@@ -293,6 +382,15 @@ public static class TrainerInfoService
             case SAV5 sav5:
                 sav5.BattleSubway.BP = (int)Math.Min(amount, 9999u);
                 break;
+            case SAV6XY sav6Xy:
+                sav6Xy.Misc.BP = (int)Math.Min(amount, 9999u);
+                break;
+            case SAV6AO sav6Ao:
+                sav6Ao.Misc.BP = (int)Math.Min(amount, 9999u);
+                break;
+            case SAV7 sav7:
+                sav7.Misc.BP = Math.Min(amount, 9999u);
+                break;
             default:
                 return;
         }
@@ -351,7 +449,7 @@ public static class TrainerInfoService
             result.Add(new BadgeState(
                 BitIndex: def.BitIndex,
                 Name: def.Name,
-                SpritePath: SpritePaths.GetBadgeSprite(def.SpriteIndex),
+                SpritePath: def.SpriteIndex > 0 ? SpritePaths.GetBadgeSprite(def.SpriteIndex) : string.Empty,
                 Region: def.Region,
                 IsEarned: (mask & (1 << def.BitIndex)) != 0));
         }
@@ -398,6 +496,9 @@ public static class TrainerInfoService
         SAV4Pt sav4Pt => sav4Pt.Badges,
         SAV4HGSS sav4Hgss => sav4Hgss.Badges | (sav4Hgss.Badges16 << 8),
         SAV5 sav5 => sav5.Misc.Badges,
+        SAV6XY sav6Xy => sav6Xy.Misc.Badges,
+        SAV6AO sav6Ao => sav6Ao.Misc.Badges,
+        SAV7 sav7 => (int)(sav7.Misc.Stamps & 0x7FFFu),
         _ => 0,
     };
 
@@ -427,6 +528,15 @@ public static class TrainerInfoService
             case SAV5 sav5:
                 sav5.Misc.Badges = mask & 0xFF;
                 break;
+            case SAV6XY sav6Xy:
+                sav6Xy.Misc.Badges = mask & 0xFF;
+                break;
+            case SAV6AO sav6Ao:
+                sav6Ao.Misc.Badges = mask & 0xFF;
+                break;
+            case SAV7 sav7:
+                sav7.Misc.Stamps = (sav7.Misc.Stamps & ~0x7FFFu) | ((uint)mask & 0x7FFFu);
+                break;
         }
     }
 
@@ -452,6 +562,9 @@ public static class TrainerInfoService
         SAV3E sav3E => ("Battle Frontier BP", sav3E.SmallBlock.BP, 9999u),
         SAV4HGSS hgss => ("Pokéathlon Pts", hgss.Pokeathlon.Points, Pokeathlon4.MaxPoints),
         SAV5 sav5 => ("Battle Subway BP", (uint)Math.Max(0, sav5.BattleSubway.BP), 9999u),
+        SAV6XY sav6Xy => ("Battle Maison BP", (uint)Math.Clamp(sav6Xy.Misc.BP, 0, 9999), 9999u),
+        SAV6AO sav6Ao => ("Battle Maison BP", (uint)Math.Clamp(sav6Ao.Misc.BP, 0, 9999), 9999u),
+        SAV7 sav7 => ("Battle Tree BP", Math.Min(sav7.Misc.BP, 9999u), 9999u),
         _ => (null, 0u, 0u),
     };
 

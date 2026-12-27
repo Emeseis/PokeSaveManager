@@ -163,7 +163,6 @@ public sealed class TrainerFragment : Fragment, IGamepadKeyHandler
 
     private void RefreshAll()
     {
-        if (AppSessionHolder.CurrentSession?.IsThreeDs == true) return;
         var session = AppSessionHolder.CurrentSession;
         if (session is null)
         {
@@ -191,12 +190,12 @@ public sealed class TrainerFragment : Fragment, IGamepadKeyHandler
             }
         }
 
-        if (_btnTid is not null) _btnTid.Text = snap.Tid16.ToString("D5");
+        if (_btnTid is not null) _btnTid.Text = snap.DisplayTid.ToString(snap.UsesSevenDigitId ? "D6" : "D5");
         if (_tvSidLabel is not null) _tvSidLabel.Visibility = snap.HasSid ? ViewStates.Visible : ViewStates.Gone;
         if (_btnSid is not null)
         {
             _btnSid.Visibility = snap.HasSid ? ViewStates.Visible : ViewStates.Gone;
-            _btnSid.Text = snap.Sid16.ToString("D5");
+            _btnSid.Text = snap.DisplaySid.ToString(snap.UsesSevenDigitId ? "D4" : "D5");
         }
         if (_tvTsv is not null)
         {
@@ -232,7 +231,7 @@ public sealed class TrainerFragment : Fragment, IGamepadKeyHandler
         var earnedCount = snap.Badges.Count(b => b.IsEarned);
         if (_tvBadgesHeader is not null)
         {
-            _tvBadgesHeader.Text = $"GYM BADGES ({earnedCount}/{snap.Badges.Count})";
+            _tvBadgesHeader.Text = $"{snap.ProgressTitle} ({earnedCount}/{snap.Badges.Count})";
         }
 
         _badgeAdapter?.Update(snap.Badges, snap.Badges.Count > 8);
@@ -275,15 +274,16 @@ public sealed class TrainerFragment : Fragment, IGamepadKeyHandler
     {
         var session = AppSessionHolder.CurrentSession;
         if (session is null || Context is null) return;
+        var snap = TrainerInfoService.GetSnapshot(session.SaveFile);
         SearchablePickerDialog.ShowNumericInput(
             Context,
-            "Trainer ID (TID)",
-            session.SaveFile.TID16,
+            snap.UsesSevenDigitId ? "Trainer ID (6-digit)" : "Trainer ID (TID)",
+            (int)snap.DisplayTid,
             0,
-            ushort.MaxValue,
+            (int)snap.MaxDisplayTid,
             val =>
             {
-                var synced = TrainerInfoService.SetTid(session, (ushort)val, SyncOwnedEnabled);
+                var synced = TrainerInfoService.SetDisplayTid(session, (uint)val, SyncOwnedEnabled);
                 AppSessionHolder.NotifySessionStateChanged();
                 if (synced > 0)
                 {
@@ -296,15 +296,16 @@ public sealed class TrainerFragment : Fragment, IGamepadKeyHandler
     {
         var session = AppSessionHolder.CurrentSession;
         if (session is null || Context is null) return;
+        var snap = TrainerInfoService.GetSnapshot(session.SaveFile);
         SearchablePickerDialog.ShowNumericInput(
             Context,
-            "Secret ID (SID)",
-            session.SaveFile.SID16,
+            snap.UsesSevenDigitId ? "Secret ID (4-digit)" : "Secret ID (SID)",
+            (int)snap.DisplaySid,
             0,
-            ushort.MaxValue,
+            (int)snap.MaxDisplaySid,
             val =>
             {
-                var synced = TrainerInfoService.SetSid(session, (ushort)val, SyncOwnedEnabled);
+                var synced = TrainerInfoService.SetDisplaySid(session, (uint)val, SyncOwnedEnabled);
                 AppSessionHolder.NotifySessionStateChanged();
                 if (synced > 0)
                 {
@@ -468,10 +469,13 @@ public sealed class TrainerFragment : Fragment, IGamepadKeyHandler
     {
         var session = AppSessionHolder.CurrentSession;
         if (session is null || Context is null) return;
+        var isAlola = TrainerInfoService.GetSnapshot(session.SaveFile).UsesAlolaStamps;
+        var noun = isAlola ? "Alola stamps" : "gym badges";
+        var titleNoun = isAlola ? "Stamps" : "Badges";
         UiHelpers.ShowConfirmationDialog(
             Context,
-            earned ? "Grant All Badges?" : "Clear All Badges?",
-            earned ? "Mark all gym badges as earned?" : "Clear all gym badges for this save?",
+            earned ? $"Grant All {titleNoun}?" : $"Clear All {titleNoun}?",
+            earned ? $"Mark all {noun} as earned?" : $"Clear all {noun} for this save?",
             earned ? "Grant All" : "Clear All",
             "Cancel",
             () =>
@@ -541,7 +545,17 @@ public sealed class TrainerFragment : Fragment, IGamepadKeyHandler
                     ? Resource.Drawable.bg_slot_selected
                     : Resource.Drawable.bg_slot_normal);
 
-                SpriteCache.Bind(_sprite, badge.SpritePath);
+                if (!string.IsNullOrEmpty(badge.SpritePath))
+                {
+                    SpriteCache.Bind(_sprite, badge.SpritePath);
+                }
+                else
+                {
+                    SpriteCache.Bind(_sprite, null);
+                    _sprite.SetImageResource(badge.Region == "Alola"
+                        ? Resource.Drawable.ic_alola_stamp
+                        : Resource.Drawable.ic_badge_kalos);
+                }
                 _sprite.Alpha = badge.IsEarned ? 1.0f : 0.25f;
 
                 _name.Text = badge.Name;

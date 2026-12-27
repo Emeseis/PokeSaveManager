@@ -136,7 +136,6 @@ public sealed class BagFragment : Fragment, IGamepadKeyHandler
 
     private void RefreshAll()
     {
-        if (AppSessionHolder.CurrentSession?.IsThreeDs == true) return;
         var session = AppSessionHolder.CurrentSession;
         if (session is null)
         {
@@ -164,7 +163,7 @@ public sealed class BagFragment : Fragment, IGamepadKeyHandler
 
         var currentPouch = pouches[_selectedPouchIndex];
         var items = BagService.GetItems(session.SaveFile, _selectedPouchIndex, _searchQuery);
-        _adapter?.Update(items, currentPouch.IsKeyItems);
+        _adapter?.Update(items, currentPouch.IsSingleUnit);
 
         if (_tvSlotSummary is not null)
         {
@@ -184,7 +183,7 @@ public sealed class BagFragment : Fragment, IGamepadKeyHandler
 
         if (_btnMaxAll is not null)
         {
-            _btnMaxAll.Visibility = currentPouch.IsKeyItems ? ViewStates.Gone : ViewStates.Visible;
+            _btnMaxAll.Visibility = currentPouch.IsSingleUnit ? ViewStates.Gone : ViewStates.Visible;
         }
 
         if (_tvEmptyPouch is not null)
@@ -271,7 +270,7 @@ public sealed class BagFragment : Fragment, IGamepadKeyHandler
             -1,
             chosen =>
             {
-                if (pouch.IsKeyItems)
+                if (pouch.IsSingleUnit)
                 {
                     if (BagService.TryAddItem(session, _selectedPouchIndex, chosen.Id, 1, out var err))
                     {
@@ -359,7 +358,7 @@ public sealed class BagFragment : Fragment, IGamepadKeyHandler
         var session = AppSessionHolder.CurrentSession;
         if (session is null || Context is null) return;
         var pouches = BagService.GetPouches(session.SaveFile);
-        if ((uint)_selectedPouchIndex >= (uint)pouches.Count || pouches[_selectedPouchIndex].IsKeyItems)
+        if ((uint)_selectedPouchIndex >= (uint)pouches.Count || pouches[_selectedPouchIndex].IsSingleUnit)
         {
             return;
         }

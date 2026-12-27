@@ -11,10 +11,10 @@ The project targets **Generations 1–7**, through **Ultra Sun and Ultra Moon**.
 | Platform | Games | Status |
 |---|---|---|
 | GB, GBC, GBA, DS | Mainline Gen 1–5 | Supported |
-| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, editing, legality and PID+IV |
-| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, editing, legality and PID+IV |
+| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, Trainer, Bag, Pokédex, editing, legality and PID+IV |
+| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, Trainer, Bag, Pokédex, editing, legality and PID+IV |
 
-For 3DS, Saves, Party / Box and Legal are active. Trainer, Bag, Bank, Trade, Tools, Met/OT and legality repairs remain unavailable. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
+For 3DS, Saves, Party / Box, Trainer, Bag, Legal and Pokédex (inside Tools) are active. Bank, Trade, Met/OT, legality repairs and remaining Tools remain unavailable. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
 
 ## Screenshots
 
@@ -47,11 +47,11 @@ For 3DS, Saves, Party / Box and Legal are active. Trainer, Bag, Bank, Trade, Too
 - **Save-Wide Legality Report & Auto-Legalize:**
   - Scans Party and all Boxes in the background with progress/cancellation and clickable `Legal` / `Fishy` / `Illegal` filters.
   - Gen 1–5 only — provides one-tap Quick Fixes (`Moves`, `Ball`, `Met Location`, `Ribbons`), individual and batch **Auto-Legalize** (`preserve-details` surgical/encounter repair with `rebuild` fallback), and a field-by-field `Diff` summary dialog.
-- **Trainer Info & Gym Badges (`Trainer` tab):**
-  - Edit OT Name, Gender, TID, SID (with read-only TSV), Rival Name, Money, Coins, Battle Frontier / Battle Subway BP, Pokéathlon Points, and Playtime (`HH:MM:SS` + Reset), with optional automatic sync of OT/TID/SID/Gender to owned Pokémon.
-  - Toggle 8-badge (Kanto, Hoenn, Sinnoh, Unova BW/B2W2) and 16-badge (Johto + Kanto in GSC/HGSS) layouts with pixel-art badge sprites.
+- **Trainer Info, Gym Badges & Alola Stamps (`Trainer` tab):**
+  - Edit OT Name, Gender, TID, SID (including 6-digit TID / 4-digit SID in Gen 7 and read-only TSV), Rival Name, Money, Coins, Battle Frontier / Subway / Maison / Tree BP, Pokéathlon Points, and Playtime (`HH:MM:SS` + Reset), with optional automatic sync of OT/TID/SID/Gender to owned Pokémon.
+  - Toggle 8-badge (Kanto, Hoenn RSE/ORAS, Sinnoh, Unova BW/B2W2, Kalos), 16-badge (Johto + Kanto in GSC/HGSS), and 15 Alola Passport Stamp (SM/USUM) layouts.
 - **Bag / Items Editor (`Bag` tab):**
-  - Browse every pouch across Gen 1–5 with pixel-art item sprites, fast `-10/-1/+1/+10` & exact numeric quantity edits, searchable Add Item picker, sorting (`Name` / `Count` / `Index`), and Key Items safeguards.
+  - Browse every pouch across Gen 1–7 (including Gen 7 Z-Crystals) with pixel-art item sprites (offline fallback for newer items), fast `-10/-1/+1/+10` & exact numeric quantity edits, searchable Add Item picker, sorting (`Name` / `Count` / `Index`), and safeguards for Key Items and single-count pouches (TMs/HMs, Z-Crystals).
 - **Local Pokémon Bank (`Bank` tab — SQLite):**
   - Persistent offline SQLite database (`/storage/emulated/0/PokeSaveManager/bank.db`) with WAL mode, SHA-256 duplicate detection, custom Box tags, generation/shiny/text filtering, direct Deposit/Move from `Party / Box`, cross-generation withdrawal previews, and JSON backup export/import. `Copy to Box` keeps the Bank entry. `Move and Save` removes it only after a local destination is saved.
 - **Local Trade Between 2 Saves (`Trade` tab):**
@@ -59,7 +59,7 @@ For 3DS, Saves, Party / Box and Legal are active. Trainer, Bag, Bank, Trade, Too
   - Trade requires two distinct local save files. `Save Both` prepares both backups and temporary files, then records the operation so an interrupted replacement can be recovered. Export a local copy before trading from a SAF document.
 
 - **Tools Hub, Pokédex & Advanced Search:**
-  - The eighth tab hosts generation-aware Pokédex editing and combined search across Party, Boxes, and Bank. Search results can open the matching Pokémon in the editor.
+  - The eighth tab hosts generation-aware Pokédex editing across **Gen 1–7** (`Zukan4`–`Zukan7` with Seen/Caught, forms, gender/shiny flags, and 6/7/9 languages) and combined search across Party, Boxes, and Bank (Gen 1–5). Search results can open the matching Pokémon in the editor.
 - **Encounter Database & Mystery Gift:**
   - Browse Gen 1–5 encounters and built-in events. Generate a Pokémon, inspect legality, then place it in a free Box or Party slot or store it in the Bank.
   - Inspect and edit supported Wonder Card slots. Import `.pcd`, `.pgt`, `.pgf`, or `.wc3` through SAF. Gen 3 card data alone may require a matching event script to work in the game.

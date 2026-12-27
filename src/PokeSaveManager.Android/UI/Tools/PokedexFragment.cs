@@ -308,8 +308,11 @@ public sealed class PokedexFragment : Fragment, IGamepadKeyHandler
             }
         }
 
-        // Gen 4 / Gen 5 Gender & Shiny
-        var showGender = detail.Mode is PokedexGenerationMode.Gen4Zukan or PokedexGenerationMode.Gen5Zukan;
+        // Gen 4–7 Gender & Shiny
+        var showGender = detail.Mode is PokedexGenerationMode.Gen4Zukan
+            or PokedexGenerationMode.Gen5Zukan
+            or PokedexGenerationMode.Gen6Zukan
+            or PokedexGenerationMode.Gen7Zukan;
         if (_llGenderShiny is not null)
         {
             _llGenderShiny.Visibility = showGender ? ViewStates.Visible : ViewStates.Gone;
@@ -317,10 +320,18 @@ public sealed class PokedexFragment : Fragment, IGamepadKeyHandler
 
         if (showGender)
         {
-            var isGen5 = detail.Mode == PokedexGenerationMode.Gen5Zukan;
+            var hasShiny = detail.Mode is PokedexGenerationMode.Gen5Zukan
+                or PokedexGenerationMode.Gen6Zukan
+                or PokedexGenerationMode.Gen7Zukan;
             if (_tvGenderHeader is not null)
             {
-                _tvGenderHeader.Text = isGen5 ? "Seen Gender & Shiny (Zukan5)" : "Seen Gender (Zukan4)";
+                _tvGenderHeader.Text = detail.Mode switch
+                {
+                    PokedexGenerationMode.Gen7Zukan => "Seen Gender & Shiny (Zukan7)",
+                    PokedexGenerationMode.Gen6Zukan => "Seen Gender & Shiny (Zukan6)",
+                    PokedexGenerationMode.Gen5Zukan => "Seen Gender & Shiny (Zukan5)",
+                    _ => "Seen Gender (Zukan4)",
+                };
             }
 
             var allowMale = !detail.OnlyFemale;
@@ -332,9 +343,9 @@ public sealed class PokedexFragment : Fragment, IGamepadKeyHandler
 
             if (_llShinyRow is not null)
             {
-                _llShinyRow.Visibility = isGen5 ? ViewStates.Visible : ViewStates.Gone;
+                _llShinyRow.Visibility = hasShiny ? ViewStates.Visible : ViewStates.Gone;
             }
-            if (isGen5)
+            if (hasShiny)
             {
                 var shinyMaleLabel = detail.Genderless ? "★ Shiny" : "★♂ Shiny";
                 ConfigureGenderButton(_btnMaleShiny, allowMale, detail.SeenShinyMale, shinyMaleLabel, Resource.Color.status_fishy);
@@ -374,16 +385,18 @@ public sealed class PokedexFragment : Fragment, IGamepadKeyHandler
 
         var heightPx = UiHelpers.DpToPx(Resources, 26);
         var marginPx = UiHelpers.DpToPx(Resources, 3);
+        var row1Limit = detail.Languages.Count > 8 ? 5 : 4;
+        var chipTextSize = detail.Languages.Count > 8 ? 9f : 10f;
 
         for (var i = 0; i < detail.Languages.Count; i++)
         {
             var lang = detail.Languages[i];
-            var targetRow = i < 4 ? _llLangRow1 : _llLangRow2;
+            var targetRow = i < row1Limit ? _llLangRow1 : _llLangRow2;
 
             var chip = new TextView(Context)
             {
                 Text = lang.Code,
-                TextSize = 10f,
+                TextSize = chipTextSize,
                 Gravity = GravityFlags.Center,
                 Clickable = true,
                 Focusable = true,
@@ -586,10 +599,12 @@ public sealed class PokedexFragment : Fragment, IGamepadKeyHandler
         }
 
         var detail = _currentDetail;
-        var isGen5 = detail.Mode == PokedexGenerationMode.Gen5Zukan;
+        var hasShiny = detail.Mode is PokedexGenerationMode.Gen5Zukan
+            or PokedexGenerationMode.Gen6Zukan
+            or PokedexGenerationMode.Gen7Zukan;
         var labels = detail.Forms.Select(f =>
         {
-            if (isGen5)
+            if (hasShiny)
             {
                 var n = f.SeenNormal ? "●" : "○";
                 var s = f.SeenShiny ? "★" : "☆";
@@ -604,7 +619,7 @@ public sealed class PokedexFragment : Fragment, IGamepadKeyHandler
         {
             if ((uint)args.Which >= (uint)detail.Forms.Count) return;
             var f = detail.Forms[args.Which];
-            if (isGen5)
+            if (hasShiny)
             {
                 // Cycle: None -> Normal -> Normal+Shiny -> None
                 var (nextN, nextS) = (f.SeenNormal, f.SeenShiny) switch
@@ -625,7 +640,7 @@ public sealed class PokedexFragment : Fragment, IGamepadKeyHandler
         });
         builder.SetPositiveButton("Mark All", (_, _) =>
         {
-            _currentDetail = AppSessionHolder.PokedexService.SetAllFormsSeen(session, detail.Species, seen: true, includeShiny: isGen5);
+            _currentDetail = AppSessionHolder.PokedexService.SetAllFormsSeen(session, detail.Species, seen: true, includeShiny: hasShiny);
             AfterSingleEntryMutation();
         });
         builder.SetNeutralButton("Clear Forms", (_, _) =>

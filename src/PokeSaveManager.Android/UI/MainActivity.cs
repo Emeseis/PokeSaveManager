@@ -269,7 +269,7 @@ public sealed class MainActivity : AppCompatActivity
     private bool CanUpdateUi => !_lifetime.IsCancellationRequested && !IsFinishing && !IsDestroyed;
 
     private static bool IsTabAvailable(int index) => (uint)index < TabCount &&
-        (AppSessionHolder.CurrentSession?.IsThreeDs != true || index is 0 or 1 or 6);
+        (AppSessionHolder.CurrentSession?.IsThreeDs != true || index is 0 or 1 or 2 or 3 or 6 or 7);
 
     private void StepTab(int delta)
     {
@@ -588,7 +588,7 @@ public sealed class MainActivity : AppCompatActivity
     private void UpdateTopBar()
     {
         var session = AppSessionHolder.CurrentSession;
-        foreach (var tab in new[] { _btnTabTrainer, _btnTabBag, _btnTabBank, _btnTabTrade, _btnTabTools })
+        foreach (var tab in new[] { _btnTabBank, _btnTabTrade })
         {
             if (tab is null) continue;
             tab.Enabled = session?.IsThreeDs != true;

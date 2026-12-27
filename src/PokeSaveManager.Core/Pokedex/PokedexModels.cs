@@ -9,6 +9,8 @@ public enum PokedexGenerationMode
     Gen3Classic = 2,
     Gen4Zukan = 3,
     Gen5Zukan = 4,
+    Gen6Zukan = 5,
+    Gen7Zukan = 6,
 }
 
 public enum PokedexFilterStatus
