@@ -1132,7 +1132,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
             return;
         }
 
-        string[] options = session.IsThreeDs ? ["Clone to empty slot", "Delete Pokémon", "View Legality"] :
+        string[] options =
         [
             "Clone to empty slot",
             "Deposit to Bank (Copy)",
@@ -1145,8 +1145,7 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         moreDlg.SetTitle($"Actions — {slot.DisplayLabel}");
         moreDlg.SetItems(options, (_, args) =>
         {
-            var action = session.IsThreeDs && args.Which > 0 ? args.Which + 2 : args.Which;
-            switch (action)
+            switch (args.Which)
             {
                 case 0:
                     if (session.TryCloneToEmptyBoxSlot(slot, AppSessionHolder.CurrentBoxIndex, out var dest, out var cloneErr))
@@ -1188,6 +1187,12 @@ public sealed class PartyBoxFragment : Fragment, IGamepadKeyHandler
         if (Context is null) return;
         var pkm = session.GetSlot(slot);
         if (pkm.Species == 0) return;
+
+        if (removeFromSave && session.IsProtected(slot))
+        {
+            Toast.MakeText(Context, "This Box slot is protected.", ToastLength.Short)?.Show();
+            return;
+        }
 
         if (removeFromSave && slot.IsParty && session.PartyCount <= 1)
         {

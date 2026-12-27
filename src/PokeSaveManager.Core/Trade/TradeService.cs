@@ -136,6 +136,12 @@ public static class TradeService
             return FailedPlan(sessionA, slotA, sessionB, slotB, "Both selected slots are empty.");
         }
 
+        if (sessionA.IsProtected(slotA))
+            return FailedPlan(sessionA, slotA, sessionB, slotB, "Save A: Selected Box slot is protected.");
+
+        if (sessionB.IsProtected(slotB))
+            return FailedPlan(sessionA, slotA, sessionB, slotB, "Save B: Selected Box slot is protected.");
+
         if (slotA.IsParty && sessionA.GetPartyReplacementError(slotA.SlotIndex, pkmB) is { } errorA)
             return FailedPlan(sessionA, slotA, sessionB, slotB, $"Save A: {errorA}");
 

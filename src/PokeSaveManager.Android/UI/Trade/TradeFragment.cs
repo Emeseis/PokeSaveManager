@@ -226,7 +226,6 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
 
     private void RefreshAll()
     {
-        if (AppSessionHolder.CurrentSession?.IsThreeDs == true) return;
         var sessionA = AppSessionHolder.CurrentSession;
         var sessionB = AppSessionHolder.SecondarySession;
 
@@ -459,11 +458,12 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
 
         var saveAPath = AppSessionHolder.CurrentSession?.FilePath;
         var candidates = saves
-            .Where(s => !s.IsThreeDs)
             .Where(s => !string.Equals(s.FilePath, saveAPath, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        var labels = candidates.Select(c => $"[G{c.Generation}] {c.GameDisplayName} — {c.TrainerName} ({c.FileName})").ToList();
+        var labels = candidates.Select(c => c.IsThreeDs
+            ? $"[G{c.Generation}] {c.GameDisplayName} — {c.TrainerName} (3DS • {c.PlayTimeDisplay})"
+            : $"[G{c.Generation}] {c.GameDisplayName} — {c.TrainerName} ({c.FileName})").ToList();
         labels.Add("Open file via SAF...");
         if (AppSessionHolder.SecondarySession is not null)
         {
@@ -504,7 +504,6 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
         try
         {
             var session = await Task.Run(() => SaveSession.OpenFromFile(filePath));
-            if (session.IsThreeDs) throw new InvalidDataException("3DS trades are not supported.");
             if (IsAdded && view is not null && ReferenceEquals(View, view) && host?.IsDestroyed != true)
             {
                 AppSessionHolder.SetSecondarySession(session);
@@ -542,6 +541,28 @@ public sealed class TradeFragment : Fragment, IGamepadKeyHandler
         var host = Activity as MainActivity;
         if (host?.FilesDir?.AbsolutePath is not { } privateDirectory) return;
 
+        if (sessionA.IsThreeDs || sessionB.IsThreeDs)
+        {
+            UiHelpers.ShowConfirmationDialog(
+                Context,
+                "Save both files?",
+                "Close Azahar before updating a 3DS save. Verified backups will be created for both files.",
+                "Save Both",
+                "Cancel",
+                () => _ = CommitSaveBothAsync(host, privateDirectory, sessionA, sessionB));
+            return;
+        }
+
+        await CommitSaveBothAsync(host, privateDirectory, sessionA, sessionB);
+    }
+
+    private async Task CommitSaveBothAsync(
+        MainActivity host,
+        string privateDirectory,
+        SaveSession sessionA,
+        SaveSession sessionB)
+    {
+        if (_isSavingBoth || Context is null || AppSessionHolder.IsBusyMutatingSession) return;
         _isSavingBoth = true;
         AppSessionHolder.IsBusyMutatingSession = true;
         host.SetLoadingOverlay(true, "Saving both files...");

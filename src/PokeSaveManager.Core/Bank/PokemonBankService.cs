@@ -127,7 +127,7 @@ public sealed partial class PokemonBankService
     {
         ArgumentNullException.ThrowIfNull(pokemon);
         insertedId = 0;
-        if (pokemon.Species == 0 || pokemon.Format > 5)
+        if (!PokemonTransferService.IsSupportedPokemon(pokemon))
         {
             return false;
         }
@@ -172,7 +172,7 @@ public sealed partial class PokemonBankService
         using var tx = conn.BeginTransaction();
         foreach (var pkm in pokemonList)
         {
-            if (pkm is null || pkm.Species == 0 || pkm.Format > 5)
+            if (!PokemonTransferService.IsSupportedPokemon(pkm))
             {
                 failed++;
                 continue;
@@ -241,7 +241,7 @@ public sealed partial class PokemonBankService
             cmd.Parameters.AddWithValue("$tag", query.BoxTag.Trim());
         }
 
-        if (query.Generation is { } gen and >= 1 and <= 5)
+        if (query.Generation is { } gen and >= 1 and <= 7)
         {
             sb.Append(" AND generation = $gen");
             cmd.Parameters.AddWithValue("$gen", gen);
@@ -298,7 +298,10 @@ public sealed partial class PokemonBankService
                 addedUtc = DateTimeOffset.UtcNow;
             }
 
-            var ctx = GenerationToContext(generation);
+            if (TryGenerationToContext(generation) is not { } ctx)
+            {
+                continue;
+            }
             var spritePath = SpritePaths.GetPokemonSprite(species, ctx, isEgg, form, gender);
 
             results.Add(new BankEntrySummary(
@@ -344,7 +347,7 @@ public sealed partial class PokemonBankService
 
         var ext = reader.GetString(8);
         var blob = (byte[])reader.GetValue(14);
-        if (!FileUtil.TryGetPKM(blob, out var pkm, ext) || pkm is null)
+        if (!FileUtil.TryGetPKM(blob, out var pkm, ext) || !PokemonTransferService.IsSupportedPokemon(pkm) || pkm is null)
         {
             return null;
         }
@@ -419,7 +422,7 @@ public sealed partial class PokemonBankService
             cmd.Parameters.AddWithValue("$species", (int)sp);
         }
 
-        if (generation is { } gen and >= 1 and <= 5)
+        if (generation is { } gen and >= 1 and <= 7)
         {
             sb.Append(" AND generation = $gen");
             cmd.Parameters.AddWithValue("$gen", gen);
@@ -449,7 +452,7 @@ public sealed partial class PokemonBankService
                 yield break;
             var ext = reader.GetString(8);
             var blob = (byte[])reader.GetValue(14);
-            if (!FileUtil.TryGetPKM(blob, out var pkm, ext) || pkm is null || pkm.Species == 0 || pkm.Format > 5)
+            if (!FileUtil.TryGetPKM(blob, out var pkm, ext) || !PokemonTransferService.IsSupportedPokemon(pkm) || pkm is null)
             {
                 continue;
             }
@@ -627,7 +630,7 @@ public sealed partial class PokemonBankService
             try
             {
                 var blob = Convert.FromBase64String(rec.BytesBase64);
-                if (!FileUtil.TryGetPKM(blob, out var pkm, rec.Ext) || pkm is null || pkm.Species == 0 || pkm.Format > 5)
+                if (!FileUtil.TryGetPKM(blob, out var pkm, rec.Ext) || !PokemonTransferService.IsSupportedPokemon(pkm) || pkm is null)
                 {
                     failed++;
                     continue;
@@ -745,14 +748,16 @@ public sealed partial class PokemonBankService
         return string.IsNullOrEmpty(trimmed) ? DefaultTag : trimmed;
     }
 
-    private static EntityContext GenerationToContext(int generation) => generation switch
+    private static EntityContext? TryGenerationToContext(int generation) => generation switch
     {
         1 => EntityContext.Gen1,
         2 => EntityContext.Gen2,
         3 => EntityContext.Gen3,
         4 => EntityContext.Gen4,
         5 => EntityContext.Gen5,
-        _ => EntityContext.Gen5,
+        6 => EntityContext.Gen6,
+        7 => EntityContext.Gen7,
+        _ => null,
     };
 
     private static IReadOnlyList<string> ExtractIssues(LegalityAnalysis la)

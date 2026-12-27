@@ -268,8 +268,7 @@ public sealed class MainActivity : AppCompatActivity
 
     private bool CanUpdateUi => !_lifetime.IsCancellationRequested && !IsFinishing && !IsDestroyed;
 
-    private static bool IsTabAvailable(int index) => (uint)index < TabCount &&
-        (AppSessionHolder.CurrentSession?.IsThreeDs != true || index is 0 or 1 or 2 or 3 or 6 or 7);
+    private static bool IsTabAvailable(int index) => (uint)index < TabCount;
 
     private void StepTab(int delta)
     {
@@ -588,12 +587,6 @@ public sealed class MainActivity : AppCompatActivity
     private void UpdateTopBar()
     {
         var session = AppSessionHolder.CurrentSession;
-        foreach (var tab in new[] { _btnTabBank, _btnTabTrade })
-        {
-            if (tab is null) continue;
-            tab.Enabled = session?.IsThreeDs != true;
-            tab.Alpha = tab.Enabled ? 1f : 0.4f;
-        }
         var hasSession = session is not null;
         var isDirty = session?.IsDirty ?? false;
 
@@ -657,8 +650,6 @@ public sealed class MainActivity : AppCompatActivity
         {
             var (bytes, fileName) = await ReadDocumentAsync(uri, MaxSaveImportBytes, "save.sav", read.Token);
             var session = await Task.Run(() => SaveSession.OpenFromBytes(bytes, fileName), read.Token);
-            if (isSecondary && session.IsThreeDs)
-                throw new InvalidDataException("3DS trades are not supported.");
             if (!CanUpdateUi || read.IsCancellationRequested || original?.Revision != revision ||
                 !ReferenceEquals(original, isSecondary ? AppSessionHolder.SecondarySession : AppSessionHolder.CurrentSession))
                 return;
@@ -693,7 +684,7 @@ public sealed class MainActivity : AppCompatActivity
         catch (Exception ex)
         {
             Log.Error(LogTag, $"SAF save open failed ({ex.GetType().Name}).");
-            if (CanUpdateUi) Toast.MakeText(this, isSecondary ? "Trade requires a Gen 1–5 save." : "Unsupported or damaged save.", ToastLength.Long)?.Show();
+            if (CanUpdateUi) Toast.MakeText(this, "Unsupported or damaged save.", ToastLength.Long)?.Show();
         }
         finally
         {

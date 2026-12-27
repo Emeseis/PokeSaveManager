@@ -123,6 +123,8 @@ public static class TradeSaveTransaction
 
     private static Write Prepare(SaveSession session, string target, SaveBackupService backups)
     {
+        if (session.IsThreeDs && !ThreeDsSave.Supports(session.SaveFile))
+            throw new InvalidDataException("Unsupported 3DS save format.");
         var original = File.ReadAllBytes(target);
         var before = SaveBackupService.HashBytes(original);
         SaveBackupService.CheckHash(before, session.SourceHash);

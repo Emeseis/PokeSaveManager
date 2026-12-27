@@ -371,7 +371,7 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         _selectedGenFilter = _selectedGenFilter switch
         {
             null => 1,
-            >= 1 and < 5 => _selectedGenFilter + 1,
+            >= 1 and < 7 => _selectedGenFilter + 1,
             _ => null,
         };
         _ = ReloadBankAsync();
@@ -489,7 +489,25 @@ public sealed class BankFragment : Fragment, IGamepadKeyHandler
         builder.SetMessage(sb.ToString().TrimEnd());
         builder.SetPositiveButton("Copy to Box", (_, _) => _ = CommitWithdrawAsync(preview, session, revision, removeFromBank: false));
         if (session.HasDirectFilePath)
-            builder.SetNeutralButton("Move and Save", (_, _) => _ = CommitWithdrawAsync(preview, session, revision, removeFromBank: true));
+        {
+            builder.SetNeutralButton("Move and Save", (_, _) =>
+            {
+                if (session.IsThreeDs && Context is { } ctx)
+                {
+                    UiHelpers.ShowConfirmationDialog(
+                        ctx,
+                        "Replace 3DS save?",
+                        "Close Azahar before updating a 3DS save. A verified backup will be created before saving and removing this Bank entry.",
+                        "Move and Save",
+                        "Cancel",
+                        () => _ = CommitWithdrawAsync(preview, session, revision, removeFromBank: true));
+                }
+                else
+                {
+                    _ = CommitWithdrawAsync(preview, session, revision, removeFromBank: true);
+                }
+            });
+        }
         builder.SetNegativeButton("Cancel", (_, _) => { });
         if (builder.Show() is { } dlg)
         {

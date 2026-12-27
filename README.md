@@ -11,10 +11,10 @@ The project targets **Generations 1–7**, through **Ultra Sun and Ultra Moon**.
 | Platform | Games | Status |
 |---|---|---|
 | GB, GBC, GBA, DS | Mainline Gen 1–5 | Supported |
-| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, Trainer, Bag, Pokédex, editing, legality and PID+IV |
-| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, Trainer, Bag, Pokédex, editing, legality and PID+IV |
+| 3DS · Gen 6 | X/Y, Omega Ruby/Alpha Sapphire | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, editing, legality and PID+IV |
+| 3DS · Gen 7 | Sun/Moon, Ultra Sun/Ultra Moon | Party / Box, Trainer, Bag, Bank, Trade, Pokédex, editing, legality and PID+IV |
 
-For 3DS, Saves, Party / Box, Trainer, Bag, Legal and Pokédex (inside Tools) are active. Bank, Trade, Met/OT, legality repairs and remaining Tools remain unavailable. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
+For 3DS, Saves, Party / Box, Trainer, Bag, Bank, Trade, Legal and Pokédex (inside Tools) are active. Met/OT, legality repairs and remaining Tools remain unavailable. Offline Pokémon sprites cover species 1–807. Demos, Let's Go and later games are outside this scope.
 
 ## Screenshots
 
@@ -53,9 +53,9 @@ For 3DS, Saves, Party / Box, Trainer, Bag, Legal and Pokédex (inside Tools) are
 - **Bag / Items Editor (`Bag` tab):**
   - Browse every pouch across Gen 1–7 (including Gen 7 Z-Crystals) with pixel-art item sprites (offline fallback for newer items), fast `-10/-1/+1/+10` & exact numeric quantity edits, searchable Add Item picker, sorting (`Name` / `Count` / `Index`), and safeguards for Key Items and single-count pouches (TMs/HMs, Z-Crystals).
 - **Local Pokémon Bank (`Bank` tab — SQLite):**
-  - Persistent offline SQLite database (`/storage/emulated/0/PokeSaveManager/bank.db`) with WAL mode, SHA-256 duplicate detection, custom Box tags, generation/shiny/text filtering, direct Deposit/Move from `Party / Box`, cross-generation withdrawal previews, and JSON backup export/import. `Copy to Box` keeps the Bank entry. `Move and Save` removes it only after a local destination is saved.
+  - Persistent offline SQLite database (`/storage/emulated/0/PokeSaveManager/bank.db`) with WAL mode, SHA-256 duplicate detection, custom Box tags, generation (Gen 1–7)/shiny/text filtering, direct Deposit/Move from `Party / Box`, cross-generation withdrawal previews (`Gen 1 ↔ 2`, `Gen 3 → 4 → 5 → 6 → 7`), and JSON backup export/import. `Copy to Box` keeps the Bank entry. `Move and Save` removes it only after a local destination is saved.
 - **Local Trade Between 2 Saves (`Trade` tab):**
-  - Side-by-side dual-save trading (`Save A ↔ Save B`) supporting same-generation swaps/moves with **optional Trade Evolutions** (including held-item evolutions and Gen 5 Karrablast ↔ Shelmet, respecting Everstone), cross-generation conversion (`Gen 1 ↔ 2`, `Gen 3 → 4 → 5`) with held-item bag return and a legality preview.
+  - Side-by-side dual-save trading (`Save A ↔ Save B`) supporting same-generation swaps/moves with **optional Trade Evolutions** (including held-item evolutions, Gen 5 Karrablast ↔ Shelmet, and Gen 6–7 trade evolutions preserving forms like Pumpkaboo and Alolan Graveler, respecting Everstone), cross-generation conversion (`Gen 1 ↔ 2`, `Gen 3 → 4 → 5 → 6 → 7`) with held-item bag return, title compatibility checks (`ORAS → XY`, `USUM → SM`), and a legality preview.
   - Trade requires two distinct local save files. `Save Both` prepares both backups and temporary files, then records the operation so an interrupted replacement can be recovered. Export a local copy before trading from a SAF document.
 
 - **Tools Hub, Pokédex & Advanced Search:**
@@ -93,7 +93,7 @@ Use touch or the RGDS physical controls (`gammapad`). Text entry and the Android
 | **GB / GBC / NDS / RetroArch** | `/storage/emulated/0/ROMs/gb/`, `/storage/emulated/0/ROMs/gbc/`, `/storage/emulated/0/ROMs/nds/`, `/storage/emulated/0/RetroArch/saves/` | Scanned as additional save roots (`RetroArch/saves` recursively) |
 | **App Backups** | `/storage/emulated/0/PokeSaveManager/backups/` | Timestamped `.bak` backups and Bank JSON exports |
 | **QA saves** | A dedicated test folder | Use copies when testing edits, restore, SAF, or Trade |
-| **Pokémon Bank DB** | `/storage/emulated/0/PokeSaveManager/bank.db` | Offline SQLite database storing banked Gen 1–5 Pokémon |
+| **Pokémon Bank DB** | `/storage/emulated/0/PokeSaveManager/bank.db` | Offline SQLite database storing banked Gen 1–7 Pokémon |
 
 ### Azahar Nano storage and basic editing
 

@@ -161,7 +161,7 @@ public sealed class ThreeDsSaveTests : IDisposable
     }
 
     [Fact]
-    public void OmegaRuby_MoveAndDelete_PreserveLastPartyMemberAndBlockTransfers()
+    public void OmegaRuby_MoveAndDelete_PreserveLastPartyMemberAndRejectUnsupportedFormats()
     {
         var session = SaveSession.OpenFromBytes(OmegaRuby(), "main");
         var party = PokemonSlotRef.Party(0);
@@ -176,9 +176,11 @@ public sealed class ThreeDsSaveTests : IDisposable
         Assert.Equal(0, reopened.GetBoxSlot(0, 1).Species);
         var starter = reopened.GetPartySlot(0);
         Assert.False(PidIvLiveGenerator.Roll(starter, new()).Succeeded);
-        Assert.False(Trade.TradeService.CheckEligibility(starter, session.SaveFile, reopened.SaveFile).CanTransfer);
+        Assert.True(Trade.TradeService.CheckEligibility(starter, session.SaveFile, reopened.SaveFile).CanTransfer);
         var bank = new Bank.PokemonBankService(Path.Combine(_root, "bank.db"));
-        Assert.False(bank.TryAddPokemon(starter, null, null, true, out _));
+        Assert.True(bank.TryAddPokemon(starter, null, null, true, out _));
+        Assert.False(bank.TryAddPokemon(new PB7 { Species = (ushort)Species.Pikachu }, null, null, true, out _));
+        Assert.False(bank.TryAddPokemon(new PK8 { Species = (ushort)Species.Pikachu }, null, null, true, out _));
     }
 
     [Fact]

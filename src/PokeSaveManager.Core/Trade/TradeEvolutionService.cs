@@ -119,7 +119,17 @@ public static class TradeEvolutionService
         var wasNicknamed = pkm.IsNicknamed;
 
         pkm.Species = candidate.ToSpecies;
-        pkm.Form = candidate.ToForm < pkm.PersonalInfo.FormCount ? candidate.ToForm : (byte)0;
+        if (candidate.ToForm == byte.MaxValue)
+        {
+            if (pkm.Form >= pkm.PersonalInfo.FormCount)
+            {
+                pkm.Form = 0;
+            }
+        }
+        else
+        {
+            pkm.Form = candidate.ToForm < pkm.PersonalInfo.FormCount ? candidate.ToForm : (byte)0;
+        }
 
         if (candidate.ConsumesHeldItem)
         {
