@@ -192,24 +192,60 @@ public sealed class PokemonEditorModel
 
     public void SetGender(byte gender)
     {
-        if (!SupportsGender)
+        if (!SupportsGender || !Pokemon.PersonalInfo.IsDualGender)
         {
             return;
         }
 
-        if (Pokemon.PersonalInfo.IsDualGender)
+        var normalized = (byte)(gender == 1 ? 1 : 0);
+        if (Format == 2)
         {
-            if (Format is 3 or 4 or 5)
-            {
-                Pokemon.SetPIDGender(gender);
-            }
-            else
-            {
-                Pokemon.Gender = gender;
-            }
+            ApplyGen2Gender(normalized);
+        }
+        else if (Format is 3 or 4 or 5)
+        {
+            Pokemon.SetPIDGender(normalized);
+            Pokemon.Gender = normalized;
+        }
+        else
+        {
+            Pokemon.Gender = normalized;
         }
 
         FinalizeMutation();
+    }
+
+    private void ApplyGen2Gender(byte targetGender)
+    {
+        if (Pokemon.Gender == targetGender)
+        {
+            return;
+        }
+
+        var wasShiny = Pokemon.IsShiny;
+        var originalAtk = Pokemon.IV_ATK;
+        var bestFallback = -1;
+
+        for (var dv = MaxDvGen12; dv >= 0; dv--)
+        {
+            Pokemon.IV_ATK = dv;
+            if (Pokemon.Gender != targetGender)
+            {
+                continue;
+            }
+
+            if (bestFallback < 0)
+            {
+                bestFallback = dv;
+            }
+
+            if (Pokemon.IsShiny == wasShiny)
+            {
+                return;
+            }
+        }
+
+        Pokemon.IV_ATK = bestFallback >= 0 ? bestFallback : originalAtk;
     }
 
     public void SetHeldItem(int itemId)

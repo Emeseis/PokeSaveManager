@@ -417,12 +417,18 @@ public sealed class MainTabFragment : Fragment
             if (_llGenderCol is not null) _llGenderCol.Visibility = ed.SupportsGender ? ViewStates.Visible : ViewStates.Gone;
             if (_btnGender is not null && ed.SupportsGender)
             {
-                _btnGender.Text = pkm.Gender switch
+                var (genderLabel, genderColorRes) = pkm.Gender switch
                 {
-                    0 => "♂ Male",
-                    1 => "♀ Female",
-                    _ => "— Genderless",
+                    0 => ("♂ Male", Resource.Color.gender_male),
+                    1 => ("♀ Female", Resource.Color.gender_female),
+                    _ => ("— Genderless", Resource.Color.text_muted),
                 };
+                _btnGender.Text = genderLabel;
+                if (Context is not null)
+                {
+                    _btnGender.SetTextColor(UiHelpers.GetThemeColor(Context, genderColorRes));
+                }
+                _btnGender.Alpha = pkm.PersonalInfo.IsDualGender ? 1.0f : 0.6f;
             }
 
             if (_llBallCol is not null) _llBallCol.Visibility = ed.SupportsBall ? ViewStates.Visible : ViewStates.Gone;

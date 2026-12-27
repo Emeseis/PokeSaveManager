@@ -187,4 +187,70 @@ public class PokemonEditorModelTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(editor.GetMetLocationDisplayName()));
         Assert.False(string.IsNullOrWhiteSpace(editor.GetLanguageDisplayName()));
     }
+
+    [Theory]
+    [InlineData("PM_CRYSTAL_BXTJ-0.sav")]
+    [InlineData("POKEMON EMER_BPEE-0.sav")]
+    [InlineData("Pokemon Platinum.sav")]
+    [InlineData("Black - Full Completion.sav")]
+    [InlineData("x.sav")]
+    [InlineData("moon.sav")]
+    public void EditorModel_SetGender_TogglesMaleAndFemaleAcrossAllGenerations(string fixtureName)
+    {
+        var session = SaveSession.OpenFromBytes(
+            TestFixtures.ReadFixtureBytes(fixtureName),
+            fixtureName);
+
+        var editor = new PokemonEditorModel(session.SaveFile, session.GetSlot(PokemonSlotRef.Party(0)));
+        editor.SetSpecies((ushort)Species.Pikachu); // 50/50 dual-gender in every generation
+        var originalEc = editor.Pokemon.EncryptionConstant;
+
+        editor.SetGender(1);
+        Assert.Equal((byte)1, editor.Pokemon.Gender);
+        if (editor.Format is 3 or 4 or 5)
+        {
+            Assert.Equal((byte)1, EntityGender.GetFromPIDAndRatio(editor.Pokemon.PID, editor.Pokemon.PersonalInfo.Gender));
+        }
+        if (editor.Format >= 6)
+        {
+            Assert.Equal(originalEc, editor.Pokemon.EncryptionConstant);
+        }
+
+        editor.SetGender(0);
+        Assert.Equal((byte)0, editor.Pokemon.Gender);
+        if (editor.Format is 3 or 4 or 5)
+        {
+            Assert.Equal((byte)0, EntityGender.GetFromPIDAndRatio(editor.Pokemon.PID, editor.Pokemon.PersonalInfo.Gender));
+        }
+
+        editor.SetGender(1);
+        Assert.Equal((byte)1, editor.Pokemon.Gender);
+
+        // Genderless species must remain unchanged.
+        editor.SetSpecies((ushort)Species.Magnemite);
+        var genderBefore = editor.Pokemon.Gender;
+        editor.SetGender(0);
+        Assert.Equal(genderBefore, editor.Pokemon.Gender);
+    }
+
+    [Fact]
+    public void EditorModel_Gen2SetGender_PreservesShinyWhenPossible()
+    {
+        var session = SaveSession.OpenFromBytes(
+            TestFixtures.ReadFixtureBytes("PM_CRYSTAL_BXTJ-0.sav"),
+            "PM_CRYSTAL_BXTJ-0.sav");
+
+        var editor = new PokemonEditorModel(session.SaveFile, session.GetSlot(PokemonSlotRef.Party(0)));
+        editor.SetSpecies((ushort)Species.Pikachu);
+        editor.SetShiny(true);
+        Assert.True(editor.Pokemon.IsShiny);
+
+        editor.SetGender(1);
+        Assert.Equal((byte)1, editor.Pokemon.Gender);
+        Assert.True(editor.Pokemon.IsShiny);
+
+        editor.SetGender(0);
+        Assert.Equal((byte)0, editor.Pokemon.Gender);
+        Assert.True(editor.Pokemon.IsShiny);
+    }
 }
