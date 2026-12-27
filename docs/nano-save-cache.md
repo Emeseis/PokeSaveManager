@@ -1,4 +1,4 @@
-# Saves Nano no RG DS · leitura e horário de modificação
+# Saves Nano no RG DS · leitura, horários e segurança da gravação
 
 Investigação de 27/12/2026 no GammaOS Core 1.5.2, Android 14, arm64.
 
@@ -31,12 +31,34 @@ O PSM configura o leitor arm64 antes da recuperação das sessões. A leitura us
 
 [testado] Os testes do Core simulam dados divergentes, verificam a cópia de segurança, a restauração e a troca, e confirmam o bloqueio de uma substituição quando o original muda depois do backup.
 
-### Testes adicionais em cópias isoladas
+### Gravação, restauração e conflitos no aparelho
 
-1. Com autorização para cada alteração e o emulador fechado, usar uma cópia de teste do Platinum com nome exclusivo em `drastic-nano/saves`. Nunca usar o save pessoal como destino.
-2. Reproduzir a divergência com duas versões válidas A e B da cópia. Confirmar que a leitura comum ainda retorna A. Conferir na primeira abertura do PSM o tempo de jogo e o time de B. Repetir com Refresh e nova seleção.
-3. Editar somente a cópia e conferir se o backup automático contém exatamente B. Restaurar e conferir a cópia de segurança da versão anterior à restauração.
-4. Em outra tentativa, mudar a cópia após a abertura. Verificar que o PSM bloqueia a substituição e preserva a versão externa. Conferir toque, controle e foco na tela física.
+[testado] Em 27/12/2026, um APK temporário em Release arm64 usou o Core e o leitor `O_DIRECT` da revisão `7cd3b76`. Os emuladores estavam fechados. O diagnóstico usou apenas cópias de [arquivos de teste](../tests/PokeSaveManager.Core.Tests/TestFiles/) e uma pasta própria de backups. Nenhum save pessoal foi aberto ou alterado nesse ensaio.
+
+| Jogo | Geração | Tamanho em bytes | Destino isolado |
+| --- | --- | ---: | --- |
+| Emerald | 3 | 131072 | `.srm` em subpasta de teste do RetroArch |
+| Platinum | 4 | 524288 | `.sav` na mesma subpasta de teste |
+| X | 6 | 415232 | `main` em árvore 3DS simulada |
+| Moon | 7 | 441856 | `main` em outro título da árvore simulada |
+
+[testado] As horas de jogo serviram como marcadores das versões. Os quatro jogos passaram pelas mesmas etapas.
+
+1. **Leitura e gravação.** A leitura comum ainda mostrava 20 h após uma gravação externa de mesmo tamanho. O Core abriu a versão de 21 h, preservou essa versão no backup automático e gravou a edição de 22 h. A reabertura confirmou o tempo e os checksums.
+2. **Restauração.** O Core restaurou os bytes de 21 h, confirmou os checksums e guardou a edição de 22 h em outro backup. Cada backup ficou vinculado ao caminho de origem, inclusive os dois arquivos chamados `main`.
+3. **Conflito.** Com a sessão de 21 h aberta e uma edição de 24 h em memória, uma gravação externa mudou o arquivo para 23 h. A leitura comum ainda retornava 21 h. O Core recusou as quatro gravações, manteve as edições em memória e preservou a versão externa sem criar backups adicionais.
+
+[adb: cmp, find] Os quatro arquivos finais e os oito backups coincidiram byte a byte com as versões esperadas. Não restaram arquivos `.tmp`. [adb: content query, pm list packages, appops get] A limpeza removeu os 38 arquivos de teste, as duas árvores temporárias, os 52 registros do MediaStore e o APK de diagnóstico. O acesso a arquivos já estava permitido para o diagnóstico. Nenhuma concessão adicional foi necessária.
+
+### O que falta validar
+
+- Exercitar a gravação, a seleção do backup, a restauração e o aviso de conflito pela interface do PSM com toque e controle físico. Conferir foco e cancelamento.
+- Carregar cópias editadas e restauradas nos emuladores correspondentes, usando o save do jogo e sem retomar um estado antigo. Platinum usou a pasta isolada do RetroArch neste ensaio. A gravação na pasta do DraStic Nano continua sem confirmação.
+- A cobertura de gravação no aparelho se limita aos quatro títulos da tabela. A exibição do horário de Omega Ruby foi confirmada separadamente.
+
+Para repetir os testes, use apenas cópias isoladas, mantenha os emuladores fechados durante as edições e obtenha autorização para cada alteração no RG DS.
+
+### Referência técnica
 
 O [daemon FUSE do Android](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/heads/master/jni/FuseDaemon.cpp) trata `O_DIRECT` na camada FUSE e pode remover essa opção na camada inferior do volume primário. A referência descreve o AOSP e não identifica a revisão exata do firmware testado.
 

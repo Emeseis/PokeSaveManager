@@ -112,7 +112,9 @@ For these Nano files the app opens a read-only MediaStore descriptor to obtain t
 
 If direct reads fail or disagree, the app skips the file and blocks replacement. Backup and conflict checks use the same reader. SAF documents still use the Android content resolver and export to a new copy. The app requires no root access.
 
-On GammaOS Core 1.5.2, two consecutive scans displayed modification times for Emerald, Platinum and Omega Ruby. See [device tests and remaining checks](docs/nano-save-cache.md) for the scope of this validation.
+On GammaOS Core 1.5.2, two consecutive scans displayed modification times for Emerald, Platinum and Omega Ruby.
+
+A separate Release diagnostic on the RG DS exercised the same Core and direct reader with isolated Emerald, Platinum, X and Moon fixtures. All four saves reopened with valid checksums after editing and restoration. All eight backups matched byte for byte. The Core blocked all four conflicting writes and kept the unsaved edits in memory. Testing the save and restore dialogs and loading edited copies in the emulators remain separate checks. See the [device validation report](docs/nano-save-cache.md#gravação-restauração-e-conflitos-no-aparelho).
 
 ### Azahar Nano storage and basic editing
 
